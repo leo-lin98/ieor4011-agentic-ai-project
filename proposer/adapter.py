@@ -6,26 +6,31 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
 from embeddings.reporting.results import iter_results
 from proposer.contract import (
     Candidate,
     Event,
     Market,
+    Platform,
     RetrievalMetadata,
     RetrievalResult,
 )
 
-_METADATA_KEYS = ('model', 'resolved_revision', 'mapping_sha256')
+_DIRECTION_KEYS = ('query_platform', 'candidate_platform')
+_METADATA_KEYS = ('model', 'resolved_revision', 'mapping_sha256', *_DIRECTION_KEYS)
 
 
 @dataclass(frozen=True)
 class InvalidRecord:
-    """A retrieval record that could not be converted; kalshi_event_uid is set when readable."""
+    """A retrieval record that could not be converted."""
 
-    kalshi_event_uid: str | None
+    query_event_uid: str | None
     reason: str
+    query_platform: Platform = 'KALSHI'
+
+    @property
+    def kalshi_event_uid(self) -> str | None:
+        return self.query_event_uid if self.query_platform == 'KALSHI' else None
 
 
 def read_metadata(path: Path) -> RetrievalMetadata:
@@ -39,10 +44,10 @@ def iter_retrieval_results(path: Path) -> Iterator[RetrievalResult | InvalidReco
     """Stream one RetrievalResult per upstream record; a malformed record becomes an InvalidRecord."""
     raw, records = _open(path)
     with closing(records):
-        _metadata(path, raw)
+        metadata = _metadata(path, raw)
         candidate_events = _candidate_events(path, raw)
         for record in records:
-            yield _convert_record(record, candidate_events)
+            yield _convert_record(record, candidate_events, metadata)
 
 
 def _open(path: Path) -> tuple[Any, Generator[Any, None, None]]:
@@ -54,16 +59,24 @@ def _open(path: Path) -> tuple[Any, Generator[Any, None, None]]:
 def _metadata(path: Path, raw: Any) -> RetrievalMetadata:
     """Validate raw upstream metadata into RetrievalMetadata, raising ValueError if malformed."""
     try:
-        return RetrievalMetadata.model_validate({k: raw.get(k) for k in _METADATA_KEYS})
-    except (ValidationError, AttributeError) as error:
+        if not isinstance(raw, dict):
+            raise ValueError('metadata must be an object')
+        if sum(key in raw for key in _DIRECTION_KEYS) == 1:
+            raise ValueError('query_platform and candidate_platform must be supplied together')
+        return RetrievalMetadata.model_validate({key: raw[key] for key in _METADATA_KEYS if key in raw})
+    except ValueError as error:
         raise ValueError(f'malformed retrieval metadata in {path}: {error}') from error
 
 
 def _candidate_events(path: Path, raw_metadata: Any) -> dict[str, Any]:
     """Return upstream's candidate_events by uid (top-only files), or {} when absent."""
-    events = raw_metadata.get('candidate_events') or []
+    events = raw_metadata.get('candidate_events', [])
     try:
+        if not isinstance(events, list):
+            raise TypeError('candidate_events must be a list')
         uids = [e['event_uid'] for e in events]
+        if not all(isinstance(uid, str) for uid in uids):
+            raise TypeError('candidate event UIDs must be strings')
     except (TypeError, KeyError) as error:
         raise ValueError(f'malformed candidate_events in {path}: {error!r}') from error
     duplicated = sorted(u for u, n in Counter(uids).items() if n > 1)
@@ -72,22 +85,27 @@ def _candidate_events(path: Path, raw_metadata: Any) -> dict[str, Any]:
     return dict(zip(uids, events, strict=True))
 
 
-def _convert_record(record: Any, candidate_events: dict[str, Any]) -> RetrievalResult | InvalidRecord:
+def _convert_record(
+    record: Any, candidate_events: dict[str, Any], metadata: RetrievalMetadata
+) -> RetrievalResult | InvalidRecord:
     """Convert one upstream result dict, or describe why it is invalid."""
-    kalshi_uid = _readable_uid(record)
     try:
         if not isinstance(record['candidates'], list):
             raise TypeError(f"candidates must be a list, got {type(record['candidates']).__name__}")
         candidates = tuple(
-            Candidate(rank=rank, score=entry['score'], event=_event(_resolve(entry, candidate_events)))
+            Candidate(
+                rank=entry.get('rank', rank), score=entry['score'],
+                event=_event(_resolve(entry, candidate_events), metadata.candidate_platform))
             for rank, entry in enumerate(record['candidates'], start=1))
-        return RetrievalResult(kalshi_event=_event(record['query']), candidates=candidates)
-    except (ValidationError, KeyError, TypeError, AttributeError) as error:
-        return InvalidRecord(kalshi_event_uid=kalshi_uid, reason=f'{type(error).__name__}: {error}')
+        return RetrievalResult(
+            query_event=_event(record['query'], metadata.query_platform), candidates=candidates,
+            query_platform=metadata.query_platform, candidate_platform=metadata.candidate_platform)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        return InvalidRecord(_readable_uid(record), f'{type(error).__name__}: {error}', metadata.query_platform)
 
 
 def _readable_uid(record: Any) -> str | None:
-    """Return the Kalshi event uid of a record if it can be read."""
+    """Return the query event UID if it can be read."""
     try:
         uid = record['query']['event_uid']
     except (KeyError, TypeError):
@@ -102,8 +120,10 @@ def _resolve(entry: Any, candidate_events: dict[str, Any]) -> Any:
     return candidate_events[entry['event_uid']]
 
 
-def _event(raw: Any) -> Event:
+def _event(raw: Any, platform: Platform) -> Event:
     """Map an upstream event dict (markets under 'contracts') to an Event."""
+    if raw.get('platform', platform) != platform:
+        raise ValueError(f"event {raw['event_uid']} has platform {raw['platform']!r}; expected {platform}")
     return Event(
         event_uid=raw['event_uid'], title=raw.get('title'), category=raw.get('category'),
         markets=tuple(_market(c) for c in raw['contracts']))

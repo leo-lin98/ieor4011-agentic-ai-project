@@ -377,16 +377,17 @@ class CliTests(unittest.TestCase):
                 fake_run.assert_not_called()
 
     def test_wires_the_openai_client_config_and_arguments_into_run(self):
-        summary = runner.RunSummary(kalshi_events=1, pairs_sent=2, matches=3, rejected=4)
+        summary = runner.RunSummary(query_events=1, pairs_sent=2, matches=3, rejected=4)
         out = io.StringIO()
         with mock.patch.dict(os.environ, {'OPENAI_API_KEY': 'test-key'}), \
                 mock.patch.object(cli, 'AsyncOpenAI') as fake_openai, \
                 mock.patch.object(cli, 'run', mock.AsyncMock(return_value=summary)) as fake_run, \
                 contextlib.redirect_stdout(out):
-            cli.main(['--candidates', 'x.json', '--concurrency', '3'])
+            cli.main(['--candidates', 'x.json', '--concurrency', '3', '--candidate-limit', '10'])
         fake_openai.assert_called_once_with(
             api_key='test-key', max_retries=config.API_MAX_RETRIES, timeout=config.API_TIMEOUT_S)
-        (client, candidates, proposals, run_id, concurrency), _ = fake_run.call_args
+        (client, candidates, proposals, run_id, concurrency), options = fake_run.call_args
+        self.assertEqual(options, {'candidate_limit': 10})
         self.assertIsInstance(client, OpenAIProposerClient)
         self.assertEqual((candidates, proposals, concurrency), (Path('x.json'), config.PROPOSALS_DIR, 3))
         self.assertLess(abs(datetime.now(UTC) - datetime.strptime(run_id, '%Y%m%dT%H%M%SZ').replace(tzinfo=UTC)),
@@ -415,7 +416,8 @@ class CliTests(unittest.TestCase):
                     return_value=runner.RunSummary(0, 0, 0, 0))) as fake_run, \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main([])
-        (_, candidates, _, _, concurrency), _ = fake_run.call_args
+        (_, candidates, _, _, concurrency), options = fake_run.call_args
+        self.assertEqual(options, {'candidate_limit': config.CANDIDATES_SENT})
         self.assertEqual(candidates, collector.config.ROOT / 'data' / 'embeddings' / 'candidates.json')
         self.assertEqual(concurrency, config.CONCURRENCY)
 

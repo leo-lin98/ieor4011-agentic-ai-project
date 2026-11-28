@@ -36,11 +36,15 @@ class JsonLineFormatter(logging.Formatter):
 
 
 def main(argv: list[str]) -> None:
-    """Propose matches for every Kalshi event in the candidates file and print the run summary."""
+    """Propose matches for every query in the candidates file and print the run summary."""
     parser = argparse.ArgumentParser(prog='proposer', description='Propose Kalshi/Polymarket US matches with an LLM.')
     parser.add_argument('--candidates', type=Path, default=ROOT / 'data' / 'embeddings' / 'candidates.json')
     parser.add_argument('--concurrency', type=int, default=config.CONCURRENCY)
+    parser.add_argument('--candidate-limit', type=int, default=config.CANDIDATES_SENT,
+                        help='Maximum candidates sent per query (default: %(default)s)')
     args = parser.parse_args(argv)
+    if args.candidate_limit < 1:
+        parser.error('--candidate-limit must be positive')
     api_key = os.environ.get('OPENAI_API_KEY')
     if not api_key:
         sys.exit('OPENAI_API_KEY is not set; export it before running the proposer (see .env.example)')
@@ -48,11 +52,13 @@ def main(argv: list[str]) -> None:
     handler.setFormatter(JsonLineFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     run_id = datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')
-    summary = asyncio.run(_run_with_openai(api_key, args.candidates, run_id, args.concurrency))
+    summary = asyncio.run(_run_with_openai(api_key, args.candidates, run_id, args.concurrency, args.candidate_limit))
     print(f'run {run_id}: {summary}')
 
 
-async def _run_with_openai(api_key: str, candidates_path: Path, run_id: str, concurrency: int) -> RunSummary:
+async def _run_with_openai(
+    api_key: str, candidates_path: Path, run_id: str, concurrency: int, candidate_limit: int
+) -> RunSummary:
     """Run the batch with an OpenAI client that is closed when the run ends, normally or not."""
     async with AsyncOpenAI(
         api_key=api_key, max_retries=config.API_MAX_RETRIES, timeout=config.API_TIMEOUT_S
@@ -60,7 +66,8 @@ async def _run_with_openai(api_key: str, candidates_path: Path, run_id: str, con
         client = OpenAIProposerClient(
             client=openai_client, model=config.MODEL, reasoning_effort=config.REASONING_EFFORT,
             max_output_tokens=config.MAX_OUTPUT_TOKENS)
-        return await run(client, candidates_path, config.PROPOSALS_DIR, run_id, concurrency)
+        return await run(client, candidates_path, config.PROPOSALS_DIR, run_id, concurrency,
+                         candidate_limit=candidate_limit)
 
 
 if __name__ == '__main__':

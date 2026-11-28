@@ -3,6 +3,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from proposer.contract import Platform
 from proposer.propose import RejectionKind
 
 
@@ -17,7 +18,7 @@ class TopKEntry(BaseModel):
 
 
 class AuditRecord(BaseModel):
-    """What was retrieved and sent for one Kalshi event.
+    """What was retrieved and sent for one query event.
 
     `sent` lists the candidates selected for sending. If the run aborts, it may include pairs that were never called.
     """
@@ -25,7 +26,9 @@ class AuditRecord(BaseModel):
     model_config = ConfigDict(frozen=True, extra='forbid')
 
     run_id: str
-    kalshi_event_uid: str
+    kalshi_event_uid: str | None = None
+    query_event_uid: str | None = None
+    query_platform: Platform = 'KALSHI'
     model: str
     resolved_revision: str
     mapping_sha256: str

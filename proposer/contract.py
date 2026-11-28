@@ -1,10 +1,11 @@
 """The proposer's input contract: what it ingests from retrieval, independent of upstream's file shape."""
-from typing import Self
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 KALSHI_PREFIX = 'KALSHI:'
 POLYUS_PREFIX = 'POLYUS:'
+Platform = Literal['KALSHI', 'POLYUS']
 
 
 class ContractModel(BaseModel):
@@ -56,14 +57,25 @@ def platform_prefix(event_uid: str) -> str:
 
 
 class Candidate(ContractModel):
-    """A ranked Polymarket event with its retrieval similarity score."""
+    """A ranked candidate event with its retrieval similarity score."""
 
     rank: int = Field(ge=1)
     score: float = Field(allow_inf_nan=False)
     event: Event
 
 
-class RetrievalMetadata(ContractModel):
+class RetrievalDirection(ContractModel):
+    query_platform: Platform = 'KALSHI'
+    candidate_platform: Platform = 'POLYUS'
+
+    @model_validator(mode='after')
+    def _check_direction(self) -> Self:
+        if self.query_platform == self.candidate_platform:
+            raise ValueError('query and candidate platforms must be different')
+        return self
+
+
+class RetrievalMetadata(RetrievalDirection):
     """Provenance of the retrieval run that produced the results."""
 
     model: str
@@ -71,20 +83,27 @@ class RetrievalMetadata(ContractModel):
     mapping_sha256: str
 
 
-class RetrievalResult(ContractModel):
-    """One Kalshi event with its ranked Polymarket candidates (possibly none)."""
+class RetrievalResult(RetrievalDirection):
+    """One query event with its ranked candidates (possibly none)."""
 
-    kalshi_event: Event
+    query_event: Event = Field(validation_alias=AliasChoices('query_event', 'kalshi_event'))
     candidates: tuple[Candidate, ...]
+
+    @property
+    def kalshi_event(self) -> Event:
+        """Return the query event for legacy Kalshi-first callers."""
+        if self.query_platform != 'KALSHI':
+            raise AttributeError('Kalshi events are candidates in this result')
+        return self.query_event
 
     @model_validator(mode='after')
     def _check_platforms_and_ranks(self) -> Self:
-        """Require a Kalshi query, Polymarket candidates, and candidate ranks 1..n in order."""
-        if not self.kalshi_event.event_uid.startswith(KALSHI_PREFIX):
-            raise ValueError(f'query event {self.kalshi_event.event_uid} is not a Kalshi event')
+        """Require the expected venues and candidate ranks 1..n in order."""
+        if not self.query_event.event_uid.startswith(f'{self.query_platform}:'):
+            raise ValueError(f'query event {self.query_event.event_uid} must be on {self.query_platform}')
         for candidate in self.candidates:
-            if not candidate.event.event_uid.startswith(POLYUS_PREFIX):
-                raise ValueError(f'candidate event {candidate.event.event_uid} is not a Polymarket event')
+            if not candidate.event.event_uid.startswith(f'{self.candidate_platform}:'):
+                raise ValueError(f'candidate event {candidate.event.event_uid} must be on {self.candidate_platform}')
         ranks = [c.rank for c in self.candidates]
         if ranks != list(range(1, len(ranks) + 1)):
             raise ValueError(f'candidate ranks must be 1..n in order, got {ranks}')
