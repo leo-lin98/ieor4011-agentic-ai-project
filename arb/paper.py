@@ -98,6 +98,7 @@ class Engine:
             self.cash = s.get("cash", self.cash)
             self.realised = s.get("realised", self.realised)
             self.rebate_expected = s.get("rebate_expected", 0.0)
+            self.counters.update({k: v for k, v in (s.get("counters") or {}).items() if k != "kalshi_status_polls"})  # cumulative across restarts
         tr = PAPER / "trades.jsonl"
         if tr.exists():
             self.trades = [json.loads(l) for l in tr.read_text().splitlines() if l.strip()]
