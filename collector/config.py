@@ -1,11 +1,13 @@
 """Static configuration. Everything tunable lives here or on the CLI."""
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+DATA = Path(os.environ["IEOR_COLLECTOR_DATA_DIR"]).resolve() if os.environ.get("IEOR_COLLECTOR_DATA_DIR") else ROOT / "data"
 
 KALSHI_BASE = "https://external-api.kalshi.com/trade-api/v2"
-POLYUS_BASE = "https://gateway.polymarket.us"
+POLYUS_BASE = "https://gateway.polymarket.us"      # public market data
+POLYUS_API_BASE = "https://api.polymarket.us"      # authenticated: account, portfolio, orders, WebSocket
 USER_AGENT = "pm-arb-research-collector/0.1"
 
 # Loop cadences (seconds)
@@ -23,6 +25,11 @@ POLYUS_RATE = dict(start=15.0, min_rate=2.0, max_rate=20.0, burst=10)  # doc lim
 # Background Polymarket US per-market volume sweep via /bbo (lowest priority)
 POLYUS_STATS_SWEEP_RPS = 6.0
 STATS_FLUSH_S = 300
+
+# Kalshi sports milestones (game start times) pulled with each catalog refresh: games starting
+# from this many hours ago to this many days ahead get game_start_ms / game_id in market_catalog.
+MILESTONE_LOOKBACK_H = 24
+MILESTONE_LOOKAHEAD_D = 8
 
 # Raw JSON archive of catalog pulls: first catalog refresh of each UTC day
 RAW_ARCHIVE_DAILY = True
