@@ -180,7 +180,7 @@ def openai_client():
     from collector.auth import load_env
 
     env = load_env()
-    key = env.get("OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    key = os.environ.get("OPENAI_API_KEY") or env.get("OPENAI_API_KEY")
     if not key:
         raise SystemExit("no OpenAI key: add OPENAI_API_KEY to .env")
     from openai import OpenAI

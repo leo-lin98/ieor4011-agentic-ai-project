@@ -126,6 +126,11 @@ Use `ordinary_mapping` to inspect the verdict for ordinary settlement. Share `hu
 
 ### Run non-sports retrieval, proposal, and review together
 
+In the local dashboard (`python -m dashboard`), open **Non-sports** to run
+against the saved catalog. **Retrieval only** uses the embedding model.
+**Proposal and settlement review** also needs a valid `OPENAI_API_KEY` in
+the environment or `.env`. Download results from the panel after the run.
+
 Install the repository requirements, export `OPENAI_API_KEY`, and use an
 account with access to the embedding model. Use `--proposer-root` when running
 retrieval and proposal from a separate integration checkout.
