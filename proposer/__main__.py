@@ -8,6 +8,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import langfuse.openai  # noqa: F401  (imported before OpenAI so every AsyncOpenAI call is traced as a generation)
+from langfuse import get_client
 from openai import AsyncOpenAI
 
 from collector.config import ROOT
@@ -48,7 +50,10 @@ def main(argv: list[str]) -> None:
     handler.setFormatter(JsonLineFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     run_id = datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')
-    summary = asyncio.run(_run_with_openai(api_key, args.candidates, run_id, args.concurrency))
+    try:
+        summary = asyncio.run(_run_with_openai(api_key, args.candidates, run_id, args.concurrency))
+    finally:
+        get_client().shutdown()  # sends buffered traces before the process exits
     print(f'run {run_id}: {summary}')
 
 

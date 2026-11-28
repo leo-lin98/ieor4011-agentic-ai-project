@@ -27,10 +27,17 @@ Every run calls the LLM for every pair, with no caching. A full snapshot makes a
 LLM calls, so limit runs with the upstream `--queries` / `--query-id` options when producing
 `candidates.json`. The tests mock the LLM and need no key.
 
+Tracing (optional): set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`
+(e.g. `https://cloud.langfuse.com`), and optionally `LANGFUSE_TRACING_ENVIRONMENT`. Each event
+pair becomes one `propose-pair` trace with the LLM call (and its retry) nested as generations
+carrying model, tokens and cost; all pairs of a run share the run id as their Langfuse session.
+Rejected pairs are marked `WARNING` with the reason. Without the keys Langfuse logs a warning
+and the run proceeds untraced.
+
 ## Setup
 
 ```bash
-pip install -r requirements.txt   # httpx, pyarrow, pandas, openai, pydantic
+pip install -r requirements.txt   # httpx, pyarrow, pandas, openai, pydantic, langfuse
 ```
 
 ## Run

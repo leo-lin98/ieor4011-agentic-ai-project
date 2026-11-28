@@ -4,12 +4,14 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from langfuse import get_client, propagate_attributes
+
 from collector.util import now_ms
 from proposer import adapter, config
 from proposer.audit import AuditRecord, RejectedRecord, TopKEntry, append_record
 from proposer.contract import Candidate, Event, RetrievalMetadata, RetrievalResult
 from proposer.llm import ProposerClient
-from proposer.propose import Accepted, RejectionKind, propose_pair
+from proposer.propose import Accepted, Rejected, RejectionKind, propose_pair
 from proposer.response import ProposedMatch, match_id
 from proposer.store import MatchRecord, MatchStore
 from proposer.t2 import write_to_t2
@@ -131,7 +133,7 @@ async def _worker(client: ProposerClient, queue: asyncio.Queue[_Pair], output: _
     """Propose pairs from the queue until cancelled, recording each outcome."""
     while True:
         pair = await queue.get()
-        outcome = await propose_pair(client, pair.kalshi_event, pair.candidate.event)
+        outcome = await _traced_propose_pair(client, pair, output.run_id)
         if isinstance(outcome, Accepted):
             for proposed in outcome.matches:
                 output.store_match(_match_record(output.run_id, pair.kalshi_event, pair.candidate, proposed))
@@ -141,6 +143,41 @@ async def _worker(client: ProposerClient, queue: asyncio.Queue[_Pair], output: _
                 polyus_event_uid=pair.candidate.event.event_uid, rank=pair.candidate.rank,
                 kind=outcome.kind, reason=outcome.reason))
         queue.task_done()
+
+
+async def _traced_propose_pair(client: ProposerClient, pair: _Pair, run_id: str) -> Accepted | Rejected:
+    """Propose one pair as its own Langfuse trace, grouped by run_id as the session. A rejection is a WARNING."""
+    with propagate_attributes(session_id=run_id, trace_name='propose-pair'):
+        with get_client().start_as_current_observation(
+                as_type='chain', name='propose-pair', input=_trace_input(pair)) as observation:
+            outcome = await propose_pair(client, pair.kalshi_event, pair.candidate.event)
+            if isinstance(outcome, Accepted):
+                observation.update(output={'outcome': 'accepted', 'matches': [_trace_match(m) for m in outcome.matches]})
+            else:
+                observation.update(
+                    output={'outcome': 'rejected', 'kind': outcome.kind.value, 'reason': outcome.reason},
+                    level='WARNING', status_message=outcome.reason)
+            return outcome
+
+
+def _trace_input(pair: _Pair) -> dict[str, object]:
+    """What a reviewer needs to identify the pair; the full market payload is on the generation's input."""
+    return {
+        'kalshi_event': {'event_uid': pair.kalshi_event.event_uid, 'title': pair.kalshi_event.title},
+        'polyus_event': {'event_uid': pair.candidate.event.event_uid, 'title': pair.candidate.event.title},
+        'candidate_rank': pair.candidate.rank,
+        'candidate_score': pair.candidate.score,
+    }
+
+
+def _trace_match(match: ProposedMatch) -> dict[str, object]:
+    """One proposed match as shown in the trace output."""
+    return {
+        'relationship': match.relationship.value,
+        'kalshi_legs': match.kalshi_legs,
+        'polyus_legs': match.polyus_legs,
+        'summary': match.explanation.summary,
+    }
 
 
 def _audit_record(run_id: str, metadata: RetrievalMetadata, result: RetrievalResult) -> AuditRecord:
