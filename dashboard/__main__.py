@@ -104,6 +104,9 @@ def make_handler(store: Store, runs: PipelineRuns):
                 return self._json(d if d else {"error": "unknown pair"}, 200 if d else 404)
             if u.path == "/api/live":
                 return self._json(store.live())
+            if u.path == "/api/metrics":
+                from .metrics import compute
+                return self._json(compute())
             if u.path == "/api/paper":
                 return self._json(store.paper(limit=min(int(qs.get("limit", 500)), 5000)))
             if u.path == "/api/reload":

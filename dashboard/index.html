@@ -89,13 +89,21 @@
   .kpi .sub { font-size: 11.5px; }
   tr.trow { cursor: pointer; } tr.trow:hover td { filter: brightness(1.15); }
   tr.tdetail td { background: var(--panel); font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; white-space: pre-wrap; }
-  #v6 form label { display: grid; gap: 4px; color: var(--muted); }
-  #v6 form { align-items: end; }
-  #v6 input { min-width: 0; width: 100%; }
-  #v6 input[type=number] { width: 6em; }
-  #v6 input[type=text] { width: min(16em, 100%); }
+  #v7 form label { display: grid; gap: 4px; color: var(--muted); }
+  #v7 form { align-items: end; }
+  #v7 input { min-width: 0; width: 100%; }
+  #v7 input[type=number] { width: 6em; }
+  #v7 input[type=text] { width: min(16em, 100%); }
   #ns_result { padding: 12px 16px; overflow-wrap: anywhere; }
   #ns_result a { color: var(--poly); }
+  /* tab 6 */
+  .chartwrap { padding: 8px 16px 4px; }
+  .chartwrap svg { width: 100%; height: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  #mt_daily { height: 160px !important; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; padding: 8px 16px 24px; }
+  .grid2 h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .grid2 table th { position: static; }
+  .grid2 td.num, .grid2 th.num { text-align: right; font-variant-numeric: tabular-nums; }
   @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } .col { border-right: 0; border-bottom: 1px solid var(--line); } th { position: static; } }
 </style>
 </head>
@@ -108,7 +116,8 @@
     <button id="t3" onclick="tab(3)">Judge</button>
     <button id="t4" onclick="tab(4)">Live</button>
     <button id="t5" onclick="tab(5)">Paper</button>
-    <button id="t6" onclick="tab(6)">Non-sports</button>
+    <button id="t6" onclick="tab(6)">Metrics</button>
+    <button id="t7" onclick="tab(7)">Non-sports</button>
   </div>
   <div class="counts" id="counts"></div>
 </header>
@@ -191,7 +200,16 @@
   <table class="paper"><thead><tr><th>Seen (UTC)</th><th>Combo</th><th>Edge ¢</th><th>Qty</th><th>Sum ¢</th><th>Skew ms</th></tr></thead><tbody id="pp_edges"></tbody></table>
 </section>
 
-<section id="v6" aria-label="Non-sports matching" hidden>
+<section id="v6" hidden>
+  <div class="bar"><span id="mt_status" class="muted"></span><span class="n muted" id="mt_caveat"></span></div>
+  <div class="kpis" id="mt_kpis"></div>
+  <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">Cumulative P&L ($): <span class="k">locked at fire</span> · <span class="p">settled</span> · <span class="muted">locked + Polymarket rebate (dashed)</span></div><svg id="mt_chart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
+  <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">P&L per day ($) and trades</div><svg id="mt_daily" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg></div>
+  <div class="kpis" id="mt_speed"></div>
+  <div class="grid2" id="mt_tables"></div>
+</section>
+
+<section id="v7" aria-label="Non-sports matching" hidden>
   <form id="ns_form" class="bar">
     <label>Mode
       <select id="ns_mode">
@@ -245,7 +263,7 @@ async function api(path, params) {
   const r = await fetch(u); return r.json();
 }
 
-function tab(n) { state.tab = n; for (const i of [1,2,3,4,5,6]) { $("v"+i).hidden = n !== i; $("t"+i).classList.toggle("on", n === i); } if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadNonSports(); }
+function tab(n) { state.tab = n; for (const i of [1,2,3,4,5,6,7]) { $("v"+i).hidden = n !== i; $("t"+i).classList.toggle("on", n === i); } if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics(); if (n === 7) loadNonSports(); }
 
 async function summary() {
   const s = await api("/api/summary");
@@ -497,6 +515,79 @@ $("ns_form").addEventListener("submit", async event => {
     $("ns_start").disabled = false;
   }
 });
+
+// ------------------------------------------------------------ tab 6: metrics
+const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
+const num = (x, d = 2) => x == null ? "—" : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
+function lineChart(svg, series, t0, t1) {
+  const W = 1000, H = 300, L = 60, R = 16, T = 14, B = 28;
+  const all = [].concat(...Object.values(series).map(s => s.map(p => p[1])), [0]);
+  const ymin = Math.min(...all), ymax = Math.max(...all) || 1;
+  const x = t => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0);
+  const y = v => T + (H - T - B) * (1 - (v - ymin) / Math.max(1e-9, ymax - ymin));
+  const step = pts => { if (!pts.length) return ""; let d = `M${x(t0)},${y(0)}`; let prev = 0; for (const [t, v] of pts) { d += ` L${x(t)},${y(prev)} L${x(t)},${y(v)}`; prev = v; } d += ` L${x(t1)},${y(prev)}`; return d; };
+  const ticks = 5; let g = "";
+  for (let i = 0; i <= ticks; i++) { const v = ymin + (ymax - ymin) * i / ticks; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313b" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" fill="#8b949e" font-size="11" text-anchor="end">${v.toFixed(0)}</text>`; }
+  const tl = t => new Date(t).toISOString().slice(5, 16).replace("T", " ");
+  g += `<text x="${L}" y="${H - 8}" fill="#8b949e" font-size="11">${tl(t0)}</text><text x="${W - R}" y="${H - 8}" fill="#8b949e" font-size="11" text-anchor="end">${tl(t1)} UTC</text>`;
+  g += `<path d="${step(series.locked_plus_rebate || [])}" fill="none" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  g += `<path d="${step(series.locked || [])}" fill="none" stroke="#2ecc71" stroke-width="2"/>`;
+  g += `<path d="${step(series.settled || [])}" fill="none" stroke="#4da3ff" stroke-width="2"/>`;
+  svg.innerHTML = g;
+}
+function barChart(svg, daily) {
+  const W = 1000, H = 160, L = 60, R = 16, T = 12, B = 26;
+  if (!daily.length) { svg.innerHTML = ""; return; }
+  const max = Math.max(...daily.map(d => d[1]), 0.01), min = Math.min(...daily.map(d => d[1]), 0);
+  const y = v => T + (H - T - B) * (1 - (v - min) / (max - min || 1));
+  const bw = (W - L - R) / daily.length;
+  let g = `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#2a313b"/>`;
+  daily.forEach((d, i) => { const x0 = L + i * bw + bw * 0.15; const h = Math.abs(y(d[1]) - y(0));
+    g += `<rect x="${x0}" y="${Math.min(y(d[1]), y(0))}" width="${bw * 0.7}" height="${h}" fill="${d[1] >= 0 ? "#2ecc71" : "#e06c75"}" opacity=".85"/>`;
+    g += `<text x="${x0 + bw * 0.35}" y="${H - 8}" fill="#8b949e" font-size="11" text-anchor="middle">${d[0].slice(5)}</text>`;
+    g += `<text x="${x0 + bw * 0.35}" y="${Math.min(y(d[1]), y(0)) - 4}" fill="#e6e9ee" font-size="11" text-anchor="middle">$${d[1].toFixed(2)} · ${d[2]}</text>`; });
+  svg.innerHTML = g;
+}
+function table(title, rows, cols) {
+  return `<div><h4>${title}</h4><table><thead><tr>${cols.map(c => `<th class="${c[2] ? "num" : ""}">${c[0]}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] ? "num" : ""}">${c[1](r)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="muted">none</td></tr>`}</tbody></table></div>`;
+}
+async function loadMetrics() {
+  if (state.tab !== 6) return;
+  const d = await api("/api/metrics");
+  $("mt_caveat").textContent = d.caveat;
+  if (!d.n_trades) { $("mt_status").textContent = "no paper trades yet"; $("mt_kpis").innerHTML = ""; return; }
+  const t = d.totals, s = d.capture;
+  $("mt_status").textContent = `${t.trades} trades · ${t.games_traded} games · ${t.days_traded} day(s) · computed ${tms(d.ts_ms)} UTC`;
+  const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
+  const sg = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
+  $("mt_kpis").innerHTML =
+    kpi("P&L locked (after fees)", money(t.locked_pnl), sg(t.locked_pnl), `settled ${money(t.settled_pnl)} · open ${t.open} · incl. rebate ${money(t.pnl_incl_rebate)}`) +
+    kpi("ROI on capital turned over", pct(t.roi_turnover), sg(t.roi_turnover), `turnover ${money(t.turnover)} · avg ${money(t.avg_pnl_per_trade)}/trade`) +
+    kpi("ROI on peak capital tied up", pct(t.roi_peak), sg(t.roi_peak), `peak ${money(t.peak_tied_up)} · now ${money(t.tied_up_now)}`) +
+    kpi("ROI on $200k equity", pct(t.roi_equity), sg(t.roi_equity), `return per $ per hour ${t.return_per_dollar_hour == null ? "—" : (100 * t.return_per_dollar_hour).toFixed(3) + "%"}`) +
+    kpi("Fee drag", pct(t.fee_drag), t.fee_drag > 0.7 ? "neg" : "", `gross gap ${money(t.gross_gap)} · fees ${money(t.fees)} · rebate ${money(t.rebate_expected)}`) +
+    kpi("Avg position (cash)", money(t.avg_cost_total), "", `median ${money(t.median_cost_total)} · Kalshi ${money(t.avg_cost_k)} / Poly ${money(t.avg_cost_p)}`) +
+    kpi("Avg position (contracts)", num(t.avg_qty), "", `median ${num(t.median_qty)} · avg edge ${num(t.avg_edge_c, 2)}¢ · avg sum ${num(t.avg_sum_c)}¢`) +
+    kpi("Holding time to settlement", t.hold_h_median == null ? "—" : num(t.hold_h_median) + " h", "", `mean ${t.hold_h_mean == null ? "—" : num(t.hold_h_mean) + " h"} · best ${money(t.best_trade)} · worst ${money(t.worst_trade)}`) +
+    kpi("Settled − locked (must be 0)", money(t.reconciliation_gap), t.reconciliation_gap ? "neg" : "pos", "any gap = settlement bug or accepted-risk event");
+  lineChart($("mt_chart"), d.series, d.series.t0, d.series.t1);
+  barChart($("mt_daily"), d.series.daily || []);
+  const c = s.counters || {};
+  $("mt_speed").innerHTML =
+    kpi("Capture rate", pct(s.fire_rate), "", `detected ${c.detected ?? 0} · fired ${c.fired ?? 0} · vanished ${s.vanished} (worth ${money(s.vanished_value)})`) +
+    kpi("Edge lifetime when missed", s.vanished_lived_ms_median == null ? "—" : s.vanished_lived_ms_median + " ms", "", `p25 ${s.vanished_lived_ms_p25 ?? "—"} · p75 ${s.vanished_lived_ms_p75 ?? "—"} ms`) +
+    kpi("Detect → fire", s.confirm_ms_median == null ? "—" : s.confirm_ms_median + " ms", "", `max ${s.confirm_ms_max ?? "—"} ms`) +
+    kpi("Leg skew at fire", s.skew_ms_median == null ? "—" : s.skew_ms_median + " ms", "", `p90 ${s.skew_ms_p90 ?? "—"} · max ${s.skew_ms_max ?? "—"} ms`) +
+    kpi("Book age at fire", `K ${s.age_k_ms_median ?? "—"} / P ${s.age_p_ms_median ?? "—"} ms`, "", "median ms since each leg's last update") +
+    kpi("Blocked", `${c.not_tradeable ?? 0} / ${c.skew_rejected ?? 0} / ${c.cap_blocked ?? 0}`, "", "not tradeable / skew / caps");
+  const cols = [["", r => esc(String(r.key))], ["Trades", r => r.trades, 1], ["P&L $", r => num(r.pnl), 1], ["Cost $", r => num(r.cost), 1],
+                ["ROI", r => pct(r.roi), 1], ["Fee drag", r => pct(r.fee_drag), 1], ["Contracts", r => num(r.qty, 0), 1]];
+  $("mt_tables").innerHTML =
+    table("By price regime (lock_in = asks sum ≥ 98¢)", d.by.regime, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
+    table("By league", d.by.league, cols) + table("By day (UTC)", d.by.day, cols) + table("By game (top 25)", d.by.game, cols);
+}
+setInterval(() => { if (state.tab === 6) loadMetrics(); }, 5000);
 
 summary(); loadMarkets();
 </script>
