@@ -165,9 +165,9 @@ def capture(work, venue, market_id, endpoint, refresh=False, requester=request):
         payload = json.loads(body) if body else None
     except (ValueError, UnicodeDecodeError):
         payload, error = None, error or 'invalid_json'
-    obj = payload.get('market', {}) if venue == 'kalshi' and isinstance(payload, dict) else payload
-    returned = (obj.get('ticker') if venue == 'kalshi' else obj.get('id')) if isinstance(obj, dict) else None
-    matches = str(returned) == market_id if venue in ('kalshi', 'polymarket') else True
+    obj = payload.get('market', {}) if venue == 'kalshi' and isinstance(payload, dict) else payload.get('event', {}) if venue == 'kalshi_event' and isinstance(payload, dict) else payload
+    returned = (obj.get('ticker') if venue == 'kalshi' else obj.get('event_ticker') if venue == 'kalshi_event' else obj.get('id')) if isinstance(obj, dict) else None
+    matches = str(returned) == market_id if venue in ('kalshi', 'polymarket', 'kalshi_event') else True
     if not error and not matches:
         error = 'id_mismatch' if returned is not None else 'missing_returned_id'
     item = {'venue': venue, 'requested_id': market_id, 'endpoint': endpoint, 'http_status': status,
@@ -232,8 +232,8 @@ def evidence(item, venue):
     if not item or item['error']:
         return {'available': False, 'usable': False, 'reason': item['error'] if item else 'not_requested'}
     obj = item['response'].get('market', {}) if venue == 'kalshi' else item['response']
-    fields = (['ticker', 'title', 'event_ticker', 'rules_primary', 'rules_secondary', 'open_time', 'close_time', 'expiration_time', 'settlement_ts', 'updated_time', 'status'] if venue == 'kalshi' else
-              ['id', 'question', 'description', 'resolutionSource', 'slug', 'events', 'outcomes', 'startDate', 'endDate', 'updatedAt', 'closed'])
+    fields = (['ticker', 'title', 'yes_sub_title', 'event_ticker', 'rules_primary', 'rules_secondary', 'early_close_condition', 'open_time', 'close_time', 'expiration_time', 'settlement_ts', 'updated_time', 'status'] if venue == 'kalshi' else
+              ['id', 'question', 'description', 'rulesDisclaimer', 'resolutionSource', 'slug', 'events', 'outcomes', 'startDate', 'endDate', 'updatedAt', 'closed'])
     values = {k: obj.get(k) for k in fields if k in obj}
     # Do not send settlement outcomes or status to the model.
     values.pop('status', None)
@@ -250,11 +250,16 @@ def evidence(item, venue):
 def build_fixture(work):
     work = Path(work)
     cases = read(work / 'inputs.json')['cases']
+    event_path = work / 'event-context.json'
+    event_data = read(event_path) if event_path.exists() else {}
     for c in cases:
         c['evidence'] = evidence(latest(work, 'kalshi', c['ticker']), 'kalshi')
+        event_id = c['evidence'].get('fields', {}).get('event_ticker')
+        c['event_context'] = event_data.get('kalshi_events', {}).get(event_id, {'status': 'not_requested'})
         for candidate in c['candidates']:
             candidate['venue'] = 'POLYMARKET_INTERNATIONAL'
             candidate['evidence'] = evidence(latest(work, 'polymarket', candidate['id']), 'polymarket')
+            candidate['event_context'] = event_data.get('polymarket_markets', {}).get(candidate['id'], {'status': 'not_requested'})
     fixture = {'source_commit': COMMIT, 'generated_at': now(), 'cases': cases}
     write(work / 'fixture.json', fixture)
     return fixture
@@ -358,6 +363,8 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('ingest'); sub.add_parser('baselines'); sub.add_parser('coverage')
     p = sub.add_parser('retrieve'); p.add_argument('--pilot', action='store_true'); p.add_argument('--limit', type=int); p.add_argument('--refresh', action='store_true'); p.add_argument('--delay', type=float, default=0.15)
+    p = sub.add_parser('retrieve-events'); p.add_argument('--pilot', action='store_true'); p.add_argument('--refresh', action='store_true'); p.add_argument('--delay', type=float, default=0.3)
+    p = sub.add_parser('export-inputs'); p.add_argument('--output', required=True)
     p = sub.add_parser('run'); p.add_argument('--model', required=True); p.add_argument('--output', required=True); p.add_argument('--review', required=True); p.add_argument('--max-output-tokens', type=int, default=2048); p.add_argument('--input-price', type=float, required=True); p.add_argument('--output-price', type=float, required=True)
     p = sub.add_parser('score'); p.add_argument('predictions'); p.add_argument('--output', required=True)
     args = parser.parse_args()
@@ -365,6 +372,15 @@ def main():
     elif args.command == 'retrieve': retrieve(args.work, args.limit, args.refresh, args.pilot, args.delay); result = coverage(args.work)
     elif args.command == 'coverage': result = coverage(args.work)
     elif args.command == 'baselines': result = baselines(args.source, args.work)
+    elif args.command == 'retrieve-events':
+        from .events import collect
+        result = collect(args.work, pilot=args.pilot, refresh=args.refresh, delay=args.delay)
+    elif args.command == 'export-inputs':
+        from .model import model_input
+        fixture = read(Path(args.work) / 'fixture.json')
+        inputs = [{'ticker': case['ticker'], 'input': model_input(case)} for case in fixture['cases']]
+        write(args.output, inputs)
+        result = {'output': args.output, 'cases': len(inputs)}
     elif args.command == 'run':
         from .model import run
         run(args.work, args.output, args.model, args.max_output_tokens, args.review, args.input_price, args.output_price)

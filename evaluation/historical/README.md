@@ -1,6 +1,6 @@
 # Historical candidate-conditioned evaluation
 
-This separate benchmark compares a Kalshi contract with the complete frozen set of **international Polymarket** candidates. The operational proposer accepts venue-ordered event pairs and POLYUS-specific leg identities; it cannot represent this task without changing their meaning. `model.py` supplies a separate set-valued prompt and adapter. Results are not live retrieval recall, trading profitability, settlement risk, or a comparison against the operational proposer without qualification. An empty label means no labeled answer among the supplied candidates.
+This separate benchmark compares a Kalshi contract with the complete frozen set of **international Polymarket** candidates. The operational proposer accepts venue-ordered event pairs and POLYUS-specific leg identities; it cannot represent this task without changing their meaning. `model.py` supplies a separate set-valued prompt and adapter. It sends the operational proposer market fields (`market_uid`, `market_title`, `yes_means`, `rules`, `close_time_ms`), including available event descriptions and settlement-source names. The candidate set can span multiple events, so associated event titles and categories are supplied separately with their market IDs instead of inventing a single event. International YES meaning is set to its question only when captured outcomes explicitly say Yes and No. Polymarket end dates are mapped to close time as in the operational collector. Unavailable fields remain null. The task prompt and set-valued output still differ from the operational proposer and it is not a direct production-proposer benchmark. Results are not live retrieval recall, trading profitability, settlement risk, or a comparison against the operational proposer without qualification. An empty label means no labeled answer among the supplied candidates.
 
 ## Source and provenance
 
@@ -31,9 +31,28 @@ python -m evaluation.historical coverage
 
 The pilot selects empty, one-leg, multi-leg and large candidate sets; inspect the raw text, IDs and market status to ensure both open and settled examples are represented. The collector queries Kalshi's public market endpoint, falling back to its historical endpoint on 404, and records the historical cutoff. It uses Gamma market-by-ID for each unique international candidate, including closed markets. Calls use two workers with a delay, bounded retries and exponential backoff. Run again to resume; `--refresh` records new versions. Raw response bytes, status, request URL, UTC time, returned ID, SHA-256 and errors are captured under `work/raw`. No credentials are used. Captures from the initial collection record the final attempt per endpoint; captures made by the current collector also retain individual retry attempts. A full run may take several minutes. `--limit N` limits cases, not distinct candidates. A coverage report can be generated while capture is incomplete; `not_requested` is distinct from a failure.
 
+Collect event-level context after the market evidence:
+
+```bash
+python -m evaluation.historical retrieve-events --pilot
+python -m evaluation.historical retrieve-events
+python -m evaluation.historical coverage
+python -m evaluation.historical export-inputs --output evaluation/historical/work/model-inputs.json
+```
+
+Kalshi events are fetched by their returned event ticker; Polymarket parent events are obtained in ID-validated batches using the Gamma markets list endpoint with `closed=any`. Raw responses are stored separately and successful calls are reused. `work/event-context.json` retains every market-to-event association, response hash and retrieval time; `work/event-coverage.json` summarizes missing fields. In the 2026-12-01 collection, all 161 distinct Kalshi events returned titles, categories and settlement sources. All 1,148 Polymarket markets returned a parent event title, 1,147 an event description and 10 an event category. These are present-day API captures, not verified contemporary snapshots. Review event descriptions for later information or settlement outcomes before a rules-aware run.
+
 `work/manifest.json` indexes market captures, hashes, timestamps and errors. `work/fixture.json` contains the ordered candidate inputs, venue names, evidence, missing flags and response hashes; `work/coverage.json` and `work/coverage.md` provide the denominators, class mix and reasons. A primary rule or description is provisionally usable if it has at least 40 characters and six words. This mechanical screen cannot establish correctness or completeness. Before a rules-aware run, manually inspect a stratified sample including both venues, closed and open markets, multi-leg answers, large candidate sets and failures. Investigate linked official documents and dated archives where needed; record inaccessible documents and temporal provenance. The code does **not** fetch or verify referenced documents and marks them `not_checked`. Later captures cannot establish the wording used at label creation. Current evidence can contain later edits; exclude or separately classify disputed cases. No settlement-risk labels can be derived from these labels.
 
 ## Predictions and scoring
+
+To inspect exactly the model inputs produced from the current frozen fixture, without labels or predictions:
+
+```bash
+python -m evaluation.historical export-inputs --output evaluation/historical/work/model-inputs.json
+```
+
+The regenerated fixture includes any successfully captured event context; regenerating the fixture does not make API requests. For this collection, Kalshi YES meaning and close time are present for all 300 cases; international YES meaning is unavailable for 1 of 2,834 candidate associations and close time is unavailable for 190. Those are association counts, not unique markets.
 
 After reviewing evidence, create a local JSON review file with `approved_for_rules_aware_scoring: true` and substantive `review_notes` documenting sample, gaps, inaccessible sources, and decision. This gate records review; it does not substitute for it. With `OPENAI_API_KEY` configured, choose an explicit model and current input/output prices per million tokens:
 

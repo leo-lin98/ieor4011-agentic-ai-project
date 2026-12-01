@@ -56,6 +56,11 @@ class HistoricalEvaluationTests(unittest.TestCase):
             self.assertEqual(h.retrieve_kalshi(d, 'T', requester=failing)['error'], 'http_503')
         self.assertEqual(len(calls), 1)
 
+    def test_kalshi_event_identity_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            wrong = lambda url: (200, b'{"event":{"event_ticker":"OTHER"}}', None)
+            self.assertEqual(h.capture(d, 'kalshi_event', 'EV', 'https://example.com', requester=wrong)['error'], 'id_mismatch')
+
     def test_retries_and_missing_rules(self):
         class Response:
             status = 200
@@ -94,6 +99,44 @@ class HistoricalEvaluationTests(unittest.TestCase):
             self.assertEqual(stats['unique_candidate_ids'], 1)
             self.assertEqual(stats['issues']['duplicate_candidate_ids'], {'T': ['1']})
             self.assertNotIn('markets', h.read(root / 'work' / 'inputs.json')['cases'][0])
+
+    def test_model_input_matches_operational_fields(self):
+        case = {'ticker': 'T', 'title': 'original', 'yes_sub_title': 'Yes condition',
+                'evidence': {'fields': {'title': 'retrieved', 'rules_primary': 'Primary',
+                    'rules_secondary': 'Secondary', 'early_close_condition': 'Early',
+                    'close_time': '2025-01-01T00:00:00Z'}},
+                'candidates': [{'id': '1', 'title': 'Candidate', 'evidence': {'fields': {
+                    'description': 'Description', 'outcomes': '["Yes", "No"]',
+                    'endDate': '2025-01-02T00:00:00Z'}}}]}
+        payload = model_input(case)
+        kalshi = payload['kalshi_event']['markets'][0]
+        poly = payload['polymarket_candidate_set']['markets'][0]
+        keys = {'market_uid', 'market_title', 'yes_means', 'rules', 'close_time_ms'}
+        self.assertEqual(set(kalshi), keys)
+        self.assertEqual(set(poly), keys)
+        self.assertEqual(kalshi['rules'], 'Primary\n\nSecondary\n\nEarly close: Early')
+        self.assertEqual(kalshi['close_time_ms'], 1735689600000)
+        self.assertEqual(poly['yes_means'], 'Candidate')
+        self.assertEqual(poly['rules'], 'Description')
+        self.assertEqual(poly['close_time_ms'], 1735776000000)
+        case['candidates'][0]['evidence']['fields']['outcomes'] = '["A", "B"]'
+        self.assertIsNone(model_input(case)['polymarket_candidate_set']['markets'][0]['yes_means'])
+
+    def test_model_input_uses_parent_context_without_results(self):
+        case = {'ticker': 'T', 'title': 'Market', 'event_context': {
+                    'title': 'Event', 'category': 'Politics',
+                    'settlement_sources': [{'name': 'Official', 'url': 'https://example.org'}]},
+                'evidence': {'fields': {'rules_primary': 'Primary'}},
+                'candidates': [{'id': '1', 'title': 'Candidate', 'evidence': {'fields': {'description': 'Market rule'}},
+                    'event_context': {'events': [{'id': '9', 'title': 'Parent', 'category': 'Election',
+                                                   'description': 'Event rule', 'result': 'YES'}]}}]}
+        payload = model_input(case)
+        self.assertEqual(payload['kalshi_event']['title'], 'Event')
+        self.assertIn('Settlement sources: Official', payload['kalshi_event']['markets'][0]['rules'])
+        group = payload['polymarket_candidate_set']
+        self.assertEqual(group['event_contexts'][0]['market_uids'], ['1'])
+        self.assertEqual(group['markets'][0]['rules'], 'Market rule\n\nEvent rule')
+        self.assertNotIn('result', json.dumps(payload))
 
     def test_model_input_excludes_outcomes_and_labels(self):
         case = {'ticker':'T','title':'T','evidence':{'fields':{'rules_primary':'rule','result':'yes'}},
