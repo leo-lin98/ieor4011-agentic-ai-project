@@ -1,4 +1,6 @@
+.venv/
 .env
+# Collector snapshots, logs, and generated embeddings stay local.
 data/*
 !data/display/
 # paper-trading log (trades.jsonl, edges.jsonl, vanished.jsonl, state.json): small, kept for the write-up
@@ -6,6 +8,7 @@ data/*
 __pycache__/
 *.pyc
 .DS_Store
+.Arbitrage/
 .claude/
 *.pem
 *.ppk

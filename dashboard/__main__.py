@@ -1,6 +1,7 @@
 """Serve the dashboard on 127.0.0.1 (see package docstring)."""
 import argparse
 import json
+import shutil
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .data import Store, records
+from .pipeline import PipelineRuns
 
 HERE = Path(__file__).parent
 MARKET_COLS = ["market_uid", "platform", "category", "sport", "league", "bet_type", "event_title", "market", "yes",
@@ -17,7 +19,7 @@ PAIR_COLS = ["pair_id", "source", "league", "map_key", "direction", "status", "e
              "match_key", "template_pair_id"]
 
 
-def make_handler(store: Store):
+def make_handler(store: Store, runs: PipelineRuns):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
             pass
@@ -29,6 +31,13 @@ def make_handler(store: Store):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _local_request(self):
+            port = self.server.server_port
+            host = self.headers.get("Host")
+            return host in (f"127.0.0.1:{port}", f"localhost:{port}") and self.headers.get("Origin") in (
+                None, f"http://{host}"
+            )
 
         def do_GET(self):
             u = urlparse(self.path)
@@ -103,7 +112,42 @@ def make_handler(store: Store):
             if u.path == "/api/reload":
                 store.reload()
                 return self._json({"ok": True, "as_of": store.as_of})
+            if u.path.startswith("/api/non-sports") and not self._local_request():
+                return self._json({"error": "Use the local dashboard."}, 403)
+            if u.path == "/api/non-sports":
+                return self._json(runs.status())
+            if u.path in ("/api/non-sports/reviews", "/api/non-sports/audit", "/api/non-sports/candidates"):
+                path = runs.artifact(u.path.rsplit("/", 1)[1])
+                if path is not None and path.is_file():
+                    with path.open("rb") as stream:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/octet-stream")
+                        self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+                        self.send_header("Content-Length", str(path.stat().st_size))
+                        self.end_headers()
+                        shutil.copyfileobj(stream, self.wfile)
+                    return
             self._json({"error": "not found"}, 404)
+
+        def do_POST(self):
+            if urlparse(self.path).path != "/api/non-sports":
+                return self._json({"error": "not found"}, 404)
+            if not self._local_request():
+                return self._json({"error": "Use the local dashboard."}, 403)
+            if self.headers.get_content_type() != "application/json":
+                return self._json({"error": "Expected application/json."}, 415)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096:
+                    raise ValueError("Expected a request body of at most 4096 bytes.")
+                runs.start(json.loads(self.rfile.read(size)))
+            except (ValueError, UnicodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            except RuntimeError as error:
+                return self._json({"error": str(error)}, 409)
+            except OSError:
+                return self._json({"error": "Could not start the local pipeline."}, 500)
+            return self._json(runs.status(), 202)
 
     return H
 
@@ -118,8 +162,8 @@ def main():
     m = store.markets
     print(f"  markets: Kalshi {int((m.platform == 'KALSHI').sum()):,}  Polymarket US {int((m.platform == 'POLYUS').sum()):,}"
           f"   candidate pairs: {len(store.pairs):,}")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(store))
-    url = f"http://127.0.0.1:{a.port}/"
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(store, PipelineRuns()))
+    url = f"http://127.0.0.1:{srv.server_port}/"
     print(f"dashboard at {url}  (Ctrl+C to stop)", flush=True)
     if not a.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()

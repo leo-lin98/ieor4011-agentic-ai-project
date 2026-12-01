@@ -11,10 +11,35 @@ from unittest.mock import patch
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from judge.pipeline import run_pipeline
+from collector.schemas import MATCH_FLAGS
+from judge.pipeline import VERIFIER_SOURCE, _record_outcome, _review_input, _snapshot_inputs, run_pipeline
 
 
 class JudgePipelineTests(unittest.TestCase):
+    def test_outcome_record_preserves_manual_flags_and_includes_verified_pairs_in_handoff(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            flags = run / "match_flags.parquet"
+            pq.write_table(pa.Table.from_pylist([
+                {"pair_id": "new", "source": "proposer", "relationship": "complementary", "is_active": False},
+                {"pair_id": "manual", "source": "manual", "relationship": "identical", "is_active": True},
+            ], schema=MATCH_FLAGS), flags)
+            report = run / "reviews.json"
+            report.write_text(json.dumps([{
+                "pair_id": "new", "tier": "Material", "eligibility": "hold",
+                "outcome_verification": {"pair_id": "new", "relationship": "complementary", "passed": None},
+            }]))
+
+            _record_outcome(run, report)
+
+            new, manual = pq.read_table(flags).to_pylist()
+            self.assertEqual(new["source"], VERIFIER_SOURCE)
+            self.assertIsNone(new["numeric_checks_passed"])
+            self.assertFalse(new["is_active"])
+            self.assertEqual(new["rules_review_status"], "hold")
+            self.assertTrue(manual["is_active"])
+            self.assertEqual(json.loads(_review_input(run).read_text()), [new])
+
     def test_run_passes_only_this_runs_proposals_and_frozen_catalog_to_judge(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -29,6 +54,9 @@ class JudgePipelineTests(unittest.TestCase):
                 {"platform": "KALSHI", "event_uid": "KALSHI:A", "category": "Economics"},
                 {"platform": "KALSHI", "event_uid": "KALSHI:SPORT", "category": "Sports"},
                 {"platform": "POLYUS", "event_uid": "POLYUS:B", "category": "macro"},
+                {"platform": "POLYUS", "event_uid": "POLYUS:C", "category": "macro"},
+                {"platform": "POLYUS", "event_uid": "POLYUS:C", "category": "sports"},
+                {"platform": "POLYUS", "event_uid": "POLYUS:D", "category": "unknown category"},
             ]), profiles)
             catalog = data / "market_catalog/current"
             catalog.mkdir(parents=True)
@@ -36,8 +64,8 @@ class JudgePipelineTests(unittest.TestCase):
                 pq.write_table(pa.table({"market_uid": [platform + ":1"]}), catalog / f"{platform}.parquet")
             args = argparse.Namespace(
                 proposer_root=root, data_dir=None, cache=root / "cache.sqlite3", output_dir=root / "runs",
-                query_id=["KALSHI:A"], embedding_model="test", judge_model="test",
-                concurrency=2, dry_run=False, queries=None,
+                query_id=["POLYUS:B"], embedding_model="test", judge_model="test",
+                concurrency=2, candidate_limit=10, dry_run=False, queries=None,
                 live=False, tier=False, structured=True, check_order=True,
             )
 
@@ -46,11 +74,16 @@ class JudgePipelineTests(unittest.TestCase):
                     self.assertEqual(command[3:], ["catalog", "--no-stats-sweep"])
                     shutil.copytree(data, kwargs["env"]["IEOR_COLLECTOR_DATA_DIR"])
                 elif command[2] == "embeddings.embed":
-                    filtered = pq.read_table(command[command.index("--profiles") + 1])
-                    self.assertEqual(filtered["event_uid"].to_pylist(), ["KALSHI:A", "POLYUS:B"])
-                    self.assertEqual(command[-2:], ["--queries", "2"] if args.live else ["--query-id", "KALSHI:A"])
+                    snapshot = Path(command[command.index("--profiles") + 1])
+                    self.assertEqual(snapshot.read_bytes(), profiles.read_bytes())
+                    for option, value in (("--query-platform", "POLYUS"), ("--scope", "non-sports"),
+                                          ("--top-k", "10")):
+                        self.assertEqual(command[command.index(option) + 1], value)
+                    self.assertIn("--top-only", command)
+                    self.assertEqual(command[-2:], ["--queries", "2"] if args.live else ["--query-id", "POLYUS:B"])
                     Path(command[command.index("--output") + 1]).write_text("{}")
                 elif command[1] == "-c":
+                    self.assertEqual(command[-2:], ["--candidate-limit", "10"])
                     output = Path(command[3])
                     pq.write_table(pa.Table.from_pylist([
                         {"pair_id": "new", "source": "proposer"},
@@ -66,12 +99,14 @@ class JudgePipelineTests(unittest.TestCase):
                     path = Path(command[command.index(input_flag) + 1])
                     self.assertEqual(json.loads(path.read_text()), [{"pair_id": "new", "source": "proposer"}])
                     self.assertEqual(Path(command[command.index("--catalog-dir") + 1]), path.parent / "catalog")
+                    if args.live:
+                        self.assertEqual(Path(command[command.index("--snapshot-output") + 1]), path.parent)
                     json.dump([] if args.live else {"human_review_queue": []}, kwargs["stdout"])
 
             for live in (False, True):
                 with self.subTest(live=live):
                     args.live, args.structured, args.check_order = live, not live, not live
-                    args.query_id, args.queries = (None, 2) if live else (["KALSHI:A"], None)
+                    args.query_id, args.queries = (None, 2) if live else (["POLYUS:B"], None)
                     with patch.dict(os.environ, {"OPENAI_API_KEY": "mock"}), patch(
                         "judge.pipeline.subprocess.run", side_effect=stage
                     ) as runner:
@@ -80,3 +115,10 @@ class JudgePipelineTests(unittest.TestCase):
                     self.assertTrue((run / "reviews.json").is_file())
                     self.assertFalse((data / "match_flags").exists())
                     self.assertFalse((run / "reviews.pending").exists())
+
+            for uid in ("KALSHI:A", "POLYUS:C", "POLYUS:D"):
+                with self.subTest(ineligible_query=uid):
+                    run = root / "invalid"
+                    run.mkdir(exist_ok=True)
+                    with self.assertRaisesRegex(ValueError, f"non-sports Polymarket US events.*{uid}"):
+                        _snapshot_inputs(data, run, [uid])

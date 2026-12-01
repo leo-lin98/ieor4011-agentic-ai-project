@@ -1,0 +1,60 @@
+# Settlement-risk policy shared by the non-sports rules judge and the sports judge.
+# Change the version whenever any value below changes; every decision records it, and a
+# decision made under another version is not current.
+version: settlement-risk-0.1
+
+# One tier scale for the whole team (spec A5).
+scale:
+  Equivalent: eligible
+  Minor: eligible_capped
+  Material: hold
+  Blocking: excluded
+
+thresholds:
+  # Team decision (Stefan, 2026-11-29): times up to 60 seconds apart match. A one-minute
+  # difference is insignificant; the check exists to catch one venue ending much later.
+  time_tolerance_seconds: 60
+  # A divergence outside the normal outcome is "rare" at or below this probability.
+  rare_probability: null  # TODO: team decision
+  # Largest allowed likelihood x worst-case loss per $1, as a fraction of the expected edge per $1.
+  max_expected_loss_vs_edge: null  # TODO: team decision
+  # Position cap per pair for a Minor (eligible_capped) decision, in dollars.
+  size_cap_minor: null  # TODO: team decision
+
+# Tiers for source findings that need a team decision. The value is the tier the code uses now.
+source_rules:
+  # Polymarket US crypto terms name CF Benchmarks and Kaiko as primary sources; Kalshi names
+  # only CF Benchmarks. Decision (Riddhi, 2026-11-30): an extra primary source is Minor.
+  extra_primary_source: Minor
+
+# Tiers for outcome-verifier results that the team has ruled on.
+outcome_rules:
+  # The venues differ only at isolated values, such as ">" vs ">=" at one strike: the hedge
+  # splits only if the value lands exactly on the strike. Decision (Riddhi, 2026-11-30): allow
+  # it with a small position cap (Minor). Any other verifier failure stays Blocking.
+  boundary_only_tie: Minor
+
+# How many model calls a new template review makes (non-sports; sports pairs use the sports
+# judge's verdict). The spec asks for two independent runs every time; when_material makes one
+# call and adds a second only when the first finds a Material or Blocking divergence.
+review:
+  second_opinion: when_material  # TODO: team decision (always | when_material)
+
+# The sports judge keeps its own labels. Two-way mapping to the shared scale:
+sports_mapping:
+  to_shared:
+    # Pair status from candidates/sports/*/run.py
+    auto_confirmed: Equivalent
+    needs_template_review: Material
+    template_rejected: Blocking
+    # Template approval status from judge/core.py STATUS
+    approved: Equivalent
+    unsure: Material
+    rejected: Blocking
+  from_shared:
+    Equivalent: auto_confirmed
+    # Decision (Riddhi, 2026-11-30): a Minor sports pair is auto_confirmed. The sports flow has
+    # no capped status, so size_cap_minor does not reach it and the pair trades at full size.
+    Minor: auto_confirmed
+    Material: needs_template_review
+    Blocking: template_rejected

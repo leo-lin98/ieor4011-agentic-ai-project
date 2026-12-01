@@ -1,12 +1,38 @@
-# Kalshi × Polymarket US arbitrage: data collector
+# Kalshi × Polymarket US: data collection and event matching
 
 Collects the tables defined in [DECISIONS.md](DECISIONS.md) into `data/` as Parquet files.
 Market-data endpoints on both platforms are public, so no API keys are needed.
 
+## Event matching
+
+See the [event matching guide](embeddings/README.md) for the approach, commands, and evaluation results.
+
+## Match proposer
+
+The proposer reads event retrieval in either direction and compares each query
+with its first three candidates by default. It proposes identical, complementary,
+or basket matches between their markets.
+
+```bash
+export OPENAI_API_KEY=...   # name only, see .env.example; the key is read from the environment
+python -m proposer --candidates data/embeddings/candidates.json --concurrency 16
+```
+
+Outputs:
+- `data/proposals/<run_id>/audit.jsonl`: each query's venue, ID, ranked candidates, and candidates selected for the model.
+- `data/proposals/<run_id>/rejected.jsonl`: pairs or records that produced no usable response (the run continues).
+- `data/proposals/matches.sqlite3`: every accepted match, upserted by `match_id`.
+- `data/match_flags/match_flags.parquet` (T2): identical and complementary pairs as `source='proposer'` rows, inactive until judged.
+
+Every selected pair gets a model call. Use `--candidate-limit 10` to send ten
+candidates per query. Use the upstream `--queries` or `--query-id` options to
+limit queries when producing `candidates.json`. The tests mock the LLM and
+need no key.
+
 ## Setup
 
 ```bash
-pip install -r requirements.txt   # httpx, pyarrow, pandas
+pip install -r requirements.txt   # httpx, pyarrow, pandas, openai, pydantic
 ```
 
 ## Run
@@ -100,31 +126,38 @@ Use `ordinary_mapping` to inspect the verdict for ordinary settlement. Share `hu
 
 ### Run non-sports retrieval, proposal, and review together
 
-Use the Python environment with Leo's proposer and embedding dependencies installed.
-Export `OPENAI_API_KEY` and use an account with access to the embedding model.
-Pass Leo's checkout when the modules live in a separate worktree.
+In the local dashboard (`python -m dashboard`), open **Non-sports** to run
+against the saved catalog. **Retrieval only** uses the embedding model.
+**Proposal and settlement review** also needs a valid `OPENAI_API_KEY` in
+the environment or `.env`. Download results from the panel after the run.
+
+Install the repository requirements, export `OPENAI_API_KEY`, and use an
+account with access to the embedding model. Use `--proposer-root` when running
+retrieval and proposal from a separate integration checkout.
 
 ```bash
-python -m judge pipeline --proposer-root ../ieor-match-proposer \
-  --query-id KALSHI:KXFEDDECISION-26DEC
+python -m judge pipeline --query-id POLYUS:199638 --candidate-limit 10
 ```
 
 For a live batch, run:
 
 ```bash
-python -m judge pipeline --live --proposer-root ../ieor-match-proposer --queries 3
+python -m judge pipeline --live --queries 3
 ```
 
 `--live` refreshes public Kalshi and Polymarket US markets and uses the tier judge.
-`--queries` limits the sampled open non-sports events. Alternatively, repeat
-`--query-id` to target known events. Use `--live --dry-run` to test collection and
-retrieval without OpenAI calls.
+`--queries` limits the sampled open Polymarket US non-sports events. Repeat
+`--query-id` to target known events in the snapshot. Retrieval ranks up to ten
+Kalshi events per query. The proposer sends the first three by default and
+saves the full ranking and selected candidates in its audit. Use
+`--candidate-limit 10` to send all ten, or `--live --dry-run` to test collection
+and retrieval without OpenAI calls.
 
 The saved-data mode uses the proposer checkout's collector data by default.
 `--data-dir` selects a different collector data directory, and `--tier` enables
 tier scoring on saved data.
 
-Each run saves frozen catalogs, candidates, run-local proposer flags, and
+Each run saves frozen profiles, catalogs, candidates, run-local proposer flags, and
 `reviews.json` under `data/non_sports_runs/`. The live report marks Material
 and Blocking pairs with `needs_human`. The run uses isolated data and review
 reports for a read-only market workflow.
