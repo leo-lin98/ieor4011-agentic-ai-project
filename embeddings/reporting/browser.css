@@ -3,3 +3,23 @@
 
 .evaluation{background:white;border:1px solid #d9e0eb;border-radius:10px;padding:20px;margin-bottom:16px}.evaluation>p{color:#536078;margin-bottom:10px}.evaluation small{margin-top:8px}.sample-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}.sample-controls+small{max-width:75ch}#sample-picker-label{margin-top:16px;max-width:450px}#sample-error{color:#a12626}.sample-nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}.sample-panel{border-top:1px solid #d9e0eb;margin-top:16px;padding-top:16px}.sample-panel .comparison{border:0;margin-top:4px;padding-top:4px}.sample-panel .event-title{margin:4px 0}
 [hidden]{display:none!important}
+
+.proposer-review :where(h2, h3, small, p, label, summary, select){overflow-wrap:anywhere}
+.proposer-review .sample-controls label{max-width:100%}
+.proposer-review input[type=file],.proposer-review select{max-width:100%}
+.proposer-review .market-venues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.proposer-review .market-venue{min-width:0;border:1px solid #9aa9bd;border-radius:8px;padding:12px;margin:0}
+.proposer-review legend{font-weight:700;padding:0 4px}
+.proposer-review .market-review-card{border:1px solid #d9e0eb;border-radius:8px;padding:12px;margin-top:10px}
+.proposer-review .market-review-card button{margin-top:8px}
+.proposer-review .market-choice{display:flex;align-items:center;gap:8px;min-height:32px}
+.proposer-review .market-choice input{flex:none}
+.proposer-review summary{cursor:pointer;min-height:24px;color:#174c96}
+.proposer-review summary:focus-visible{outline:3px solid #3575ce;outline-offset:2px}
+.proposer-review .market-review-card details{margin-top:8px}
+.proposer-review .market-rules{white-space:pre-wrap;margin:8px 0 0}
+.proposer-review .review-matches,.proposer-review textarea{margin-bottom:12px}
+.proposer-review .review-status{color:#245d3d}
+.proposer-review .review-error{color:#a12626}
+.proposer-review form>.primary{margin-top:12px}
+@media(max-width:640px){.proposer-review .market-venues{grid-template-columns:minmax(0,1fr)}}

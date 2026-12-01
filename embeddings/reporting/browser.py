@@ -10,11 +10,14 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 from embeddings.search import configs
+from evaluation.proposer.fixtures import Fixture
 from evaluation.retrieval.evaluate_event_sample import evaluate, query_uid, validate_cases
+from .proposer_review import STARTER_FIXTURE, load_case, saved_suggestions
 from .results import retrieval_direction
 
 PAGE = Path(__file__).with_name('browser.html')
 CONTRACT_PAGE = Path(__file__).with_name('contracts.html')
+PROPOSER_PAGE = Path(__file__).with_name('proposer_review.html')
 SORTS = {
     'volume': 'e.total_volume IS NULL, e.total_volume DESC, e.event_uid',
     'volume_asc': 'e.total_volume IS NULL, e.total_volume ASC, e.event_uid',
@@ -146,19 +149,24 @@ def evaluate_report(db, rows):
     return evaluate(rows, results, pool, allow_missing_queries=True)
 
 
-def handler_for(database):
+def handler_for(database, proposal_store=None):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
-            if self.path != '/api/evaluate':
+            if self.path not in ('/api/evaluate', '/api/proposer-fixture'):
                 self.respond(404, b'Not found', 'text/plain; charset=utf-8')
                 return
             try:
                 size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size <= 1024 * 1024:
+                limit = 16 * 1024 * 1024 if self.path == '/api/proposer-fixture' else 1024 * 1024
+                if not 0 < size <= limit:
                     raise ValueError('Invalid evaluation request size')
                 rows = json.loads(self.rfile.read(size))
-                with closing(connect(database)) as db:
-                    result = evaluate_report(db, rows)
+                if self.path == '/api/proposer-fixture':
+                    fixture = Fixture.model_validate(rows)
+                    result = fixture.model_dump(mode='json', exclude_unset=True)
+                else:
+                    with closing(connect(database)) as db:
+                        result = evaluate_report(db, rows)
                 self.respond(200, json.dumps(result, allow_nan=False).encode(), 'application/json; charset=utf-8')
             except ValueError as exc:
                 self.respond(400, json.dumps({'error': str(exc)}).encode(), 'application/json; charset=utf-8')
@@ -168,14 +176,17 @@ def handler_for(database):
         def do_GET(self):
             parsed = urlsplit(self.path)
             try:
-                if parsed.path in ('/', '/contracts'):
-                    page = PAGE if parsed.path == '/' else CONTRACT_PAGE
-                    self.respond(200, page.read_bytes(), 'text/html; charset=utf-8')
+                pages = {'/': PAGE, '/contracts': CONTRACT_PAGE, '/proposer-review': PROPOSER_PAGE}
+                if parsed.path in pages:
+                    self.respond(200, pages[parsed.path].read_bytes(), 'text/html; charset=utf-8')
                     return
-                if parsed.path in ('/browser.css', '/browser.js'):
+                if parsed.path in ('/browser.css', '/browser.js', '/proposer_review.js'):
                     asset = Path(__file__).with_name(parsed.path[1:])
                     kind = 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8'
                     self.respond(200, asset.read_bytes(), kind)
+                    return
+                if parsed.path == '/api/proposer-fixture':
+                    self.respond(200, STARTER_FIXTURE.read_bytes(), 'application/json; charset=utf-8')
                     return
                 with closing(connect(database)) as db:
                     params = parse_qs(parsed.query, keep_blank_values=True)
@@ -250,6 +261,14 @@ def handler_for(database):
                     elif parsed.path == '/api/matches':
                         uid = params.get('event_uid', [''])[0]
                         result = {'matches': [dict(r) for r in db.execute('SELECT rank, candidate_uid, candidate_title, candidate_category, score FROM matches WHERE event_uid = ? ORDER BY rank', (uid,))]}
+                    elif parsed.path == '/api/proposer-case':
+                        case = load_case(db, params.get('query', [''])[0], params.get('candidate', [''])[0])
+                        result = case.model_dump(mode='json', exclude_unset=True)
+                    elif parsed.path == '/api/proposer-suggestions':
+                        kalshi = params.get('kalshi', [''])[0]
+                        polyus = params.get('polyus', [''])[0]
+                        result = {'configured': bool(proposal_store and proposal_store.is_file()),
+                                  'suggestions': saved_suggestions(proposal_store, kalshi, polyus)}
                     else:
                         self.respond(404, b'Not found', 'text/plain; charset=utf-8')
                         return
@@ -274,6 +293,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('database', nargs='?', default='data/embeddings/report.sqlite3')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--proposal-store', type=Path, default=Path('data/proposals/matches.sqlite3'),
+                        help='SQLite proposer match store used for optional review suggestions')
     args = parser.parse_args()
     if not Path(args.database).is_file():
         parser.error(f'Report database not found: {args.database}. Build it with python -m embeddings.reporting.database first.')
@@ -283,7 +304,7 @@ def main():
             db.execute('SELECT event_uid FROM matches LIMIT 1')
         except sqlite3.Error as exc:
             parser.error(f'Not a valid reporting database: {exc}')
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(args.database))
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(args.database, args.proposal_store))
     print(f'Open http://127.0.0.1:{server.server_port}/ (press Ctrl+C to stop)', flush=True)
     try:
         server.serve_forever()

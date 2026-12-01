@@ -29,6 +29,7 @@ class Case(ContractModel):
     kalshi_event: Event
     polyus_event: Event
     expected: list[ExpectedMatch] | None = None
+    review_notes: str | None = None
 
     @model_validator(mode='after')
     def check_venues_and_labels(self) -> Self:
@@ -52,7 +53,7 @@ class Case(ContractModel):
         return self
 
     def inputs(self) -> dict:
-        return self.model_dump(mode='json', exclude={'expected'})
+        return self.model_dump(mode='json', exclude={'expected', 'review_notes'})
 
     def expected_ids(self) -> list[str] | None:
         return None if self.expected is None else sorted(match.id for match in self.expected)

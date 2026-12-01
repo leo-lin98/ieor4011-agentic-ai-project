@@ -27,6 +27,32 @@ supply another fixture.
 
 ## Review and rescore
 
+Use the local report browser to build a fixture without editing JSON by hand.
+Start it from the repository root with a report and, optionally, a saved proposer
+match store.
+
+```bash
+python -m embeddings.reporting.browser data/embeddings/polyus-to-kalshi-report.sqlite3 \
+  --proposal-store data/proposals/matches.sqlite3
+```
+
+Open `http://127.0.0.1:8765/`, find an event, choose **Review suggestions**, and
+follow **Review contracts** for a candidate. Compare the exact contract rules
+on both venues. Select contract legs, choose a relationship, and add each valid
+match. Check the whole event pair before saving. Use **Save as reviewed no
+match** when none qualifies, or **Save as unreviewed** to come back later.
+
+**Show saved proposer suggestions** reveals optional model proposals whose
+market IDs and rules hashes match the case. You can add a correct suggestion,
+skip a wrong one, and add matches the proposer missed. Review a few pairs with
+suggestions closed to check for omissions. The browser reads existing model
+output and makes zero new model calls.
+
+Open **Proposer evaluation** to resume a saved pair, add the starter cases,
+open a previous fixture, or use **Download fixture JSON**. The downloaded file
+works with `python -m evaluation.proposer run --fixture`. Keep the same case
+inputs and order when rescoring a saved run.
+
 [The starter fixture](cases.json) freezes three venue-ordered pairs from the
 saved POLYUS-to-Kalshi political-dates retrieval output. It includes a multi-market
 Fed decision pair, a look-alike temperature pair for different years, and an

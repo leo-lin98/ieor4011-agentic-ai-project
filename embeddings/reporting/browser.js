@@ -73,7 +73,10 @@ function makeReview(event, suggestions, onSaved, reviewKey = storageKey) {
       const legacy = el('option', 'Previously related — choose a category'); legacy.value = 'unclassified'; select.append(legacy);
     }
     select.value = previous ? (previous.judgment || 'unclassified') : '';
-    label.append(select); text.append(title, meta); row.append(text, label); list.append(row);
+    const contracts = el('a', 'Review contracts');
+    contracts.href = '/proposer-review?' + new URLSearchParams({query: event.event_uid, candidate: candidate.candidate_uid});
+    contracts.setAttribute('aria-label', 'Review contracts for ' + title.textContent);
+    label.append(select); text.append(title, meta, contracts); row.append(text, label); list.append(row);
     inputs.push({select, candidate});
   }
   if (!suggestions.length) list.append(el('p', 'No suggested events were saved.'));

@@ -40,13 +40,17 @@ def read_metadata(path: Path) -> RetrievalMetadata:
         return _metadata(path, raw)
 
 
-def iter_retrieval_results(path: Path) -> Iterator[RetrievalResult | InvalidRecord]:
+def iter_retrieval_results(
+    path: Path, *, query_event_uid: str | None = None,
+) -> Iterator[RetrievalResult | InvalidRecord]:
     """Stream one RetrievalResult per upstream record; a malformed record becomes an InvalidRecord."""
     raw, records = _open(path)
     with closing(records):
         metadata = _metadata(path, raw)
         candidate_events = _candidate_events(path, raw)
         for record in records:
+            if query_event_uid is not None and _readable_uid(record) != query_event_uid:
+                continue
             yield _convert_record(record, candidate_events, metadata)
 
 
@@ -95,10 +99,10 @@ def _convert_record(
         candidates = tuple(
             Candidate(
                 rank=entry.get('rank', rank), score=entry['score'],
-                event=_event(_resolve(entry, candidate_events), metadata.candidate_platform))
+                event=event_from_retrieval(_resolve(entry, candidate_events), metadata.candidate_platform))
             for rank, entry in enumerate(record['candidates'], start=1))
         return RetrievalResult(
-            query_event=_event(record['query'], metadata.query_platform), candidates=candidates,
+            query_event=event_from_retrieval(record['query'], metadata.query_platform), candidates=candidates,
             query_platform=metadata.query_platform, candidate_platform=metadata.candidate_platform)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         return InvalidRecord(_readable_uid(record), f'{type(error).__name__}: {error}', metadata.query_platform)
@@ -120,7 +124,7 @@ def _resolve(entry: Any, candidate_events: dict[str, Any]) -> Any:
     return candidate_events[entry['event_uid']]
 
 
-def _event(raw: Any, platform: Platform) -> Event:
+def event_from_retrieval(raw: Any, platform: Platform) -> Event:
     """Map an upstream event dict (markets under 'contracts') to an Event."""
     if raw.get('platform', platform) != platform:
         raise ValueError(f"event {raw['event_uid']} has platform {raw['platform']!r}; expected {platform}")
