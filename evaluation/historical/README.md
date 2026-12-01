@@ -46,6 +46,18 @@ Kalshi events are fetched by their returned event ticker; Polymarket parent even
 
 ## Predictions and scoring
 
+### Hand review labels
+
+Start the local review interface from the repository root (no model calls or extra packages):
+
+```bash
+python -m evaluation.historical.review_ui
+```
+
+Open http://127.0.0.1:8765 in your browser. The default view shows disagreements and abstentions; use the filter to review all cases or sample agreements. Select a case, expand candidate rules, and record your decision, any relevant candidate IDs, and your reasoning or evidence. You can hide the model answer while reviewing. Saved decisions are written immediately to ignored `work/label-reviews.json`; the original labels and predictions are never changed. The review file records hashes of the input, label, and prediction files, and the interface refuses to reuse it if those sources change. Stop the server with Ctrl+C.
+
+The decision describes the relationship to the selected candidates: same YES outcome, opposite YES/NO, partial/approximate, no match, or uncertain. Multiple selected candidates may form a set; explain its interpretation in the notes. A saved review is a separate annotation and does not automatically modify the benchmark or its accuracy. Review against archived rules where possible: the API captures can postdate the original labels. To use another run or output file, pass `--predictions PATH` or `--output PATH`; `--port` changes the local port.
+
 To inspect exactly the model inputs produced from the current frozen fixture, without labels or predictions:
 
 ```bash
