@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from collector.config import DATA, ROOT
+from verification.outcome import SOURCE as VERIFIER_SOURCE
 
 from . import core
 
@@ -25,6 +26,7 @@ flags.FLAGS_PATH = run / "match_flags.parquet"
 config.PROPOSALS_DIR = run / "proposals"
 main(sys.argv[2:])
 """
+REVIEW_SOURCES = ("proposer", VERIFIER_SOURCE)
 
 
 def _snapshot_inputs(data, run, queries):
@@ -57,10 +59,46 @@ def _review_input(run):
     import pyarrow.parquet as pq
 
     flags = run / "match_flags.parquet"
-    rows = pq.read_table(flags, filters=[("source", "=", "proposer")]).to_pylist() if flags.exists() else []
+    rows = pq.read_table(flags, filters=[("source", "in", REVIEW_SOURCES)]).to_pylist() if flags.exists() else []
     path = run / "pairs.json"
     path.write_text(json.dumps(rows, indent=2) + "\n")
     return path
+
+
+def _record_outcome(run, report_path):
+    """Store verification on this run's T2 flags without activating order-book collection."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from collector.util import now_ms
+
+    reports = {row["pair_id"]: row for row in json.loads(report_path.read_text()) if "outcome_verification" in row}
+    if not reports:
+        return
+    flags = run / "match_flags.parquet"
+    table = pq.read_table(flags)
+    rows = table.to_pylist()
+    for row in rows:
+        result = reports.get(row["pair_id"])
+        if result is None or row["source"] not in REVIEW_SOURCES:
+            continue
+        verification = result["outcome_verification"]
+        if verification["pair_id"] != row["pair_id"] or verification["relationship"] != row["relationship"]:
+            raise ValueError(f"Outcome verification does not match the run-local pair {row['pair_id']}")
+        row.update({
+            "numeric_checks_passed": verification["passed"],
+            "source": VERIFIER_SOURCE,
+            "rules_review_status": result["eligibility"],
+            "judge_verdict": result["tier"],
+            "updated_ts": now_ms(),
+            "is_active": False,
+        })
+    pending = flags.with_suffix(".pending")
+    try:
+        pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), pending, compression="zstd")
+        pending.replace(flags)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def run_pipeline(args):
@@ -107,8 +145,11 @@ def run_pipeline(args):
     pairs = _review_input(run)
     report = run / "reviews.json"
     pending = run / "reviews.pending"
-    if args.tier or (args.live and not args.structured):
-        command = [sys.executable, "-m", "judge", "tier", "run", "--pairs", str(pairs)]
+    tier_mode = args.tier or (args.live and not args.structured)
+    if tier_mode:
+        command = [sys.executable, "-m", "judge", "tier", "run", "--pairs", str(pairs), "--snapshot-output", str(run)]
+        if (data / "raw").is_dir():
+            command.extend(["--snapshot-archive", str(data / "raw")])
     else:
         command = [sys.executable, "-m", "judge", "pairs", "--input", str(pairs)]
         if args.structured:
@@ -118,6 +159,8 @@ def run_pipeline(args):
     command.extend(["--catalog-dir", str(run / "catalog"), "--model", args.judge_model])
     with pending.open("w") as stream:
         subprocess.run(command, cwd=ROOT, stdout=stream, check=True)
+    if tier_mode:
+        _record_outcome(run, pending)
     pending.replace(report)
     print(f"Rules review complete: {report}")
     return run
@@ -141,7 +184,8 @@ def main(argv=None):
     parser.add_argument("--concurrency", type=int, default=2)
     judge_mode = parser.add_mutually_exclusive_group()
     judge_mode.add_argument("--structured", action="store_true", help="Use fixed-scenario payout comparison")
-    judge_mode.add_argument("--tier", action="store_true", help="Use settlement-risk tiers (default for --live)")
+    judge_mode.add_argument("--tier", action="store_true",
+                            help="Freeze rules, verify outcomes, and assign settlement-risk tiers (default for --live)")
     parser.add_argument("--check-order", action="store_true", help="Reassess the same scenarios in reverse venue order")
     parser.add_argument("--dry-run", action="store_true", help="Run retrieval without calling OpenAI")
     args = parser.parse_args(argv)

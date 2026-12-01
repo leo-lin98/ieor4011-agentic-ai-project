@@ -11,10 +11,35 @@ from unittest.mock import patch
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from judge.pipeline import run_pipeline
+from collector.schemas import MATCH_FLAGS
+from judge.pipeline import VERIFIER_SOURCE, _record_outcome, _review_input, run_pipeline
 
 
 class JudgePipelineTests(unittest.TestCase):
+    def test_outcome_record_preserves_manual_flags_and_includes_verified_pairs_in_handoff(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            flags = run / "match_flags.parquet"
+            pq.write_table(pa.Table.from_pylist([
+                {"pair_id": "new", "source": "proposer", "relationship": "complementary", "is_active": False},
+                {"pair_id": "manual", "source": "manual", "relationship": "identical", "is_active": True},
+            ], schema=MATCH_FLAGS), flags)
+            report = run / "reviews.json"
+            report.write_text(json.dumps([{
+                "pair_id": "new", "tier": "Material", "eligibility": "hold",
+                "outcome_verification": {"pair_id": "new", "relationship": "complementary", "passed": None},
+            }]))
+
+            _record_outcome(run, report)
+
+            new, manual = pq.read_table(flags).to_pylist()
+            self.assertEqual(new["source"], VERIFIER_SOURCE)
+            self.assertIsNone(new["numeric_checks_passed"])
+            self.assertFalse(new["is_active"])
+            self.assertEqual(new["rules_review_status"], "hold")
+            self.assertTrue(manual["is_active"])
+            self.assertEqual(json.loads(_review_input(run).read_text()), [new])
+
     def test_run_passes_only_this_runs_proposals_and_frozen_catalog_to_judge(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -66,6 +91,8 @@ class JudgePipelineTests(unittest.TestCase):
                     path = Path(command[command.index(input_flag) + 1])
                     self.assertEqual(json.loads(path.read_text()), [{"pair_id": "new", "source": "proposer"}])
                     self.assertEqual(Path(command[command.index("--catalog-dir") + 1]), path.parent / "catalog")
+                    if args.live:
+                        self.assertEqual(Path(command[command.index("--snapshot-output") + 1]), path.parent)
                     json.dump([] if args.live else {"human_review_queue": []}, kwargs["stdout"])
 
             for live in (False, True):
