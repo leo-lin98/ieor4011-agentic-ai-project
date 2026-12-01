@@ -14,6 +14,7 @@ from collector.config import ROOT
 from proposer import config
 from proposer.llm import OpenAIProposerClient
 from proposer.runner import RunSummary, run
+from proposer.tracing import LiteSettings, ProposerTracing, finish, print_cost
 
 _STANDARD_ATTRIBUTES = frozenset(logging.makeLogRecord({}).__dict__) | {'message', 'asctime'}
 
@@ -60,14 +61,40 @@ async def _run_with_openai(
     api_key: str, candidates_path: Path, run_id: str, concurrency: int, candidate_limit: int
 ) -> RunSummary:
     """Run the batch with an OpenAI client that is closed when the run ends, normally or not."""
-    async with AsyncOpenAI(
-        api_key=api_key, max_retries=config.API_MAX_RETRIES, timeout=config.API_TIMEOUT_S
-    ) as openai_client:
-        client = OpenAIProposerClient(
-            client=openai_client, model=config.MODEL, reasoning_effort=config.REASONING_EFFORT,
-            max_output_tokens=config.MAX_OUTPUT_TOKENS)
-        return await run(client, candidates_path, config.PROPOSALS_DIR, run_id, concurrency,
-                         candidate_limit=candidate_limit)
+    settings = LiteSettings.from_environment()
+    tracing = None
+    if settings:
+        try:
+            settings.check_health()
+            tracing = ProposerTracing(settings.client(), run_id)
+        except Exception:
+            logging.warning('Langfuse Lite unavailable, continuing with the standard OpenAI client')
+    summary = None
+    completed = False
+    trace_options = {'tracing': tracing} if tracing else {}
+    try:
+        async with AsyncOpenAI(
+            api_key=api_key, max_retries=config.API_MAX_RETRIES, timeout=config.API_TIMEOUT_S
+        ) as openai_client:
+            client = OpenAIProposerClient(
+                client=openai_client, model=config.MODEL, reasoning_effort=config.REASONING_EFFORT,
+                max_output_tokens=config.MAX_OUTPUT_TOKENS, **trace_options)
+            summary = await run(client, candidates_path, config.PROPOSALS_DIR, run_id, concurrency,
+                                candidate_limit=candidate_limit, **trace_options)
+        completed = True
+        return summary
+    finally:
+        if settings and tracing:
+            finish(tracing.sdk)
+            try:
+                print_cost(tracing.cost_report(
+                    settings.database, pairs_sent=summary.pairs_sent if summary else len(tracing.pairs),
+                    completed=completed,
+                ))
+            except Exception:
+                logging.warning('Could not report proposer costs')
+        else:
+            print_cost({'stage': 'proposer', 'run_id': run_id, 'status': 'unavailable'})
 
 
 if __name__ == '__main__':

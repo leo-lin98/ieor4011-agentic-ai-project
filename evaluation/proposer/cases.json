@@ -1,0 +1,215 @@
+{
+  "cases": [
+    {
+      "id": "december-fed-decision",
+      "kalshi_event": {
+        "event_uid": "KALSHI:KXFEDDECISION-26DEC",
+        "title": "Fed decision in Dec 2026?",
+        "category": "Economics",
+        "markets": [
+          {
+            "market_uid": "KALSHI:KXFEDDECISION-26DEC-C25",
+            "market_title": "Will the Federal Reserve Cut rates by 25bps at their December 2026 meeting?",
+            "yes_means": "Cut 25bps",
+            "rules": "If the Federal Reserve does a Cut of 25bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.\n\nSettlement sources: Federal Reserve",
+            "close_time_ms": 1796842740000,
+            "rules_hash": "4d6a8e84c603add3f7b0a2dad447bb09d2bb16c1"
+          },
+          {
+            "market_uid": "KALSHI:KXFEDDECISION-26DEC-C26",
+            "market_title": "Will the Federal Reserve Cut rates by >25bps at their December 2026 meeting?",
+            "yes_means": "Cut >25bps",
+            "rules": "If the Federal Reserve does a Cut of   25bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.\n\nSettlement sources: Federal Reserve",
+            "close_time_ms": 1796842740000,
+            "rules_hash": "c44961aa47133462dac4fa4361509147be5d1242"
+          },
+          {
+            "market_uid": "KALSHI:KXFEDDECISION-26DEC-H0",
+            "market_title": "Will the Federal Reserve Hike rates by 0bps at their December 2026 meeting?",
+            "yes_means": "Fed maintains rate",
+            "rules": "If the Federal Reserve does a Hike of 0bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.\n\nSettlement sources: Federal Reserve",
+            "close_time_ms": 1796842740000,
+            "rules_hash": "37045bc1147a6588cd2f33e4d4f36dc98f415c83"
+          },
+          {
+            "market_uid": "KALSHI:KXFEDDECISION-26DEC-H25",
+            "market_title": "Will the Federal Reserve Hike rates by 25bps at their December 2026 meeting?",
+            "yes_means": "Hike 25bps",
+            "rules": "If the Federal Reserve does a Hike of 25bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.\n\nSettlement sources: Federal Reserve",
+            "close_time_ms": 1796842740000,
+            "rules_hash": "0407e879fb95e22b3eec61a00a5f7b89ac57dace"
+          },
+          {
+            "market_uid": "KALSHI:KXFEDDECISION-26DEC-H26",
+            "market_title": "Will the Federal Reserve Hike rates by >25bps at their December 2026 meeting?",
+            "yes_means": "Hike >25bps",
+            "rules": "If the Federal Reserve does a Hike of   25bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.\n\nSettlement sources: Federal Reserve",
+            "close_time_ms": 1796842740000,
+            "rules_hash": "f07210a5cd06c9a1754d045b5a62926485f0e6f8"
+          }
+        ]
+      },
+      "polyus_event": {
+        "event_uid": "POLYUS:122355",
+        "title": "Fed Decision in December",
+        "category": "macro",
+        "markets": [
+          {
+            "market_uid": "POLYUS:1002965",
+            "market_title": "Fed Decision in December (50+ bps Decrease)",
+            "yes_means": "Fed Decision in December (50+ bps Decrease)",
+            "rules": "This market will settle to Yes if the Federal Reserve decreases the upper bound of the target federal funds rate by 50 basis points or more at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+            "close_time_ms": 1798084800000,
+            "rules_hash": "f020c2c21dfeefebba40af4f66744b6a76d545bc"
+          },
+          {
+            "market_uid": "POLYUS:1002993",
+            "market_title": "Fed Decision in December (25 bps Decrease)",
+            "yes_means": "Fed Decision in December (25 bps Decrease)",
+            "rules": "This market will settle to Yes if the Federal Reserve decreases the upper bound of the target federal funds rate by 25 basis points at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+            "close_time_ms": 1798084800000,
+            "rules_hash": "b186c7c541697b9a97432f4d154f24cb09ad1c62"
+          },
+          {
+            "market_uid": "POLYUS:1003017",
+            "market_title": "Fed Decision in December (No Change)",
+            "yes_means": "Fed Decision in December (No Change)",
+            "rules": "This market will settle to Yes if the Federal Reserve does not change the upper bound of the target federal funds rate at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+            "close_time_ms": 1798084800000,
+            "rules_hash": "2ec0ed680de7e092b6614411783cf300f1ef0c71"
+          },
+          {
+            "market_uid": "POLYUS:1003038",
+            "market_title": "Fed Decision in December (25 bps Increase)",
+            "yes_means": "Fed Decision in December (25 bps Increase)",
+            "rules": "This market will settle to Yes if the Federal Reserve increases the upper bound of the target federal funds rate by 25 basis points at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+            "close_time_ms": 1798084800000,
+            "rules_hash": "e8a51a226b701bcb86839be4b503e22681c918d2"
+          },
+          {
+            "market_uid": "POLYUS:1003056",
+            "market_title": "Fed Decision in December (50+ bps Increase)",
+            "yes_means": "Fed Decision in December (50+ bps Increase)",
+            "rules": "This market will settle to Yes if the Federal Reserve increases the upper bound of the target federal funds rate by 50 basis points or more at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+            "close_time_ms": 1798084800000,
+            "rules_hash": "2e9d18a4c18754f8fd1b4e4f4d796a1d9ff7d0f1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hottest-year-different-year",
+      "kalshi_event": {
+        "event_uid": "KALSHI:KXGTEMP-26",
+        "title": "Will 2026 be the hottest year ever?",
+        "category": "Climate and Weather",
+        "markets": [
+          {
+            "market_uid": "KALSHI:KXGTEMP-26-P0",
+            "market_title": "Will 2026 be the hottest year on record?",
+            "yes_means": "Hottest",
+            "rules": "If the unsmoothed Land-Ocean Temperature Index value for 2026 reported by NASA’s Goddard Institute for Space Studies (GISS) is above the 2025 value and 1.28 degrees Celsius, then the market resolves to Yes.\n\nThe market will close at 11:59 PM ET on December 31, 2026. The market will expire at the sooner of the first 10:00 AM following the release of the data for 2026, or 10:00 AM ET April 01, 2027\n\nSettlement sources: NASA Goddard\nInstitute for Space Studies",
+            "close_time_ms": 1798779540000,
+            "rules_hash": "3b9e5ab6baf222fde48d40bceefad2cbe2d4be3c"
+          }
+        ]
+      },
+      "polyus_event": {
+        "event_uid": "POLYUS:125721",
+        "title": "Where Will 2027 Rank Among the Hottest Years on Record?",
+        "category": "climate",
+        "markets": [
+          {
+            "market_uid": "POLYUS:1039527",
+            "market_title": "Where Will 2027 Rank Among the Hottest Years on Record? (5th Or Lower)",
+            "yes_means": "Where Will 2027 Rank Among the Hottest Years on Record? (5th Or Lower)",
+            "rules": "This market will settle to Yes if 2027 ranks fifth hottest or lower on the Global Land-Ocean Temperature Index. Outcome sourced from NASA GISS.\n\nThe relevant figure will be found in the table titled \"Land-Ocean Temperature Index (C)\" under the column \"No_Smoothing\" in the row \"2027\" at https://data.giss.nasa.gov/gistemp/graphs/graph_data/Global_Mean_Estimates_based_on_Land_and_Ocean_Data/graph.txt. \n\nYears are ranked in descending order by the Global Land-Ocean Temperature Index, starting with the hottest as number 1, the second hottest as number 2, and so on, across all years for which the index has data.\n\nIf 2027 is tied with another year in the ranking, the tied rank governs. For example, if 2027 is tied for 2nd, it is ranked 2nd (not 3rd).\n\nSettlement will be based on the data as first published by NASA GISS. Subsequent revisions will not be considered.",
+            "close_time_ms": 1836788400000,
+            "rules_hash": "e8886f1c774d7c1eea3ff42086d68fbedb25b388"
+          },
+          {
+            "market_uid": "POLYUS:1039528",
+            "market_title": "Where Will 2027 Rank Among the Hottest Years on Record? (4th)",
+            "yes_means": "Where Will 2027 Rank Among the Hottest Years on Record? (4th)",
+            "rules": "This market will settle to Yes if 2027 is the fourth hottest year on record on the Global Land-Ocean Temperature Index. Outcome sourced from NASA GISS.\n\nThe relevant figure will be found in the table titled \"Land-Ocean Temperature Index (C)\" under the column \"No_Smoothing\" in the row \"2027\" at https://data.giss.nasa.gov/gistemp/graphs/graph_data/Global_Mean_Estimates_based_on_Land_and_Ocean_Data/graph.txt. \n\nYears are ranked in descending order by the Global Land-Ocean Temperature Index, starting with the hottest as number 1, the second hottest as number 2, and so on, across all years for which the index has data.\n\nIf 2027 is tied with another year in the ranking, the tied rank governs. For example, if 2027 is tied for 2nd, it is ranked 2nd (not 3rd).\n\nSettlement will be based on the data as first published by NASA GISS. Subsequent revisions will not be considered.",
+            "close_time_ms": 1836788400000,
+            "rules_hash": "84edb44fb9df570b061e96a629960db7c1d18ab6"
+          },
+          {
+            "market_uid": "POLYUS:1039530",
+            "market_title": "Where Will 2027 Rank Among the Hottest Years on Record? (3rd)",
+            "yes_means": "Where Will 2027 Rank Among the Hottest Years on Record? (3rd)",
+            "rules": "This market will settle to Yes if 2027 is the third hottest year on record on the Global Land-Ocean Temperature Index. Outcome sourced from NASA GISS.\n\nThe relevant figure will be found in the table titled \"Land-Ocean Temperature Index (C)\" under the column \"No_Smoothing\" in the row \"2027\" at https://data.giss.nasa.gov/gistemp/graphs/graph_data/Global_Mean_Estimates_based_on_Land_and_Ocean_Data/graph.txt. \n\nYears are ranked in descending order by the Global Land-Ocean Temperature Index, starting with the hottest as number 1, the second hottest as number 2, and so on, across all years for which the index has data.\n\nIf 2027 is tied with another year in the ranking, the tied rank governs. For example, if 2027 is tied for 2nd, it is ranked 2nd (not 3rd).\n\nSettlement will be based on the data as first published by NASA GISS. Subsequent revisions will not be considered.",
+            "close_time_ms": 1836788400000,
+            "rules_hash": "0016ee7d87f041483ec989f19c02b96a1c4ac369"
+          },
+          {
+            "market_uid": "POLYUS:1039531",
+            "market_title": "Where Will 2027 Rank Among the Hottest Years on Record? (2nd)",
+            "yes_means": "Where Will 2027 Rank Among the Hottest Years on Record? (2nd)",
+            "rules": "This market will settle to Yes if 2027 is the second hottest year on record on the Global Land-Ocean Temperature Index. Outcome sourced from NASA GISS.\n\nThe relevant figure will be found in the table titled \"Land-Ocean Temperature Index (C)\" under the column \"No_Smoothing\" in the row \"2027\" at https://data.giss.nasa.gov/gistemp/graphs/graph_data/Global_Mean_Estimates_based_on_Land_and_Ocean_Data/graph.txt. \n\nYears are ranked in descending order by the Global Land-Ocean Temperature Index, starting with the hottest as number 1, the second hottest as number 2, and so on, across all years for which the index has data.\n\nIf 2027 is tied with another year in the ranking, the tied rank governs. For example, if 2027 is tied for 2nd, it is ranked 2nd (not 3rd).\n\nSettlement will be based on the data as first published by NASA GISS. Subsequent revisions will not be considered.",
+            "close_time_ms": 1836788400000,
+            "rules_hash": "d931d5927a1910e815fd5fb925e79951f024bc8a"
+          },
+          {
+            "market_uid": "POLYUS:1039532",
+            "market_title": "Where Will 2027 Rank Among the Hottest Years on Record? (1st)",
+            "yes_means": "Where Will 2027 Rank Among the Hottest Years on Record? (1st)",
+            "rules": "This market will settle to Yes if 2027 is the hottest year on record on the Global Land-Ocean Temperature Index. Outcome sourced from NASA GISS.\n\nThe relevant figure will be found in the table titled \"Land-Ocean Temperature Index (C)\" under the column \"No_Smoothing\" in the row \"2027\" at https://data.giss.nasa.gov/gistemp/graphs/graph_data/Global_Mean_Estimates_based_on_Land_and_Ocean_Data/graph.txt. \n\nYears are ranked in descending order by the Global Land-Ocean Temperature Index, starting with the hottest as number 1, the second hottest as number 2, and so on, across all years for which the index has data.\n\nIf 2027 is tied with another year in the ranking, the tied rank governs. For example, if 2027 is tied for 2nd, it is ranked 2nd (not 3rd).\n\nSettlement will be based on the data as first published by NASA GISS. Subsequent revisions will not be considered.",
+            "close_time_ms": 1836788400000,
+            "rules_hash": "25efc91b2d52cbec82da5351c7ab29c78b9ebabc"
+          }
+        ]
+      }
+    },
+    {
+      "id": "closer-senate-race",
+      "kalshi_event": {
+        "event_uid": "KALSHI:KXCLOSERAKTXSEN-26DEC07",
+        "title": "Closer Senate Race: Alaska or Texas?",
+        "category": "Elections",
+        "markets": [
+          {
+            "market_uid": "KALSHI:KXCLOSERAKTXSEN-26DEC07-AKSEN",
+            "market_title": "Will Alaska US Senate have the smallest margin of victory in the November 3, 2026 general elections for Alaska US Senate and Texas US Senate?",
+            "yes_means": "Alaska US Senate",
+            "rules": "If Alaska US Senate has the smallest margin of victory among all elections in the November 3, 2026 general elections for Alaska US Senate and Texas US Senate as of Dec 7, 2026, then the market resolves to Yes.\n\nThe margin of victory is calculated as the absolute difference in vote share (expressed as percentage) between first and second place finishers, using total votes cast as the denominator. For ranked-choice elections, the margin is the final-round vote difference between the first- and second-place candidates (the first round if a candidate wins a majority outright) divided by total votes cast in that election, including ballots exhausted before the final round. If official results aren't available by the deadline, preliminary results from Source Agencies with at least 95% of expected vote are used. If multiple elections have identical margins and relevant options are listed, each tied option resolves to Yes at $1.00 divided by the number of tied options.\n\nEarly close: This market will close and expire early if all election results are certified.\n\nSettlement sources: Alaska Division of Elections, Texas Secretary of State",
+            "close_time_ms": 1796655600000,
+            "rules_hash": "abc4ab0e14fe6ea6896a71dc1cff610bb39b2306"
+          },
+          {
+            "market_uid": "KALSHI:KXCLOSERAKTXSEN-26DEC07-TXSEN",
+            "market_title": "Will Texas US Senate have the smallest margin of victory in the November 3, 2026 general elections for Alaska US Senate and Texas US Senate?",
+            "yes_means": "Texas US Senate",
+            "rules": "If Texas US Senate has the smallest margin of victory among all elections in the November 3, 2026 general elections for Alaska US Senate and Texas US Senate as of Dec 7, 2026, then the market resolves to Yes.\n\nThe margin of victory is calculated as the absolute difference in vote share (expressed as percentage) between first and second place finishers, using total votes cast as the denominator. For ranked-choice elections, the margin is the final-round vote difference between the first- and second-place candidates (the first round if a candidate wins a majority outright) divided by total votes cast in that election, including ballots exhausted before the final round. If official results aren't available by the deadline, preliminary results from Source Agencies with at least 95% of expected vote are used. If multiple elections have identical margins and relevant options are listed, each tied option resolves to Yes at $1.00 divided by the number of tied options.\n\nEarly close: This market will close and expire early if all election results are certified.\n\nSettlement sources: Alaska Division of Elections, Texas Secretary of State",
+            "close_time_ms": 1796655600000,
+            "rules_hash": "9b0397739327ec11f37a38eade392928cf78a32b"
+          }
+        ]
+      },
+      "polyus_event": {
+        "event_uid": "POLYUS:132404",
+        "title": "Closer Senate Race: Texas or Alaska?",
+        "category": "politics",
+        "markets": [
+          {
+            "market_uid": "POLYUS:1122535",
+            "market_title": "Closer Senate Race: Texas or Alaska?",
+            "yes_means": "Closer Senate Race: Texas or Alaska?",
+            "rules": "This market will settle to Yes if the 2026 Texas US Senate election has a smaller margin of victory than the 2026 Alaska US Senate election. Outcome sourced from relevant state electoral authorities.\n\nThe margin of victory for each election is the absolute difference in vote share percentages between the candidate that receives the most votes in the election and the candidate that receives the second-most votes in the election. A candidate's vote share percentage will be calculated by dividing the total number of valid votes received by the candidate by the total number of valid votes cast in the election.\n\nWhere an election is tabulated by ranked-choice or instant-runoff voting, the margin of victory is measured in the final round of tabulation that determines the winner. Where an election includes a potential runoff or second round, the margin of victory is measured in the final round that determines the winner.\n\nThis market considers only the 2026 US Senate elections in Texas and Alaska scheduled as of Contract Issuance. If the two elections have identical margins of victory, Yes contract holders for each tied election receive $1.00 divided by the number of tied elections, rounded down to the nearest tick, per contract.",
+            "close_time_ms": 1799971200000,
+            "rules_hash": "5133f31c61df0ce65fcb555bc0e18d5e133fb2bd"
+          },
+          {
+            "market_uid": "POLYUS:1122536",
+            "market_title": "Closer Senate Race: Texas or Alaska?",
+            "yes_means": "Closer Senate Race: Texas or Alaska?",
+            "rules": "This market will settle to Yes if the 2026 Alaska US Senate election has a smaller margin of victory than the 2026 Texas US Senate election. Outcome sourced from relevant state electoral authorities.\n\nThe margin of victory for each election is the absolute difference in vote share percentages between the candidate that receives the most votes in the election and the candidate that receives the second-most votes in the election. A candidate's vote share percentage will be calculated by dividing the total number of valid votes received by the candidate by the total number of valid votes cast in the election.\n\nWhere an election is tabulated by ranked-choice or instant-runoff voting, the margin of victory is measured in the final round of tabulation that determines the winner. Where an election includes a potential runoff or second round, the margin of victory is measured in the final round that determines the winner.\n\nThis market considers only the 2026 US Senate elections in Texas and Alaska scheduled as of Contract Issuance. If the two elections have identical margins of victory, Yes contract holders for each tied election receive $1.00 divided by the number of tied elections, rounded down to the nearest tick, per contract.",
+            "close_time_ms": 1799971200000,
+            "rules_hash": "0c558737b4a260e4e9c2ee65b149ef0c860b6069"
+          }
+        ]
+      }
+    }
+  ]
+}

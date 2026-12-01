@@ -13,6 +13,7 @@ from proposer.propose import Accepted, RejectionKind, propose_pair
 from proposer.response import ProposedMatch, match_id
 from proposer.store import MatchRecord, MatchStore
 from proposer.t2 import write_to_t2
+from proposer.tracing import ProposerTracing
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ class _Output:
 
 async def run(
     client: ProposerClient, candidates_path: Path, proposals_dir: Path, run_id: str, concurrency: int,
-    *, candidate_limit: int = config.CANDIDATES_SENT,
+    *, candidate_limit: int = config.CANDIDATES_SENT, tracing: ProposerTracing | None = None,
 ) -> RunSummary:
     """Run the proposer over every query in the candidates file. The run directory must not exist."""
     if concurrency < 1:
@@ -86,7 +87,7 @@ async def run(
     with MatchStore(proposals_dir / 'matches.sqlite3') as store:
         output = _Output(run_id, run_dir, store)
         queue: asyncio.Queue[_Pair] = asyncio.Queue(maxsize=concurrency)
-        workers = [asyncio.create_task(_worker(client, queue, output)) for _ in range(concurrency)]
+        workers = [asyncio.create_task(_worker(client, queue, output, tracing)) for _ in range(concurrency)]
         feeder = asyncio.create_task(_feed(candidates_path, metadata, queue, output, candidate_limit))
         tasks = [feeder, *workers]
         try:
@@ -144,12 +145,18 @@ async def _produce(
             await queue.put(_Pair(kalshi, polyus, candidate))
 
 
-async def _worker(client: ProposerClient, queue: asyncio.Queue[_Pair], output: _Output) -> None:
+async def _worker(
+    client: ProposerClient, queue: asyncio.Queue[_Pair], output: _Output, tracing: ProposerTracing | None,
+) -> None:
     """Propose pairs from the queue until cancelled, recording each outcome."""
     while True:
         pair = await queue.get()
         output.pairs_sent += 1
-        outcome = await propose_pair(client, pair.kalshi_event, pair.polyus_event)
+        if tracing is None:
+            outcome = await propose_pair(client, pair.kalshi_event, pair.polyus_event)
+        else:
+            outcome = await tracing.propose(client, pair.kalshi_event, pair.polyus_event,
+                                            rank=pair.candidate.rank, score=pair.candidate.score)
         if isinstance(outcome, Accepted):
             for proposed in outcome.matches:
                 output.store_match(_match_record(output.run_id, pair, proposed))

@@ -33,20 +33,20 @@ class Rejected:
 
 
 async def propose_pair(
-    client: ProposerClient, kalshi_event: Event, polyus_event: Event
+    client: ProposerClient, kalshi_event: Event, polyus_event: Event, *, system_prompt: str | None = None,
 ) -> Accepted | Rejected:
     """Ask the model for the matches between two events. At most two calls (D16)."""
     try:
-        return await _propose_with_one_retry(client, kalshi_event, polyus_event)
+        return await _propose_with_one_retry(client, kalshi_event, polyus_event, system_prompt)
     except ProposerCallError as exc:
         return Rejected(kind=RejectionKind.api_error, reason=str(exc))
 
 
 async def _propose_with_one_retry(
-    client: ProposerClient, kalshi_event: Event, polyus_event: Event
+    client: ProposerClient, kalshi_event: Event, polyus_event: Event, system_prompt: str | None,
 ) -> Accepted | Rejected:
     """Call the model, and once more with the failures attached if the first response is unusable."""
-    messages = build_messages(kalshi_event, polyus_event)
+    messages = build_messages(kalshi_event, polyus_event, system_prompt=system_prompt)
     response, failures = await _attempt(client, messages, kalshi_event, polyus_event)
     if response is not None and not failures:
         return Accepted(matches=response.matches)
