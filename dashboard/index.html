@@ -14,10 +14,11 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
   header { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
-  header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  header h1 { font-size: 15px; margin: 0 4px 0 0; font-weight: 600; white-space: nowrap; }
+  .tabs { display: flex; flex-shrink: 0; gap: 4px; white-space: nowrap; }
   .tabs button { background: none; border: 1px solid var(--line); color: var(--muted); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
   .tabs button.on { color: var(--text); border-color: var(--text); }
-  .counts { margin-left: auto; color: var(--muted); display: flex; gap: 14px; white-space: nowrap; }
+  .counts { margin-left: auto; color: var(--muted); display: flex; gap: 14px; white-space: nowrap; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; }
   .k { color: var(--kalshi); font-weight: 600; } .p { color: var(--poly); font-weight: 600; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; align-items: center; border-bottom: 1px solid var(--line); }
   select, input[type=text] { background: #0b0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
@@ -89,11 +90,11 @@
   .kpi .sub { font-size: 11.5px; }
   tr.trow { cursor: pointer; } tr.trow:hover td { filter: brightness(1.15); }
   tr.tdetail td { background: var(--panel); font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; white-space: pre-wrap; }
-  #v7 form label { display: grid; gap: 4px; color: var(--muted); }
-  #v7 form { align-items: end; }
-  #v7 input { min-width: 0; width: 100%; }
-  #v7 input[type=number] { width: 6em; }
-  #v7 input[type=text] { width: min(16em, 100%); }
+  #ns_form label { display: grid; gap: 4px; color: var(--muted); }
+  #ns_form { align-items: end; }
+  #ns_form input { min-width: 0; width: 100%; }
+  #ns_form input[type=number] { width: 6em; }
+  #ns_form input[type=text] { width: min(16em, 100%); }
   #ns_result { padding: 12px 16px; overflow-wrap: anywhere; }
   #ns_result a { color: var(--poly); }
   /* tab 6 */
@@ -104,21 +105,27 @@
   .grid2 h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   .grid2 table th { position: static; }
   .grid2 td.num, .grid2 th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  /* lanes + nonsports tabs */
+  .lanes { display: flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .lanes button { background: none; border: 0; color: var(--muted); padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .lanes button.on { background: var(--text); color: var(--bg); }
+  .pill.Equivalent, .pill.eligible { color: var(--ok); border-color: var(--ok); }
+  .pill.Minor, .pill.eligible_capped { color: var(--same); border-color: var(--same); }
+  .pill.Material, .pill.hold { color: #e8923a; border-color: #e8923a; }
+  .pill.Blocking, .pill.excluded { color: var(--opp); border-color: var(--opp); }
+  .pill.none, .pill.null, .pill.undefined { color: var(--muted); border-color: var(--line); }
+  tr.run { cursor: pointer; } tr.run:hover td { filter: brightness(1.15); }
+  .funnel span { display: inline-block; margin-right: 10px; white-space: nowrap; }
+  .jd .div { font-size: 12px; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .nsform { border-top: 1px solid var(--line); margin-top: 8px; }
   @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } .col { border-right: 0; border-bottom: 1px solid var(--line); } th { position: static; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Kalshi × Polymarket US</h1>
-  <div class="tabs">
-    <button id="t1" class="on" onclick="tab(1)">Markets</button>
-    <button id="t2" onclick="tab(2)">Candidates</button>
-    <button id="t3" onclick="tab(3)">Judge</button>
-    <button id="t4" onclick="tab(4)">Live</button>
-    <button id="t5" onclick="tab(5)">Paper</button>
-    <button id="t6" onclick="tab(6)">Metrics</button>
-    <button id="t7" onclick="tab(7)">Non-sports</button>
-  </div>
+  <div class="lanes"><button id="lane_sports" class="on" onclick="setLane('sports')">Sports</button><button id="lane_nonsports" onclick="setLane('nonsports')">Non-sports</button></div>
+  <div class="tabs" id="tabs"></div>
   <div class="counts" id="counts"></div>
 </header>
 
@@ -209,7 +216,13 @@
   <div class="grid2" id="mt_tables"></div>
 </section>
 
-<section id="v7" aria-label="Non-sports matching" hidden>
+<section id="v8" aria-label="Non-sports runs" hidden>
+  <div class="bar"><strong>Pipeline runs</strong><span class="muted">&nbsp; embeddings → proposer (gpt-6-luna) → outcome verifier → rules tier judge · one row per completed run · click a run to see its pairs</span><span class="n" id="r_n"></span></div>
+  <table>
+    <thead><tr><th>Run</th><th>Finished (UTC)</th><th>Polymarket events queried</th><th>Pairs proposed</th><th>Reviewed</th><th>Tiers</th><th>Eligibility</th><th>Relationship</th></tr></thead>
+    <tbody id="r_rows"></tbody>
+  </table>
+  <div class="bar nsform"><strong>Start a run on this machine</strong><span class="muted">&nbsp; small samples only: the daily full-scope run is scheduled on the box (scripts/refresh_loop.sh)</span></div>
   <form id="ns_form" class="bar">
     <label>Mode
       <select id="ns_mode">
@@ -239,6 +252,31 @@
   </div>
 </section>
 
+<section id="v9" aria-label="Non-sports pairs and reviews" hidden>
+  <div class="bar">
+    <select id="n_run"><option value="">Latest run</option></select>
+    <select id="n_elig"><option value="">Any eligibility</option></select>
+    <select id="n_tier"><option value="">Any tier</option></select>
+    <select id="n_cat"><option value="">All categories</option></select>
+    <select id="n_rel"><option value="">Any relationship</option></select>
+    <input type="text" id="n_q" placeholder="search titles / pair id / reason">
+    <button onclick="resetNsPairs()">Clear</button>
+    <span class="n" id="n_n"></span>
+  </div>
+  <table class="pairs">
+    <thead><tr><th class="p">Polymarket US</th><th style="text-align:center">proposer → verifier → judge</th><th class="k">Kalshi</th></tr></thead>
+    <tbody id="n_rows"></tbody>
+  </table>
+</section>
+
+<section id="v10" aria-label="Non-sports flags" hidden>
+  <div class="bar"><strong>Lane flags (T2, source nonsports:tier)</strong><span class="muted">&nbsp; what python -m arb --lane nonsports streams · active = eligible in the latest run, both markets open, rules unchanged, Kalshi closes within 30 days</span><span class="n" id="f_n"></span></div>
+  <table>
+    <thead><tr><th></th><th>Pair</th><th>Relationship</th><th>Tier · eligibility</th><th>Note</th><th>Flagged</th><th>Updated</th></tr></thead>
+    <tbody id="f_rows"></tbody>
+  </table>
+</section>
+
 <div id="drawer">
   <div class="hd"><strong id="d_title"></strong><span id="d_meta" class="muted"></span><button onclick="closeDrawer()">close</button></div>
   <div class="cols">
@@ -254,7 +292,11 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 1, mpage: 1, ppage: 1, sel: null };
+let state = { tab: 1, lane: "sports", run: "", mpage: 1, ppage: 1, sel: null };
+const TABS = { sports: [[1, "Markets"], [2, "Candidates"], [3, "Judge"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
+               nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
+const ALL_TABS = [1, 2, 3, 4, 5, 6, 8, 9, 10];
+const laneName = () => state.lane === "sports" ? "Sports" : "Non-sports";
 const debounce = (f, t) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => f(...a), t); }; };
 
 async function api(path, params) {
@@ -263,7 +305,23 @@ async function api(path, params) {
   const r = await fetch(u); return r.json();
 }
 
-function tab(n) { state.tab = n; for (const i of [1,2,3,4,5,6,7]) { $("v"+i).hidden = n !== i; $("t"+i).classList.toggle("on", n === i); } if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics(); if (n === 7) loadNonSports(); }
+function drawTabs() {
+  $("tabs").innerHTML = TABS[state.lane].map(([n, name]) => `<button id="t${n}" class="${state.tab === n ? "on" : ""}" onclick="tab(${n})">${name}</button>`).join("");
+  for (const l of ["sports", "nonsports"]) $("lane_" + l).classList.toggle("on", state.lane === l);
+}
+let setLane = function (l) {
+  if (state.lane === l) return;
+  state.lane = l;
+  const keep = TABS[l].some(([n]) => n === state.tab) && [4, 5, 6].includes(state.tab);
+  tab(keep ? state.tab : TABS[l][0][0]);
+}
+function tab(n) {
+  state.tab = n;
+  for (const i of ALL_TABS) $("v" + i).hidden = n !== i;
+  drawTabs();
+  if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics();
+  if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 10) loadNsFlags();
+}
 
 async function summary() {
   const s = await api("/api/summary");
@@ -399,9 +457,9 @@ const money = x => x == null ? "—" : (x < 0 ? "−" : "") + "$" + Math.abs(Num
 const cents = x => x == null ? "—" : Number(x).toFixed(2) + "¢";
 async function loadLive() {
   if (state.tab !== 4) return;
-  const d = await api("/api/live");
+  const d = await api("/api/live", { lane: state.lane });
   const s = d.stream || {};
-  $("l_status").innerHTML = `<span class="dot ${d.running ? "on" : ""}"></span>${d.running ? "monitor running" : "monitor not running (python -m arb)"} · ` +
+  $("l_status").innerHTML = `<span class="dot ${d.running ? "on" : ""}"></span><b>${laneName()} lane</b> · ${d.running ? "monitor running" : `monitor not running (python -m arb --lane ${state.lane})`} · ` +
     `Kalshi ws <span class="${s.kalshi_connected ? "k" : "muted"}">${s.kalshi_connected ? "connected" : "down"}</span> · Polymarket ws <span class="${s.polyus_connected ? "p" : "muted"}">${s.polyus_connected ? "connected" : "down"}</span>` +
     ` · ${fmt(s.updates)} book updates · books with depth K ${d.books?.KALSHI ?? 0} / P ${d.books?.POLYUS ?? 0} · ${d.pairs ?? 0} pairs · pending ${d.pending ?? 0} · state ${d.age_ms == null ? "" : (d.age_ms / 1000).toFixed(1) + "s old"}`;
   let rows = d.rows || [];
@@ -425,13 +483,13 @@ setInterval(() => { if (state.tab === 4) loadLive(); if (state.tab === 5) loadPa
 const legTxt = l => `<b>${l.side.toUpperCase()}</b>${l.label ? ` <span class="sub">= ${esc(l.label)}</span>` : ""} @ ${Number(l.avg_price_c).toFixed(2)}¢ × ${fmt(l.qty)}${l.levels > 1 ? ` (${l.levels} lvls)` : ""}<div class="mono muted">${esc(l.market_uid)}</div>`;
 async function loadPaper() {
   if (state.tab !== 5) return;
-  const d = await api("/api/paper");
+  const d = await api("/api/paper", { lane: state.lane });
   const s = d.state;
-  if (!s) { $("pp_status").textContent = "no paper state yet (python -m arb)"; return; }
+  if (!s) { $("pp_status").textContent = `${laneName()} lane: no paper state yet (python -m arb --lane ${state.lane})`; $("pp_kpis").innerHTML = ""; $("pp_rows").innerHTML = ""; $("pp_edges").innerHTML = ""; $("pp_n").textContent = ""; return; }
   const total = s.cash.KALSHI + s.cash.POLYUS + s.tied_up.KALSHI + s.tied_up.POLYUS;
   const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
   const sign = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
-  $("pp_status").textContent = `as of ${tms(s.ts_ms)} UTC · counters ${JSON.stringify(s.counters)}`;
+  $("pp_status").textContent = `${laneName()} lane · as of ${tms(s.ts_ms)} UTC · counters ${JSON.stringify(s.counters)}`;
   $("pp_kpis").innerHTML =
     kpi("Total equity", money(total), sign(total - 2 * s.start_cash), `start ${money(2 * s.start_cash)} · ${money(total - 2 * s.start_cash)} vs start`) +
     kpi("Locked P&L (all trades)", money(s.locked_pnl_total), sign(s.locked_pnl_total), `${s.trades} trades · ${s.open} open · ${s.settled} settled`) +
@@ -475,7 +533,7 @@ function showNonSports(run) {
   for (const artifact of ["candidates", "audit", "reviews"]) {
     $("ns_" + artifact).hidden = !run[artifact];
   }
-  if (run.state === "running" && state.tab === 6) nonSportsPoll = setTimeout(loadNonSports, 1200);
+  if (run.state === "running" && state.tab === 8) nonSportsPoll = setTimeout(loadNonSports, 1200);
 }
 async function loadNonSports() {
   clearTimeout(nonSportsPoll);
@@ -483,7 +541,7 @@ async function loadNonSports() {
     showNonSports(await api("/api/non-sports"));
   } catch {
     $("ns_status").textContent = "Could not read run status. Retrying…";
-    if (state.tab === 6) nonSportsPoll = setTimeout(loadNonSports, 2000);
+    if (state.tab === 8) nonSportsPoll = setTimeout(loadNonSports, 2000);
   }
 }
 $("ns_mode").addEventListener("change", () => {
@@ -554,11 +612,11 @@ function table(title, rows, cols) {
 }
 async function loadMetrics() {
   if (state.tab !== 6) return;
-  const d = await api("/api/metrics");
+  const d = await api("/api/metrics", { lane: state.lane });
   $("mt_caveat").textContent = d.caveat;
-  if (!d.n_trades) { $("mt_status").textContent = "no paper trades yet"; $("mt_kpis").innerHTML = ""; return; }
+  if (!d.n_trades) { $("mt_status").textContent = `${laneName()} lane: no paper trades yet`; $("mt_kpis").innerHTML = ""; $("mt_speed").innerHTML = ""; $("mt_tables").innerHTML = ""; $("mt_chart").innerHTML = ""; $("mt_daily").innerHTML = ""; return; }
   const t = d.totals, s = d.capture;
-  $("mt_status").textContent = `${t.trades} trades · ${t.games_traded} games · ${t.days_traded} day(s) · computed ${tms(d.ts_ms)} UTC`;
+  $("mt_status").textContent = `${laneName()} lane · ${t.trades} trades · ${t.games_traded} ${state.lane === "sports" ? "games" : "events"} · ${t.days_traded} day(s) · computed ${tms(d.ts_ms)} UTC`;
   const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
   const sg = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
   $("mt_kpis").innerHTML =
@@ -585,11 +643,109 @@ async function loadMetrics() {
                 ["ROI", r => pct(r.roi), 1], ["Fee drag", r => pct(r.fee_drag), 1], ["Contracts", r => num(r.qty, 0), 1]];
   $("mt_tables").innerHTML =
     table("By price regime (lock_in = asks sum ≥ 98¢)", d.by.regime, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
-    table("By league", d.by.league, cols) + table("By day (UTC)", d.by.day, cols) + table("By game (top 25)", d.by.game, cols);
+    table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols) + table("By day (UTC)", d.by.day, cols) +
+    table(state.lane === "sports" ? "By game (top 25)" : "By event (top 25)", d.by.game, cols);
 }
 setInterval(() => { if (state.tab === 6) loadMetrics(); }, 5000);
 
-summary(); loadMarkets();
+// ------------------------------------------------------------ nonsports lane: tabs 8-10
+const tpill = v => `<span class="pill ${esc(v == null ? "none" : v)}">${esc(v == null ? "—" : v)}</span>`;
+const hist = (o, order) => Object.entries(o || {}).sort((a, b) => (order ? order.indexOf(a[0]) - order.indexOf(b[0]) : b[1] - a[1]))
+  .map(([k, n]) => `<span>${tpill(k)} ${n}</span>`).join("");
+const TIER_ORDER = ["Equivalent", "Minor", "Material", "Blocking", "none"], ELIG_ORDER = ["eligible", "eligible_capped", "hold", "excluded", "none"];
+async function loadRuns() {
+  const d = await api("/api/nonsports/runs");
+  const runs = d.runs || [];
+  $("r_n").textContent = `${runs.length} completed run(s)`;
+  $("r_rows").innerHTML = runs.map(r => `<tr class="run" data-run="${esc(r.run)}">
+    <td class="mono">${esc(r.run)}${r.live ? ' <span class="pill st">live catalog</span>' : ""}</td><td class="sub">${ts(r.finished_ms)}</td>
+    <td>${r.queries == null ? "—" : fmt(r.queries)}</td><td>${fmt(r.proposed)}</td><td>${fmt(r.reviewed)}</td>
+    <td class="funnel">${hist(r.tiers, TIER_ORDER)}</td><td class="funnel">${hist(r.eligibility, ELIG_ORDER)}</td>
+    <td class="sub">${Object.entries(r.relationship || {}).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</td></tr>`).join("")
+    || `<tr><td colspan="8" class="muted">no completed run yet: the box runs the pipeline daily at 09:00 UTC (data/non_sports_runs/run-*/reviews.json)</td></tr>`;
+  for (const tr of $("r_rows").querySelectorAll("tr.run")) tr.onclick = () => { state.run = tr.dataset.run; tab(9); };
+}
+let nsPairsCache = null;
+async function loadNsPairs() {
+  const runsD = await api("/api/nonsports/runs");
+  const runs = (runsD.runs || []).map(r => ({ v: r.run, n: r.proposed }));
+  fillSelect($("n_run"), runs, "Latest run");
+  if (state.run) $("n_run").value = state.run;
+  const d = await api("/api/nonsports/pairs", { run: $("n_run").value });
+  nsPairsCache = d;
+  fillSelect($("n_elig"), d.options.eligibility || [], "Any eligibility");
+  fillSelect($("n_tier"), d.options.tier || [], "Any tier");
+  fillSelect($("n_cat"), d.options.category || [], "All categories");
+  fillSelect($("n_rel"), d.options.relationship || [], "Any relationship");
+  renderNsPairs();
+}
+function renderNsPairs() {
+  const d = nsPairsCache; if (!d) return;
+  let rows = d.rows || [];
+  const f = (id, key) => { const v = $(id).value; if (v) rows = rows.filter(r => String(r[key]) === v); };
+  f("n_elig", "eligibility"); f("n_tier", "tier"); f("n_cat", "category"); f("n_rel", "relationship");
+  const q = $("n_q").value.trim().toLowerCase();
+  if (q) rows = rows.filter(r => [r.kalshi_title, r.kalshi_market, r.polyus_title, r.polyus_market, r.pair_id, r.worst_finding, r.proposer_summary, r.decision_reason].join(" ").toLowerCase().includes(q));
+  $("n_n").textContent = `${rows.length} of ${d.total} pairs · run ${d.run || "—"} · ${rows.filter(r => r.flag_active).length} active flags`;
+  $("n_rows").innerHTML = rows.map((r, i) => `<tr class="pair" data-i="${i}" data-id="${esc(r.pair_id)}">
+    <td class="side P"><div>${esc(r.polyus_title)}</div><div class="sub">${esc(r.polyus_market)}${r.polyus_yes ? ` · YES = <b>${esc(r.polyus_yes)}</b>` : ""}</div><div class="mono muted">${esc(r.polyus_market_uid)}</div></td>
+    <td class="mid"><span class="pill ${esc(r.direction)}">${esc(r.relationship)}</span>
+      <div style="margin:4px 0">${r.reviewed ? tpill(r.tier) + " " + tpill(r.eligibility) : '<span class="pill none">not reviewed</span>'}</div>
+      <div class="sub">${esc(r.category || "")}${r.close_ms ? " · closes " + ts(r.close_ms) : ""}</div>
+      <div class="sub">${r.numeric_checks_passed === true ? "numbers ✓" : r.numeric_checks_passed === false ? "numbers ✗" : "numbers —"}${r.n_findings ? ` · ${r.n_findings} finding(s)` : ""}${r.decided_by ? " · by " + esc(r.decided_by) : ""}</div>
+      ${r.flag_active ? '<span class="pill eligible"><span class="dot on"></span>streaming</span>' : ""}
+      ${r.worst_finding ? `<div class="sub" style="margin-top:4px">${esc(r.worst_finding)}</div>` : r.decision_reason ? `<div class="sub" style="margin-top:4px">${esc(r.decision_reason)}</div>` : ""}</td>
+    <td class="side K"><div>${esc(r.kalshi_title)}</div><div class="sub">${esc(r.kalshi_market)}${r.kalshi_yes ? ` · YES = <b>${esc(r.kalshi_yes)}</b>` : ""}</div><div class="mono muted">${esc(r.kalshi_market_uid)}</div></td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted">no pairs</td></tr>`;
+  window._nsrows = rows;
+  for (const tr of $("n_rows").querySelectorAll("tr.pair")) tr.onclick = () => toggleNsReview(tr);
+}
+async function toggleNsReview(tr) {
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("jdetail")) { next.remove(); return; }
+  const d = await api("/api/nonsports/review", { run: nsPairsCache.run, id: tr.dataset.id });
+  const ex = d.explanation || {}, rv = d.review || {};
+  const list = xs => (xs || []).length ? `<ul style="margin:2px 0 0 18px">${xs.map(x => `<li>${esc(typeof x === "string" ? x : JSON.stringify(x))}</li>`).join("")}</ul>` : '<span class="muted">none</span>';
+  const findings = (rv.findings || []).map(f => `<tr><td class="dim">${esc(f.check)}</td><td>${tpill(f.tier)}</td><td>${esc(f.reason)}</td></tr>`).join("");
+  const runs = (rv.judge_runs || []).map((jr, i) => `<div class="div"><b>Judge call ${i + 1}</b> proposed ${tpill(jr.proposed_tier)}<div>${esc(jr.rationale)}</div>${
+    (jr.divergences || []).map(dv => `<div class="div"><b>${esc(dv.class)}</b> · likelihood ${esc(dv.likelihood)} · worst loss/$ ${esc(dv.worst_case_loss_per_dollar ?? "—")} ${dv.tier ? tpill(dv.tier) : ""}<div>${esc(dv.description || dv.reason || dv.situation || JSON.stringify(dv))}</div></div>`).join("") || '<div class="muted">no divergences listed</div>'}</div>`).join("");
+  const ov = rv.outcome_verification || {};
+  const checks = (ov.checks || []).map(c => `<tr><td class="dim">${esc(c.check)}</td><td class="${c.status === "pass" ? "same-yes" : c.status === "fail" ? "same-no" : "same-unsure"}">${esc(c.status)}</td><td>${esc(c.reason)}</td></tr>`).join("");
+  const det = document.createElement("tr"); det.className = "jdetail";
+  det.innerHTML = `<td colspan="3"><div class="jd">
+    <h4>Decision</h4><div>${tpill(rv.tier)} → ${tpill(rv.eligibility)} &nbsp; <span class="muted">status ${esc(rv.status || "—")} · decided by ${esc(rv.decided_by || "—")}${rv.size_cap ? " · cap $" + rv.size_cap : ""}${rv.policy_version ? " · policy " + esc(rv.policy_version) : ""}</span>${rv.decision_reason ? `<div class="reason">${esc(rv.decision_reason)}</div>` : ""}</div>
+    <h4>1 · Proposer (gpt-6-luna): same event?</h4><div class="reason">${esc(ex.summary || "(no explanation)")}</div>
+    <div class="sub" style="margin-top:4px"><b>YES conditions</b> ${list((ex.yes_conditions || []).map(c => `${c.market_uid}: ${c.yes_condition}`))}</div>
+    <div class="sub"><b>Assumptions</b> ${list(ex.assumptions)}</div><div class="sub"><b>Rule differences noticed</b> ${list(ex.rule_differences)}</div>
+    <h4>2 · Outcome verifier (code): same payout in the ordinary case?</h4>
+    ${checks ? `<div>passed: <b>${esc(String(ov.passed))}</b></div><table class="chk"><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>${checks}</tbody></table>` : '<div class="muted">no verification on file</div>'}
+    <h4>3 · Rules tier judge: could they settle differently in unusual cases?</h4>
+    ${runs || '<div class="muted">no judge call (code-only or not reviewed)</div>'}
+    ${findings ? `<h4>Findings (worst one sets the tier)</h4><table class="chk"><thead><tr><th>Check</th><th>Tier</th><th>Reason</th></tr></thead><tbody>${findings}</tbody></table>` : ""}
+    ${rv.error ? `<h4>Error</h4><div class="reason">${esc(rv.error)}</div>` : ""}
+    <h4>Rulebooks the judge saw</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_rules || "(none)")}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_rules || "(none)")}</div></div>
+  </div></td>`;
+  tr.after(det);
+}
+function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
+for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).addEventListener("change", renderNsPairs);
+$("n_run").addEventListener("change", () => { state.run = $("n_run").value; loadNsPairs(); });
+$("n_q").addEventListener("input", debounce(renderNsPairs, 200));
+async function loadNsFlags() {
+  const d = await api("/api/nonsports/flags");
+  $("f_n").textContent = `${d.active} active of ${d.total} lane flags`;
+  $("f_rows").innerHTML = (d.rows || []).map(f => `<tr>
+    <td><span class="dot ${f.is_active ? "on" : ""}"></span></td>
+    <td class="mono">${esc(f.pair_id)}</td><td><span class="pill ${f.relationship === "identical" ? "same" : "opposite"}">${esc(f.relationship)}</span></td>
+    <td>${tpill(f.judge_verdict)} ${tpill(f.rules_review_status)}</td><td class="sub">${esc(f.note)}</td>
+    <td class="sub">${ts(f.flagged_ts)}</td><td class="sub">${ts(f.updated_ts)}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="muted">no lane flags yet (python -m nonsports.flag after a completed run)</td></tr>`;
+}
+
+if (location.hash === "#nonsports") { state.lane = "nonsports"; state.tab = 8; }
+window.addEventListener("hashchange", () => setLane(location.hash === "#nonsports" ? "nonsports" : "sports"));
+const _setLane = setLane; setLane = l => { _setLane(l); history.replaceState(null, "", l === "nonsports" ? "#nonsports" : location.pathname); };
+tab(state.tab); summary(); if (state.tab !== 1) loadMarkets();
 </script>
 </body>
 </html>

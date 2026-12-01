@@ -12,7 +12,7 @@ Rules (agreed 2026-11-25):
   settle    from Kalshi's market result (status finalized/settled, result yes/no). The two legs are the same
             proposition by construction, so Kalshi's result settles both. A tie pays $0.50 per leg.
 
-Files (data/paper/): trades.jsonl (one line per paper trade, every timestamp in ms), edges.jsonl (every
+Files (data/paper/ for the sports lane, data/paper_nonsports/ for the nonsports lane, see arb/lane.py): trades.jsonl (one line per paper trade, every timestamp in ms), edges.jsonl (every
 detected positive edge, fired or not, one line per combo per second), state.json (balances, positions,
 totals; rewritten every second), plus data/arb/live.json for the dashboard.
 """
@@ -72,8 +72,9 @@ class Pair:
 
 class Engine:
     def __init__(self, books, start_cash=START_CASH, cap_per_side=CAP_PER_SIDE, pair_cap=PAIR_CAP_PER_SIDE,
-                 max_skew_ms=MAX_SKEW_MS, confirm_ms=CONFIRM_MS, cooldown_ms=COOLDOWN_MS):
+                 max_skew_ms=MAX_SKEW_MS, confirm_ms=CONFIRM_MS, cooldown_ms=COOLDOWN_MS, paper_dir=None, live_path=None):
         self.books = books
+        self.paper, self.live = paper_dir or PAPER, live_path or LIVE   # per lane (arb.lane); defaults = sports
         self.cap, self.pair_cap, self.max_skew, self.confirm_ms, self.cooldown_ms = cap_per_side, pair_cap, max_skew_ms, confirm_ms, cooldown_ms
         self.pairs = {}                       # pair_id -> Pair
         self.by_uid = defaultdict(list)       # market_uid -> [Pair]
@@ -92,14 +93,14 @@ class Engine:
     # ------------------------------------------------------------ persistence
 
     def _load(self):
-        st = PAPER / "state.json"
+        st = self.paper / "state.json"
         if st.exists():
             s = json.loads(st.read_text())
             self.cash = s.get("cash", self.cash)
             self.realised = s.get("realised", self.realised)
             self.rebate_expected = s.get("rebate_expected", 0.0)
             self.counters.update({k: v for k, v in (s.get("counters") or {}).items() if k != "kalshi_status_polls"})  # cumulative across restarts
-        tr = PAPER / "trades.jsonl"
+        tr = self.paper / "trades.jsonl"
         if tr.exists():
             self.trades = [json.loads(l) for l in tr.read_text().splitlines() if l.strip()]
         log.info("paper state: cash %s, %d trades on file (%d open)", self.cash, len(self.trades),
@@ -123,8 +124,8 @@ class Engine:
         }
 
     def write_state(self, live_rows=None):
-        _write_json(PAPER / "state.json", self.summary())
-        _write_json(LIVE, {"ts_ms": now_ms(), "stream": self.stream_stats, "pairs": len(self.pairs),
+        _write_json(self.paper / "state.json", self.summary())
+        _write_json(self.live, {"ts_ms": now_ms(), "stream": self.stream_stats, "pairs": len(self.pairs),
                            "books": {p: sum(1 for b in self.books.by_uid.values() if b.platform == p and (b.yes_bids or b.no_bids))
                                      for p in ("KALSHI", "POLYUS")},
                            "pending": len(self.pending), "rows": live_rows or []})
@@ -195,7 +196,7 @@ class Engine:
         lived = now - pend["detected_ms"]
         self.counters[f"vanished_{stage}"] += 1
         o = pend["opp"]
-        _append(PAPER / "vanished.jsonl", {"ts_ms": now, "combo_key": key, "detected_ms": pend["detected_ms"], "lived_ms": lived,
+        _append(self.paper / "vanished.jsonl", {"ts_ms": now, "combo_key": key, "detected_ms": pend["detected_ms"], "lived_ms": lived,
                                            "stage": stage, "edge_c": o.edge_c, "qty": o.qty, "locked_pnl": o.locked_pnl,
                                            "vwap_k_c": o.vwap_k_c, "vwap_p_c": o.vwap_p_c, "skew_ms": o.skew_ms})
 
@@ -204,7 +205,7 @@ class Engine:
         if self.last_edge_log.get(opp.combo_key) == bucket:
             return
         self.last_edge_log[opp.combo_key] = bucket
-        _append(PAPER / "edges.jsonl", {"ts_ms": now, **opp.to_dict()})
+        _append(self.paper / "edges.jsonl", {"ts_ms": now, **opp.to_dict()})
 
     # ------------------------------------------------------------ confirmation and fire
 
@@ -271,7 +272,7 @@ class Engine:
         self.last_fire[c.key] = {"ms": fired_ms, "vk": bk.version, "vp": bp.version}
         self.trades.append(t)
         self.counters["fired"] += 1
-        _append(PAPER / "trades.jsonl", t)
+        _append(self.paper / "trades.jsonl", t)
         log.info("PAPER FIRE %s qty=%.2f K.%s@%.2f + P.%s@%.2f sum=%.2f fees=%.2f locked=$%.2f skew=%dms confirm=%dms",
                  pair.pair_id, opp.qty, c.kalshi.side, opp.vwap_k_c, c.polyus.side, opp.vwap_p_c, t["sum_c"],
                  opp.fee_k + opp.fee_p, opp.locked_pnl, opp.skew_ms, t["confirm_latency_ms"])
@@ -307,7 +308,7 @@ class Engine:
         return n
 
     def _rewrite_trades(self):
-        path = PAPER / "trades.jsonl"
+        path = self.paper / "trades.jsonl"
         tmp = path.with_suffix(".tmp")
         tmp.write_text("".join(json.dumps(t, default=str) + "\n" for t in self.trades))
         os.replace(tmp, path)

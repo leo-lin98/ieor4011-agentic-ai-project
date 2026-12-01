@@ -8,6 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from arb.lane import LANES
+
+from . import nonsports as NS
 from .data import Store, records
 from .pipeline import PipelineRuns
 
@@ -102,13 +105,26 @@ def make_handler(store: Store, runs: PipelineRuns):
             if u.path == "/api/pair":
                 d = store.pair_detail(qs.get("id", ""))
                 return self._json(d if d else {"error": "unknown pair"}, 200 if d else 404)
+            lane = qs.get("lane") or "sports"
+            if lane not in LANES:
+                return self._json({"error": f"unknown lane {lane!r}"}, 400)
             if u.path == "/api/live":
-                return self._json(store.live())
+                return self._json(store.live(lane))
             if u.path == "/api/metrics":
                 from .metrics import compute
-                return self._json(compute())
+                return self._json(compute(lane=lane))
             if u.path == "/api/paper":
-                return self._json(store.paper(limit=min(int(qs.get("limit", 500)), 5000)))
+                return self._json(store.paper(limit=min(int(qs.get("limit", 500)), 5000), lane=lane))
+            # nonsports lane: the teammates' pipeline runs, their pairs + rules review, and the lane's T2 flags (read-only)
+            if u.path == "/api/nonsports/runs":
+                return self._json({"runs": NS.runs()})
+            if u.path == "/api/nonsports/pairs":
+                return self._json(NS.pairs(qs.get("run") or None))
+            if u.path == "/api/nonsports/review":
+                d = NS.review(qs.get("run", ""), qs.get("id", ""))
+                return self._json(d if d else {"error": "unknown run or pair"}, 200 if d else 404)
+            if u.path == "/api/nonsports/flags":
+                return self._json(NS.flags())
             if u.path == "/api/reload":
                 store.reload()
                 return self._json({"ok": True, "as_of": store.as_of})

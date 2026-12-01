@@ -185,9 +185,11 @@ class Store:
     # ------------------------------------------------------------ tabs 4-5: live monitor and paper trading (files written by `python -m arb`)
 
     @staticmethod
-    def live():
+    def live(lane="sports"):
         import json
-        p = DATA / "arb" / "live.json"
+
+        from arb.lane import live_path
+        p = live_path(lane)
         if not p.exists():
             return {"running": False, "rows": []}
         d = json.loads(p.read_text())
@@ -196,9 +198,11 @@ class Store:
         return d
 
     @staticmethod
-    def paper(limit=500):
+    def paper(limit=500, lane="sports"):
         import json
-        base = DATA / "paper"
+
+        from arb.lane import paper_dir
+        base = paper_dir(lane)
         out = {"state": None, "trades": [], "edges_recent": []}
         if (base / "state.json").exists():
             out["state"] = json.loads((base / "state.json").read_text())

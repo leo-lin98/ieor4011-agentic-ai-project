@@ -1,4 +1,4 @@
-"""Paper-trading metrics, computed from data/paper/ on request (no state kept here).
+"""Paper-trading metrics, computed from the lane's paper directory (data/paper, data/paper_nonsports) on request.
 
 Definitions (shown on the Metrics tab as well):
   cost_total       both legs' cost + both fees, per trade (what leaves the two accounts at fire)
@@ -14,10 +14,9 @@ import json
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from collector.config import DATA
+from arb.lane import paper_dir
 from collector.util import now_ms
 
-PAPER = DATA / "paper"
 LOCK_IN_SUM_C = 98.0
 
 
@@ -57,15 +56,21 @@ def _game(pair_id):
 
 
 def _league(note):
-    return (note or "").split(" ")[0] or "?"
+    """First word of the flag note: the league for sports pairs (nfl, nba), 'nonsports' for the other lane.
+    For nonsports notes the second word is the catalog category, which is the more useful split."""
+    words = (note or "").split(" ")
+    if words and words[0] == "nonsports" and len(words) > 1:
+        return words[1]
+    return (words[0] if words else "") or "?"
 
 
-def compute(start_cash_total=200_000.0):
+def compute(start_cash_total=200_000.0, lane="sports"):
     now = now_ms()
+    PAPER = paper_dir(lane)
     trades = _read_jsonl(PAPER / "trades.jsonl")
     vanished = _read_jsonl(PAPER / "vanished.jsonl")
     state = json.loads((PAPER / "state.json").read_text()) if (PAPER / "state.json").exists() else {}
-    out = {"ts_ms": now, "n_trades": len(trades), "definitions": __doc__.strip(), "caveat":
+    out = {"ts_ms": now, "lane": lane, "n_trades": len(trades), "definitions": __doc__.strip(), "caveat":
            "All fills are paper fills at displayed depth after a 20 ms persistence check. Until live tiny-size "
            "execution is measured, every number here is an upper bound."}
     if not trades:

@@ -134,7 +134,7 @@ def run_pipeline(args):
     if args.query_id:
         for uid in args.query_id:
             command.extend(["--query-id", uid])
-    else:
+    elif not getattr(args, "all_queries", False):
         command.extend(["--queries", str(args.queries or 3)])
     subprocess.run(command, cwd=proposer, check=True)
     if args.dry_run:
@@ -180,6 +180,8 @@ def main(argv=None):
                            help="Polymarket US non-sports event UID. Repeat to select multiple events.")
     selection.add_argument("--queries", type=int,
                            help="Sample this many open non-sports Polymarket US events (default 3).")
+    selection.add_argument("--all-queries", action="store_true",
+                           help="Match every open non-sports Polymarket US event (the daily full-scope run on the box).")
     parser.add_argument("--live", action="store_true", help="Refresh both venue catalogs before matching open markets.")
     parser.add_argument("--output-dir", type=Path, default=DATA / "non_sports_runs")
     parser.add_argument("--cache", type=Path, help="Optional existing embeddings cache")

@@ -1,6 +1,7 @@
-"""Run the live monitor + paper trader for every active match_flags pair.
+"""Run the live monitor + paper trader for every active match_flags pair of one lane (arb/lane.py).
 
-    python -m arb                       # streams, detects, paper-trades, writes data/paper and data/arb/live.json
+    python -m arb                       # sports lane: streams, detects, paper-trades, writes data/paper and data/arb/live.json
+    python -m arb --lane nonsports      # nonsports lane: own $100k/venue book, data/paper_nonsports, data/arb/live_nonsports.json
     python -m arb --cap-side 1000 --pair-cap 10000 --skew-ms 500 --confirm-ms 300
 
 Loops:
@@ -20,11 +21,11 @@ import time
 import httpx
 import pyarrow.parquet as pq
 
-from collector import flags as F
 from collector.config import DATA, KALSHI_BASE, USER_AGENT
 from collector.store import read_catalog
 from collector.util import iso_ms, now_ms, utc_date
 
+from . import lane as L
 from . import paper
 from .books import Books, make_streams
 
@@ -44,13 +45,40 @@ def fee_params_from_t3():
     return out
 
 
-def pair_labels():
-    """pair_id -> team labels from every candidate set (what each YES/NO side means, for logs and the Live tab)."""
+def pair_labels(flags=()):
+    """pair_id -> labels for what each YES/NO side means (logs and the Live tab). Sports pairs: team labels from
+    every candidate set. Any other flagged pair (nonsports lane): the catalog's own side labels."""
     out = {}
     for f in glob.glob(str(DATA / "candidate_pairs" / "**" / "candidate_pairs.parquet"), recursive=True):
         t = pq.read_table(f, columns=["pair_id", "kalshi_yes", "polyus_yes"])
         for pid, ky, py in zip(*(t.column(i).to_pylist() for i in range(3))):
             out[pid] = {"kalshi_yes": ky, "polyus_yes": py, "polyus_no": None}
+    rest = [f for f in flags if f["pair_id"] not in out]
+    if rest:
+        out.update(catalog_labels(rest))
+    return out
+
+
+def catalog_labels(flags):
+    """Side labels straight from the two catalogs: Kalshi yes_title (falls back to market_title), Polymarket US
+    yes_side_label / no_side_label (fall back to market_question)."""
+    k_uids = {f["kalshi_market_uid"] for f in flags}
+    p_uids = {f["polyus_market_uid"] for f in flags}
+    k, p = {}, {}
+    cat = read_catalog("KALSHI", ["market_uid", "yes_title", "market_title"])
+    if cat is not None:
+        for u, y, m in zip(*(cat.column(i).to_pylist() for i in range(3))):
+            if u in k_uids:
+                k[u] = y or m
+    cat = read_catalog("POLYUS", ["market_uid", "yes_side_label", "no_side_label", "market_question"])
+    if cat is not None:
+        for u, y, n, q in zip(*(cat.column(i).to_pylist() for i in range(4))):
+            if u in p_uids:
+                p[u] = (y or q, n)
+    out = {}
+    for f in flags:
+        py, pn = p.get(f["polyus_market_uid"], (None, None))
+        out[f["pair_id"]] = {"kalshi_yes": k.get(f["kalshi_market_uid"]), "polyus_yes": py, "polyus_no": pn}
     return out
 
 
@@ -103,15 +131,17 @@ async def settlement_loop(engine, every_s=300):
 
 async def main(a):
     books = Books()
-    engine = paper.Engine(books, cap_per_side=a.cap_side, pair_cap=a.pair_cap, max_skew_ms=a.skew_ms, confirm_ms=a.confirm_ms)
-    flags = F.active_flags()
+    engine = paper.Engine(books, cap_per_side=a.cap_side, pair_cap=a.pair_cap, max_skew_ms=a.skew_ms, confirm_ms=a.confirm_ms,
+                          paper_dir=L.paper_dir(a.lane), live_path=L.live_path(a.lane))
+    flags = L.active_flags(a.lane)
     if not flags:
-        sys.exit("no active match_flags: run `python -m candidates.flag` first")
+        hint = "python -m candidates.flag" if a.lane == "sports" else "python -m nonsports.flag"
+        sys.exit(f"no active match_flags in lane {a.lane}: run `{hint}` first")
     fee_params = fee_params_from_t3()
-    engine.set_pairs(flags, fee_params, pair_labels())
+    engine.set_pairs(flags, fee_params, pair_labels(flags))
     k_tickers = sorted({p.kalshi_uid.split(":", 1)[1] for p in engine.pairs.values()})
     slugs = polyus_slugs({p.polyus_uid for p in engine.pairs.values()})
-    log.info("%d pairs, %d kalshi markets, %d polyus markets", len(engine.pairs), len(k_tickers), len(slugs))
+    log.info("lane %s: %d pairs, %d kalshi markets, %d polyus markets", a.lane, len(engine.pairs), len(k_tickers), len(slugs))
     ks, ps = make_streams(books, k_tickers, slugs)
     tasks = [asyncio.create_task(ks.run()), asyncio.create_task(ps.run()), asyncio.create_task(settlement_loop(engine)),
              asyncio.create_task(kalshi_status_loop(engine, books))]
@@ -149,7 +179,8 @@ async def main(a):
             if now - last_reload >= a.reload_s:
                 last_reload = now
                 try:
-                    new_k, new_p = engine.set_pairs(F.active_flags(), fee_params_from_t3(), pair_labels())
+                    flags = L.active_flags(a.lane)
+                    new_k, new_p = engine.set_pairs(flags, fee_params_from_t3(), pair_labels(flags))
                     if new_k:
                         ks.add(u.split(":", 1)[1] for u in new_k)
                     if new_p:
@@ -168,6 +199,7 @@ async def main(a):
 
 def cli():
     ap = argparse.ArgumentParser(prog="arb")
+    ap.add_argument("--lane", choices=sorted(L.LANES), default="sports", help="which paper book / flag sources to run (default sports)")
     ap.add_argument("--cap-side", type=float, default=paper.CAP_PER_SIDE, help="max $ cost per leg per paper trade")
     ap.add_argument("--pair-cap", type=float, default=paper.PAIR_CAP_PER_SIDE, help="max cumulative $ per leg per pair")
     ap.add_argument("--skew-ms", type=int, default=paper.MAX_SKEW_MS)
@@ -176,8 +208,9 @@ def cli():
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
     (DATA / "logs").mkdir(parents=True, exist_ok=True)
+    log_name = f"arb_{utc_date(now_ms())}.log" if a.lane == "sports" else f"arb_{a.lane}_{utc_date(now_ms())}.log"
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-                        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(DATA / "logs" / f"arb_{utc_date(now_ms())}.log")])
+                        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(DATA / "logs" / log_name)])
     logging.Formatter.converter = time.gmtime
     logging.getLogger("websockets").setLevel(logging.WARNING)
     try:

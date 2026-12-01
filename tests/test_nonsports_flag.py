@@ -1,0 +1,92 @@
+"""nonsports.flag: eligible reviewed pairs become active lane flags; everything else stays out; re-runs deactivate."""
+import json
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from arb import lane
+from collector import flags as F
+from collector.schemas import MATCH_FLAGS
+from nonsports import flag as NF
+
+NOW = 1_800_000_000_000
+DAY = 86_400_000
+
+
+def _row(pid, k, p, status="eligible", tier="Equivalent", source=NF.REVIEWED_SOURCE, rel="identical"):
+    return {"pair_id": pid, "kalshi_market_uid": k, "polyus_market_uid": p, "market_identical": rel == "identical",
+            "relationship": rel, "proposer_explanation": json.dumps({"summary": "same event"}), "judge_verdict": tier,
+            "numeric_checks_passed": True, "rules_review_status": status, "human_review_status": None,
+            "kalshi_rules_hash": "kh", "polyus_rules_hash": "ph", "flagged_ts": NOW, "updated_ts": NOW,
+            "is_active": False, "source": source, "note": None}
+
+
+def _write_run(root, name, rows, reviews):
+    run = root / name
+    run.mkdir(parents=True)
+    pq.write_table(pa.Table.from_pylist(rows, schema=MATCH_FLAGS), run / "match_flags.parquet")
+    (run / "reviews.json").write_text(json.dumps(reviews))
+    return run
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "FLAGS_PATH", tmp_path / "flags" / "match_flags.parquet")
+    monkeypatch.setattr(NF, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(NF, "now_ms", lambda: NOW)
+    info = {
+        "KALSHI:A": {"rules_hash": "kh", "close_ms": NOW + 5 * DAY, "open": True, "category": "Economics", "title": "CPI"},
+        "KALSHI:B": {"rules_hash": "kh", "close_ms": NOW + 5 * DAY, "open": True, "category": "Politics", "title": "Gov"},
+        "KALSHI:LATE": {"rules_hash": "kh", "close_ms": NOW + 90 * DAY, "open": True, "category": "Politics", "title": "Late"},
+        "KALSHI:CHG": {"rules_hash": "kh2", "close_ms": NOW + 5 * DAY, "open": True, "category": "Crypto", "title": "Chg"},
+        "KALSHI:CLOSED": {"rules_hash": "kh", "close_ms": NOW + 5 * DAY, "open": False, "category": "Crypto", "title": "Cl"},
+        "POLYUS:1": {"rules_hash": "ph", "close_ms": None, "open": True, "category": "economics", "title": "CPI poly"},
+    }
+    monkeypatch.setattr(NF, "catalog_info", lambda plat, uids: {u: v for u, v in info.items() if u in uids})
+    return tmp_path
+
+
+def test_only_eligible_open_fresh_near_pairs_become_active(env):
+    rows = [
+        _row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1"),                                  # eligible -> active
+        _row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1", status="hold", tier="Material"),   # held
+        _row("KALSHI:LATE__POLYUS:1", "KALSHI:LATE", "POLYUS:1"),                            # closes in 90 days
+        _row("KALSHI:CHG__POLYUS:1", "KALSHI:CHG", "POLYUS:1"),                              # Kalshi rules changed
+        _row("KALSHI:CLOSED__POLYUS:1", "KALSHI:CLOSED", "POLYUS:1"),                        # closed
+        _row("KALSHI:A__POLYUS:9", "KALSHI:A", "POLYUS:9", source="proposer", status=None),  # never reviewed
+    ]
+    reviews = [{"pair_id": "KALSHI:A__POLYUS:1", "tier": "Equivalent", "eligibility": "eligible", "decided_by": "judge"}]
+    _write_run(env / "runs", "run-one", rows, reviews)
+    r = NF.run()
+    assert r["added"] == 1 and r["active_lane"] == 1
+    assert r["skipped"] == {"not_eligible:hold": 1, "closes_after_30d": 1, "kalshi_rules_changed": 1, "closed": 1, "not_reviewed": 1}
+    [f] = F.active_flags()
+    assert f["pair_id"] == "KALSHI:A__POLYUS:1" and f["source"] == "nonsports:tier" and f["relationship"] == "identical"
+    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible run=run-one")
+    assert lane.lane_of(f) == "nonsports" and lane.active_flags("sports") == [] and lane.active_flags("nonsports") == [f]
+
+
+def test_rerun_is_idempotent_and_deactivates_dropped_pairs(env):
+    rows = [_row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1"), _row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1")]
+    _write_run(env / "runs", "run-one", rows, [])
+    assert NF.run()["added"] == 2
+    assert NF.run()["unchanged"] == 2
+    # a newer run (dashboard layout) holds B only; A drops out but is kept inactive, not deleted
+    import time
+    time.sleep(0.01)
+    _write_run(env / "runs", "dashboard-x/run-two", [_row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1")], [])
+    r = NF.run()
+    assert r["run"].endswith("run-two") and r["deactivated"] == 1 and r["active_lane"] == 1
+    a = next(f for f in F.load_flags() if f["pair_id"] == "KALSHI:A__POLYUS:1")
+    assert a["is_active"] is False and "deactivated" in a["note"]
+
+
+def test_sports_flags_untouched_and_max_days_zero_disables_filter(env):
+    F.save_flags([{**_row("KALSHI:S__POLYUS:s", "KALSHI:S", "POLYUS:s"), "source": "candidates:sports/football/nfl",
+                   "is_active": True, "note": "nfl x"}])
+    _write_run(env / "runs", "run-one", [_row("KALSHI:LATE__POLYUS:1", "KALSHI:LATE", "POLYUS:1")], [])
+    r = NF.run(max_days=0)
+    assert r["added"] == 1 and r["active_total"] == 2
+    sports = next(f for f in F.load_flags() if f["source"].startswith("candidates:"))
+    assert sports["is_active"] is True and lane.lane_of(sports) == "sports"
