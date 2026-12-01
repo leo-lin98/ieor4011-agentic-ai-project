@@ -1,7 +1,10 @@
 """Independent contract reading and deterministic checks on quoted rule fragments."""
 import re
+import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal
+
+from . import operator_words
 
 FIELDS = {
     "outcome": "Event definition, winner and YES/NO conditions and payouts.",
@@ -47,6 +50,14 @@ def documents(evidence):
     return {f"rule_{index}": value for index, value in enumerate(texts, 1)}
 
 
+QUOTE_CHARS = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+
+
+def quote_text(text):
+    """Normalize only Unicode form, whitespace runs and curly quote characters."""
+    return " ".join(unicodedata.normalize("NFC", text).translate(QUOTE_CHARS).split())
+
+
 def validate_quotes(quotes, sources, context):
     if not isinstance(quotes, list):
         raise ValueError(f"Expected quotes for {context}")
@@ -56,7 +67,8 @@ def validate_quotes(quotes, sources, context):
         document = quote.get("document_id")
         excerpt = quote.get("quote")
         if (not isinstance(document, str) or document not in sources
-                or not isinstance(excerpt, str) or not excerpt.strip() or excerpt not in sources[document]):
+                or not isinstance(excerpt, str) or not excerpt.strip()
+                or quote_text(excerpt) not in quote_text(sources[document])):
             raise ValueError(f"Unverified quote for {context}")
 
 
@@ -84,15 +96,9 @@ def validate(record, sources):
     return fields
 
 
-OPERATORS = {
-    "above": ">", "greater than": ">", "more than": ">", ">": ">",
-    "at least": ">=", ">=": ">=", "≥": ">=",
-    "below": "<", "less than": "<", "<": "<",
-    "at most": "<=", "<=": "<=", "≤": "<=",
-}
 THRESHOLD = re.compile(
-    r"(?:strictly\s+)?(>=|<=|[<>≥≤]|above|greater than|more than|below|less than|at least|at most)"
-    r"\s*(\$)?\s*(\d+(?:\.\d+)?)\s*(%|bps|basis points)?", re.IGNORECASE
+    rf"(?:strictly\s+)?(?:({operator_words.BEFORE_PATTERN})\s*)?(\$)?\s*(\d+(?:\.\d+)?)\s*(%|bps|basis points)?"
+    rf"(?:\s*,?\s*({operator_words.AFTER_PATTERN}))?", re.IGNORECASE
 )
 CUTOFF = re.compile(r"(before|by)\s+(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2}))", re.IGNORECASE)
 
@@ -101,11 +107,14 @@ def _threshold(quote):
     match = THRESHOLD.fullmatch(quote.strip())
     if not match:
         return None
-    operator, currency, number, unit = match.groups()
-    if currency and unit:
+    before, currency, number, unit, after = match.groups()
+    operators = {operator_words.before(before) if before else None, operator_words.after(after) if after else None}
+    operators.discard(None)
+    if (currency and unit) or len(operators) != 1:
         return None
+    operator = operators.pop()
     unit = (unit or currency or "").lower()
-    return OPERATORS[operator.lower()], Decimal(number), "bps" if unit == "basis points" else unit
+    return operator, Decimal(number), "bps" if unit == "basis points" else unit
 
 
 def _cutoff(quote):
