@@ -1,6 +1,7 @@
 """Collection jobs and the long-running scheduler."""
 import asyncio
 import logging
+import os
 import time
 
 from . import flags as flagstore
@@ -43,6 +44,19 @@ class ChangeFilter:
         return reason
 
 
+def rss_mb():
+    """Resident memory of this process in MB (Linux /proc; macOS via resource). Logged per tick so memory
+    growth is visible in run.out: the collector was OOM-killed at 5.3 GB on the 8 GB box on 2026-11-29."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") // 1_000_000
+    except (OSError, ValueError):
+        import resource
+        import sys
+        ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss   # peak, not current: macOS bytes, Linux KB
+        return ru // (1_000_000 if sys.platform == "darwin" else 1_000)
+
+
 def next_boundary(interval_s):
     ms = now_ms()
     step = int(interval_s * 1000)
@@ -57,10 +71,11 @@ async def sleep_until(ts_ms):
 
 class Collector:
     def __init__(self, price_interval=PRICE_INTERVAL_S, book_interval=BOOK_INTERVAL_S,
-                 catalog_interval=CATALOG_INTERVAL_S, stats_sweep=True):
+                 catalog_interval=CATALOG_INTERVAL_S, stats_sweep=True, prune_unseen_days=None):
         self.price_interval = price_interval
         self.book_interval = book_interval
         self.catalog_interval = catalog_interval
+        self.prune_unseen_days = prune_unseen_days   # None -> config.CATALOG_PRUNE_UNSEEN_DAYS
         self.stats_sweep_enabled = stats_sweep
         self.k = Api("KALSHI", KALSHI_BASE, AdaptiveLimiter("kalshi", **KALSHI_RATE))
         self.p = Api("POLYUS", POLYUS_BASE, AdaptiveLimiter("polyus", **POLYUS_RATE))
@@ -104,7 +119,7 @@ class Collector:
         await self.ensure_series()
         t0, req0, thr0 = time.monotonic(), self.k.requests, self.k.throttles
         sink = ParquetSink(tick_path("pricing_snapshots", "KALSHI", tick_ts, "pricing"), PRICING_SNAPSHOTS)
-        cw = CatalogWriter("KALSHI", tick_ts) if with_catalog else None
+        cw = CatalogWriter("KALSHI", tick_ts, self.prune_unseen_days) if with_catalog else None
         raw = RawArchive("KALSHI", tick_ts) if with_catalog and RAW_ARCHIVE_DAILY and raw_due("KALSHI", tick_ts) else None
         games = {}
         if with_catalog:  # game start times + grouping for the catalog (sports milestones)
@@ -205,7 +220,7 @@ class Collector:
     async def polyus_catalog(self):
         pulled = now_ms()
         t0, req0 = time.monotonic(), self.p.requests
-        cw = CatalogWriter("POLYUS", pulled)
+        cw = CatalogWriter("POLYUS", pulled, self.prune_unseen_days)
         raw = RawArchive("POLYUS", pulled) if RAW_ARCHIVE_DAILY and raw_due("POLYUS", pulled) else None
         n_events = 0
         try:
@@ -250,9 +265,9 @@ class Collector:
             row = {k: r[k] for k in PLATFORM_COUNTS.names if k in r}
             row.update(tick_ts=tick_ts, flagged_pairs_active=len(active), flagged_pairs_open_both=open_both)
             write_rows("platform_counts", PLATFORM_COUNTS, r["platform"], tick_ts, [row], "counts")
-            log.info("tick %d %s open_markets=%d open_events=%d written=%d req=%d 429s=%d %.1fs %.0fMB",
+            log.info("tick %d %s open_markets=%d open_events=%d written=%d req=%d 429s=%d %.1fs %.0fMB rss=%dMB",
                      tick_ts, r["platform"], r["open_markets"], r["open_events"], r["rows_written"],
-                     r["sweep_requests"], r["sweep_throttles"], r["sweep_seconds"], r["sweep_mb"])
+                     r["sweep_requests"], r["sweep_throttles"], r["sweep_seconds"], r["sweep_mb"], rss_mb())
             out.append(r)
         return out
 

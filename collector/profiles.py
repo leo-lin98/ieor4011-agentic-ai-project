@@ -10,6 +10,7 @@ import json
 import os
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from .config import DATA
@@ -89,9 +90,14 @@ def build_profiles(as_of=None):
         cat = read_catalog(plat, CATALOG_COLS)
         if cat is None:
             continue
-        for c in cat.to_pylist():
-            if c["status_canonical"] == "open" and (c["close_time_ms"] is None or c["close_time_ms"] > as_of):
-                rows.append(_profile(c, as_of))
+        # Filter in Arrow first: materialising every row (rules text included) as Python dicts was the
+        # collector's memory peak (~5 GB on a 330k-row catalog), which got it OOM-killed on the 8 GB box.
+        close = cat.column("close_time_ms")
+        is_open = pc.equal(cat.column("status_canonical"), "open")
+        not_past = pc.or_kleene(pc.is_null(close), pc.greater(close, as_of))
+        cat = cat.filter(pc.fill_null(pc.and_kleene(is_open, not_past), False))
+        for batch in cat.to_batches(max_chunksize=20_000):
+            rows.extend(_profile(c, as_of) for c in batch.to_pylist())
     PROFILES_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = PROFILES_PATH.with_name("." + PROFILES_PATH.name + ".tmp")
     pq.write_table(pa.Table.from_pylist(rows, schema=MARKET_PROFILES), tmp, compression="zstd")

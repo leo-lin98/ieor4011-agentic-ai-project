@@ -50,7 +50,8 @@ def cmd_status(_):
 
 async def amain(args):
     c = Collector(price_interval=args.price_interval, book_interval=args.book_interval,
-                  catalog_interval=args.catalog_interval, stats_sweep=not args.no_stats_sweep)
+                  catalog_interval=args.catalog_interval, stats_sweep=not args.no_stats_sweep,
+                  prune_unseen_days=args.prune_unseen_days)
     try:
         if args.cmd == "once":
             tick, res, books = await c.run_once()
@@ -77,6 +78,9 @@ def main():
     common.add_argument("--book-interval", type=float, default=config.BOOK_INTERVAL_S)
     common.add_argument("--catalog-interval", type=float, default=config.CATALOG_INTERVAL_S)
     common.add_argument("--no-stats-sweep", action="store_true", help="disable background Polymarket US /bbo sweep")
+    common.add_argument("--prune-unseen-days", type=float, default=config.CATALOG_PRUNE_UNSEEN_DAYS,
+                        help="drop markets from market_catalog/current once unseen by the open sweep for this many "
+                             "days (history/ and raw/ keep them); 0 = keep every market ever seen")
     ap = argparse.ArgumentParser(prog="collector")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("once", "run", "catalog", "books"):

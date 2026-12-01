@@ -259,6 +259,7 @@ This is speed arbitrage, so timestamps measure staleness, not just log time.
 6. **Order book budget.** About 1,200 Kalshi and 1,500 Polymarket US requests per minute in total, so order books are limited to flagged markets. If flagged markets exceed the budget, the ones closest to a profitable spread go first.
 7. **Change-only writes.** An order book is written only when `book_hash` changes. A pricing row is written only when a price, size or status changes, with one heartbeat row per market per N minutes.
 8. **Storage.** Parquet, zstd-compressed, partitioned by `platform/date/table`. Queried with DuckDB. Raw JSON is archived separately.
+9. **Prune `current` (added 2026-11-30).** A market the open sweep has not returned for 2 days (closed, settled or delisted) is dropped from `market_catalog/current` at the next refresh (`CATALOG_PRUNE_UNSEEN_DAYS`, CLI `--prune-unseen-days`, 0 = keep all). Nothing is lost: its last version is in `history/` and the daily raw archive, and the laptop mirror (`scripts/sync_box.sh`, every 15 min, never deletes) keeps everything the box has ever written. Why: after 3 days `current` held 333k Kalshi rows of which only 159k were still open; the stale rows were still marked `open` (status is only updated while a market is in the sweep), which bloated `market_profiles`, the dashboard and the collector's memory on the 8 GB box, where it was OOM-killed on 2026-11-29. The collector now also logs its RSS per tick and runs under an auto-restart loop on the box, with a 4 GB swap file as a cushion.
 
 ---
 

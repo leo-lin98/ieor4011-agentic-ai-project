@@ -119,13 +119,18 @@ def read_catalog(platform, columns=None):
 class CatalogWriter:
     """Rewrites current/<PLATFORM>.parquet; appends new/changed rows to history.
 
-    Markets no longer returned by the open sweep are carried over unchanged so the
-    catalog keeps every market ever seen (closed markets drop out of the APIs' open lists).
+    Markets no longer returned by the open sweep are carried over unchanged (closed markets drop
+    out of the APIs' open lists) until they have been unseen for `prune_unseen_days`; then they
+    leave `current`. Their last version is already in history/ (written when new or changed).
+    prune_unseen_days=0 keeps every market ever seen.
     """
 
-    def __init__(self, platform, pulled_ms):
+    def __init__(self, platform, pulled_ms, prune_unseen_days=None):
+        from .config import CATALOG_PRUNE_UNSEEN_DAYS
         self.platform = platform
         self.pulled_ms = pulled_ms
+        days = CATALOG_PRUNE_UNSEEN_DAYS if prune_unseen_days is None else prune_unseen_days
+        self.prune_before_ms = pulled_ms - int(days * 86_400_000) if days and days > 0 else None
         self.prev = {}
         prev = read_catalog(platform, ["market_uid", "content_hash", "first_seen_ms"])
         if prev is not None:
@@ -137,7 +142,7 @@ class CatalogWriter:
             MARKET_CATALOG)
         self.seen = set()
         self.rules = {}
-        self.n_new = self.n_changed = self.n_carried = 0
+        self.n_new = self.n_changed = self.n_carried = self.n_pruned = 0
 
     def write(self, rows):
         out, changed = [], []
@@ -169,12 +174,18 @@ class CatalogWriter:
             for batch in pq.ParquetFile(prev_path).iter_batches(batch_size=50_000):
                 tbl = conform(pa.Table.from_batches([batch]), MARKET_CATALOG)
                 keep = tbl.filter(pc.invert(pc.is_in(tbl.column("market_uid"), value_set=seen)))
+                if self.prune_before_ms is not None and keep.num_rows:
+                    last = keep.column("last_seen_ms")
+                    recent = pc.or_kleene(pc.is_null(last), pc.greater_equal(last, self.prune_before_ms))
+                    pruned = keep.filter(pc.fill_null(recent, True))
+                    self.n_pruned += keep.num_rows - pruned.num_rows
+                    keep = pruned
                 self.n_carried += keep.num_rows
                 self.current.write_table(keep)
         total = self.current.close()
         self.history.close()
         return {"rows": total, "seen": len(self.seen), "new": self.n_new, "changed": self.n_changed,
-                "carried": self.n_carried}
+                "carried": self.n_carried, "pruned": self.n_pruned}
 
     def abort(self):
         self.current.abort()

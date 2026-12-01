@@ -33,3 +33,9 @@ MILESTONE_LOOKAHEAD_D = 8
 
 # Raw JSON archive of catalog pulls: first catalog refresh of each UTC day
 RAW_ARCHIVE_DAILY = True
+
+# Drop a market from market_catalog/current once the open sweep has not returned it for this many days
+# (it closed, settled or was delisted). Its last version stays in market_catalog/history and the raw
+# archive, and the laptop mirror keeps everything. 0 = keep every market ever seen (the old behaviour,
+# which grew the table ~40% dead weight and drove the collector's memory peak). CLI: --prune-unseen-days.
+CATALOG_PRUNE_UNSEEN_DAYS = 2
