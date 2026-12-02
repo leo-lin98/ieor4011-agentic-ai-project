@@ -3,7 +3,15 @@
     python -m nonsports.flag                 # latest completed run under data/non_sports_runs
     python -m nonsports.flag --run data/non_sports_runs/run-abc123
     python -m nonsports.flag --max-days 0    # no close-date filter
+    python -m nonsports.flag --mode accepted-risk
     python -m nonsports.flag --dry-run
+
+Modes (--mode):
+  strict         (default) the team's policy as is: only `eligible` / `eligible_capped` pairs.
+  accepted-risk  the sports lane's D11 stance applied to non-sports: proposer says identical/complementary, the code
+                 verifier confirmed the ordinary payout (operator, strike, units, timing, side mapping all pass) and the
+                 judge did not find a Blocking difference. Material findings (unread clauses, unresolved sources,
+                 exceptional divergences) are accepted risks, kept on the flag note and in the Pairs & reviews tab.
 
 Mirror of candidates/flag.py for the nonsports lane. Idempotent. Rows written here carry source = "nonsports:tier".
 On each run:
@@ -34,8 +42,12 @@ SRC = NONSPORTS_SRC + "tier"
 RUNS = DATA / "non_sports_runs"
 REVIEWED_SOURCE = "rules_review_outcome_verifier"       # verification.outcome.SOURCE (not imported: that module pulls the judge)
 ACTIVE_STATUSES = ("eligible", "eligible_capped")
+MODES = ("strict", "accepted-risk")
 MAX_DAYS = 30
 DAY_MS = 86_400_000
+SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "decided_by",
+             "decision_reason", "needs_human", "findings", "judge_runs", "judge_run_tiers", "policy_version", "error",
+             "review_source", "template_key", "human_decision")
 
 
 def completed_runs(root=None):
@@ -53,16 +65,37 @@ def latest_run(root=None):
     return runs[-1] if runs else None
 
 
+def _slim_review(r):
+    out = {k: r.get(k) for k in SLIM_KEYS if k in r}
+    ov = r.get("outcome_verification")
+    if isinstance(ov, dict):
+        out["outcome_verification"] = {"passed": ov.get("passed"), "version": ov.get("version"),
+                                       "checks": [{k: c.get(k) for k in ("check", "status", "reason", "boundary_only", "applicable")}
+                                                  for c in ov.get("checks") or [] if isinstance(c, dict)]}
+    return out
+
+
+def slim_reviews(run):
+    """reviews.json holds every frozen rulebook (hundreds of MB for a full run). Keep a slim copy per run with only the
+    decision fields, rebuilt when reviews.json changes, so the hourly adapter and the dashboard stay cheap."""
+    run = Path(run)
+    full, slim = run / "reviews.json", run / "reviews_slim.json"
+    if not full.exists():
+        return {}
+    if not slim.exists() or slim.stat().st_mtime < full.stat().st_mtime:
+        rows = [_slim_review(r) for r in json.loads(full.read_text()) if isinstance(r, dict) and r.get("pair_id")]
+        tmp = slim.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rows))
+        tmp.replace(slim)
+        return {r["pair_id"]: r for r in rows}
+    return {r["pair_id"]: r for r in json.loads(slim.read_text())}
+
+
 def read_run(run):
-    """(flag rows, {pair_id: review}) of one run."""
+    """(flag rows, {pair_id: slim review}) of one run."""
     run = Path(run)
     rows = pq.read_table(run / "match_flags.parquet").to_pylist() if (run / "match_flags.parquet").exists() else []
-    reviews = {}
-    if (run / "reviews.json").exists():
-        for r in json.loads((run / "reviews.json").read_text()):
-            if isinstance(r, dict) and r.get("pair_id"):
-                reviews[r["pair_id"]] = r
-    return rows, reviews
+    return rows, slim_reviews(run)
 
 
 def catalog_info(platform, uids):
@@ -79,13 +112,21 @@ def catalog_info(platform, uids):
     return out
 
 
-def qualify(row, review, k, p, now, max_days):
+def qualify(row, review, k, p, now, max_days, mode="strict"):
     """None if the pair should be an active flag, else the reason it should not."""
     if row.get("source") != REVIEWED_SOURCE:
         return "not_reviewed"
     status = row.get("rules_review_status")
-    if status not in ACTIVE_STATUSES:
-        return f"not_eligible:{status or 'none'}"
+    if mode == "strict":
+        if status not in ACTIVE_STATUSES:
+            return f"not_eligible:{status or 'none'}"
+    else:
+        if review.get("status") != "reviewed":
+            return f"review_{review.get('status') or 'missing'}"
+        if (review.get("outcome_verification") or {}).get("passed") is not True:
+            return "verifier_not_passed"
+        if review.get("tier") == "Blocking" or status == "excluded":
+            return "blocking"
     if k is None or p is None:
         return "not_in_catalog"
     if not (k["open"] and p["open"]):
@@ -102,22 +143,24 @@ def qualify(row, review, k, p, now, max_days):
     return None
 
 
-def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS):
+def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict"):
     """{pair_id: flag row} to activate, and Counter of reasons for the pairs left out."""
     k_info = catalog_info("KALSHI", {r["kalshi_market_uid"] for r in rows})
     p_info = catalog_info("POLYUS", {r["polyus_market_uid"] for r in rows})
     wanted, skipped = {}, Counter()
     for r in rows:
         k, p = k_info.get(r["kalshi_market_uid"]), p_info.get(r["polyus_market_uid"])
-        why = qualify(r, reviews.get(r["pair_id"], {}), k, p, now, max_days)
+        why = qualify(r, reviews.get(r["pair_id"], {}), k, p, now, max_days, mode)
         if why:
             skipped[why] += 1
             continue
         rev = reviews.get(r["pair_id"], {})
         cap = rev.get("size_cap")
         category = (k or {}).get("category") or (p or {}).get("category") or rev.get("category") or "?"
+        accepted = sorted({f.get("check") for f in rev.get("findings") or [] if f.get("tier") == "Material"}) if mode != "strict" else []
         note = (f"nonsports {str(category).lower().replace(' ', '_')} tier={r.get('judge_verdict')} elig={r['rules_review_status']}"
-                + (f" cap={cap}" if cap else "") + f" run={Path(run).name}"
+                + (f" cap={cap}" if cap else "") + f" mode={mode} run={Path(run).name}"
+                + (f" accepted_risk={','.join(accepted)}" if accepted else "")
                 + f" | {((k or {}).get('title') or '')[:80]} <> {((p or {}).get('title') or '')[:80]}")
         wanted[r["pair_id"]] = {
             "pair_id": r["pair_id"], "kalshi_market_uid": r["kalshi_market_uid"], "polyus_market_uid": r["polyus_market_uid"],
@@ -132,13 +175,13 @@ def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS):
     return wanted, skipped
 
 
-def run(run_dir=None, max_days=MAX_DAYS, write=True):
+def run(run_dir=None, max_days=MAX_DAYS, write=True, mode="strict"):
     run_dir = Path(run_dir) if run_dir else latest_run()
     if run_dir is None:
         raise SystemExit(f"no completed non-sports run under {RUNS} (need reviews.json)")
     rows, reviews = read_run(run_dir)
     now = now_ms()
-    wanted, skipped = wanted_rows(run_dir, rows, reviews, now, max_days)
+    wanted, skipped = wanted_rows(run_dir, rows, reviews, now, max_days, mode)
     existing = F.load_flags()
     by_id = {f["pair_id"]: f for f in existing}
     added = updated = deactivated = unchanged = 0
@@ -166,7 +209,7 @@ def run(run_dir=None, max_days=MAX_DAYS, write=True):
     out = list(by_id.values())
     if write:
         F.save_flags(out)
-    return dict(run=str(run_dir), reviewed_rows=sum(1 for r in rows if r.get("source") == REVIEWED_SOURCE), rows=len(rows),
+    return dict(run=str(run_dir), mode=mode, reviewed_rows=sum(1 for r in rows if r.get("source") == REVIEWED_SOURCE), rows=len(rows),
                 wanted=len(wanted), added=added, updated=updated, unchanged=unchanged, deactivated=deactivated,
                 skipped=dict(skipped), active_lane=sum(1 for f in out if f.get("source") == SRC and f["is_active"]),
                 active_total=sum(1 for f in out if f["is_active"]), total=len(out))
@@ -176,9 +219,10 @@ def main():
     ap = argparse.ArgumentParser(prog="nonsports.flag")
     ap.add_argument("--run", help="run directory (default: latest completed run under data/non_sports_runs)")
     ap.add_argument("--max-days", type=float, default=MAX_DAYS, help="only pairs whose Kalshi market closes within this many days (0 = any)")
+    ap.add_argument("--mode", choices=MODES, default="strict", help="strict = team policy (default); accepted-risk = verifier passed and not Blocking")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    r = run(a.run, a.max_days, write=not a.dry_run)
+    r = run(a.run, a.max_days, write=not a.dry_run, mode=a.mode)
     print(("DRY RUN  " if a.dry_run else "") + json.dumps(r, indent=1))
 
 

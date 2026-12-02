@@ -63,7 +63,7 @@ def test_only_eligible_open_fresh_near_pairs_become_active(env):
     assert r["skipped"] == {"not_eligible:hold": 1, "closes_after_30d": 1, "kalshi_rules_changed": 1, "closed": 1, "not_reviewed": 1}
     [f] = F.active_flags()
     assert f["pair_id"] == "KALSHI:A__POLYUS:1" and f["source"] == "nonsports:tier" and f["relationship"] == "identical"
-    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible run=run-one")
+    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible mode=strict run=run-one")
     assert lane.lane_of(f) == "nonsports" and lane.active_flags("sports") == [] and lane.active_flags("nonsports") == [f]
 
 
@@ -90,3 +90,31 @@ def test_sports_flags_untouched_and_max_days_zero_disables_filter(env):
     assert r["added"] == 1 and r["active_total"] == 2
     sports = next(f for f in F.load_flags() if f["source"].startswith("candidates:"))
     assert sports["is_active"] is True and lane.lane_of(sports) == "sports"
+
+
+def test_accepted_risk_mode_takes_verifier_passed_non_blocking_pairs(env):
+    rows = [
+        _row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1", status="hold", tier="Material"),    # verifier passed -> active
+        _row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1", status="hold", tier="Material"),    # verifier unverified -> out
+        _row("KALSHI:CHG__POLYUS:1", "KALSHI:CHG", "POLYUS:1", status="excluded", tier="Blocking"),
+    ]
+    reviews = [
+        {"pair_id": "KALSHI:A__POLYUS:1", "status": "reviewed", "tier": "Material", "eligibility": "hold",
+         "outcome_verification": {"passed": True, "checks": [{"check": "operator", "status": "pass", "reason": "ok"}]},
+         "findings": [{"check": "unread_clause", "tier": "Material", "reason": "x"}, {"check": "tie_rule", "tier": "Minor", "reason": "y"}],
+         "markets": {"kalshi": {"documents": [{"text": "big" * 1000}]}}},
+        {"pair_id": "KALSHI:B__POLYUS:1", "status": "reviewed", "tier": "Material", "eligibility": "hold",
+         "outcome_verification": {"passed": None, "checks": []}, "findings": []},
+        {"pair_id": "KALSHI:CHG__POLYUS:1", "status": "reviewed", "tier": "Blocking", "eligibility": "excluded",
+         "outcome_verification": {"passed": True, "checks": []}, "findings": []},
+    ]
+    run = _write_run(env / "runs", "run-one", rows, reviews)
+    assert NF.run()["wanted"] == 0                                   # strict: nothing
+    r = NF.run(mode="accepted-risk")
+    assert r["wanted"] == 1 and r["skipped"] == {"verifier_not_passed": 1, "blocking": 1}
+    [f] = F.active_flags()
+    assert f["pair_id"] == "KALSHI:A__POLYUS:1" and "mode=accepted-risk" in f["note"] and "accepted_risk=unread_clause" in f["note"]
+    slim = json.loads((run / "reviews_slim.json").read_text())
+    assert len(slim) == 3 and "markets" not in slim[0] and slim[0]["findings"]
+    # switching back to strict deactivates it
+    assert NF.run()["deactivated"] == 1

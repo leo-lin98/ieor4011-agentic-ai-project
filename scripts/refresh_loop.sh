@@ -14,6 +14,7 @@ NONSPORTS_HOUR=${NONSPORTS_HOUR:-9}
 NONSPORTS_MIN_FREE_MB=${NONSPORTS_MIN_FREE_MB:-3000}
 NONSPORTS_CONCURRENCY=${NONSPORTS_CONCURRENCY:-4}
 NONSPORTS_ENABLED=${NONSPORTS_ENABLED:-1}
+NONSPORTS_MODE=${NONSPORTS_MODE:-strict}      # strict | accepted-risk (see nonsports/flag.py)
 mkdir -p data/logs data/non_sports_runs
 # judge pipeline reads OPENAI_API_KEY from the environment only, and the Hugging Face hub reads HF_TOKEN (gated
 # embeddinggemma-300m download); fall back to the repo .env like the sports judge does.
@@ -44,7 +45,7 @@ while true; do
         echo "[nonsports] skipped daily pipeline: only ${free_mb}MB available (< ${NONSPORTS_MIN_FREE_MB})" | tee -a data/logs/nonsports_pipeline.log
       fi
     fi
-    python -m nonsports.flag 2>&1 | tr -d '\n' | sed 's/  */ /g; s#^#[nonsports.flag] #'; echo
+    python -m nonsports.flag --mode "$NONSPORTS_MODE" 2>&1 | tr -d '\n' | sed 's/  */ /g; s#^#[nonsports.flag] #'; echo
   fi
   sleep 3600
 done

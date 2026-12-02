@@ -150,7 +150,8 @@ def run_pipeline(args):
     pending = run / "reviews.pending"
     tier_mode = args.tier or (args.live and not args.structured)
     if tier_mode:
-        command = [sys.executable, "-m", "judge", "tier", "run", "--pairs", str(pairs), "--snapshot-output", str(run)]
+        command = [sys.executable, "-m", "judge", "tier", "run", "--pairs", str(pairs), "--snapshot-output", str(run),
+                   "--workers", str(args.concurrency)]
         if (data / "raw").is_dir():
             command.extend(["--snapshot-archive", str(data / "raw")])
     else:
