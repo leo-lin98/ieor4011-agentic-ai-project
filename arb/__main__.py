@@ -150,10 +150,15 @@ async def main(a):
     async def consume():
         while True:
             uid = await books.changed.get()
-            try:
-                engine.on_book(uid)
-            except Exception as e:  # noqa: BLE001
-                log.exception("on_book %s: %r", uid, e)
+            uids = {uid}
+            while not books.changed.empty():   # a burst of deltas on one market is one re-walk, not twenty
+                uids.add(books.changed.get_nowait())
+            books.stats["coalesced"] += len(uids) - 1 if len(uids) > 1 else 0
+            for uid in uids:
+                try:
+                    engine.on_book(uid)
+                except Exception as e:  # noqa: BLE001
+                    log.exception("on_book %s: %r", uid, e)
 
     async def ticker():
         nonlocal warned_clock
