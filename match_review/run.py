@@ -4,8 +4,10 @@ For each query event and each of its top candidates (one event pair):
   1. number both events' website rules (sentences.py) and make one call (prompt.py, llm.py), cached;
   2. validate (validate.py); on failure retry once with the failures listed, then give up on the event pair;
   3. decide every 1x1 match in code (decide.py);
-  4. if any pair is approved and policy.second_look is on, make a second independent call (look 2) and keep a pair
-     approved only if look 2 also approves it; otherwise it becomes unsure.
+  4. for pairs approved with exceptional risks, ask the search agent how likely each risk is (search.py, once per
+     clause, cached); a risk above policy.search.rare_probability holds the pair;
+  5. if any pair is still approved and policy.second_look is on, make a second independent call (look 2) and keep a
+     pair approved only if look 2 also approves it; otherwise it becomes unsure.
 
 The run folder has the layout nonsports/flag.py reads (match_flags.parquet with source
 "rules_review_outcome_verifier" and reviews.json with tier, eligibility, size_cap and outcome_verification),
@@ -27,7 +29,8 @@ from collector.schemas import MATCH_FLAGS
 from collector.util import now_ms
 from match_review import cache as cache_mod
 from match_review import config
-from match_review.decide import Decision, decide
+from match_review import search as search_mod
+from match_review.decide import Decision, apply_estimates, decide, hold
 from match_review.llm import ReviewClient
 from match_review.prompt import build_messages, retry_messages
 from match_review.schema import ReviewResponse
@@ -48,6 +51,27 @@ class EventPair:
     polyus: Event
     rank: int
     score: float
+
+
+@dataclass
+class Searcher:
+    """The search agent plus its cache; concurrent requests for the same clause share one call."""
+
+    client: search_mod.SearchClient
+    cache: search_mod.SearchCache
+    inflight: dict = field(default_factory=dict)
+    calls: int = 0
+
+    async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
+        key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
+        if key not in self.inflight:
+            async def go():
+                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days)
+                if not result.get('cache_hit'):
+                    self.calls += 1
+                return result
+            self.inflight[key] = asyncio.ensure_future(go())
+        return dict(await self.inflight[key])
 
 
 @dataclass
@@ -125,7 +149,34 @@ def _flag_row(pair_id: str, match, decision: Decision, kalshi: Event, polyus: Ev
     }
 
 
-async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mod.ResponseCache, policy: dict) -> Outcome:
+def _horizon(kalshi: Event, polyus: Event, match) -> str:
+    closes = [m.close_time_ms for m in (*kalshi.markets, *polyus.markets)
+              if m.market_uid in (*match.kalshi_legs, *match.polyus_legs) and m.close_time_ms]
+    return search_mod.horizon_bucket((max(closes) - now_ms()) / 86_400_000 if closes else None)
+
+
+async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, searcher: Searcher) -> list[dict]:
+    """Estimate every exceptional risk of every approved_with_exceptional pair, then apply the policy."""
+    audit = []
+    titles = {m.market_uid: m.market_title or m.market_uid for m in (*pair.kalshi.markets, *pair.polyus.markets)}
+    category = pair.polyus.category or pair.kalshi.category
+    for match, decision in decided.values():
+        if decision.decision != 'approved_with_exceptional':
+            continue
+        horizon = _horizon(pair.kalshi, pair.polyus, match)
+        legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
+        for risk in decision.exceptional:
+            quotes = [sentence_index[s][1] for s in risk['sentence_ids'] if s in sentence_index]
+            risk['estimate'] = await searcher.estimate(risk, quotes, category, legs, horizon, policy['search']['max_age_days'])
+            audit.append({'key': risk['key'], 'horizon': horizon, 'estimate': risk['estimate']['estimate'],
+                          'probability_upper': risk['estimate'].get('probability_upper'),
+                          'cache_hit': risk['estimate'].get('cache_hit'), 'failed': bool(risk['estimate'].get('search_failed'))})
+        apply_estimates(decision, policy)
+    return audit
+
+
+async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mod.ResponseCache, policy: dict,
+                      searcher: Searcher | None = None) -> Outcome:
     """Review one event pair end to end."""
     outcome = Outcome(pair)
     k_sent, p_sent = number(pair.kalshi, 'K'), number(pair.polyus, 'P')
@@ -143,6 +194,9 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             return outcome
         readings = {r.market_uid: r for r in first.readings}
         decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings, sentence_index, policy)) for m in _pairs(first)}
+        if searcher is not None and policy['search']['enabled']:
+            outcome.looks.append({'look': 'search', 'calls': 0, 'cache_hit': False,
+                                  'searches': await _search_risks(decided, pair, sentence_index, policy, searcher)})
         second_decisions = None
         if policy['second_look'] and any(d.decision.startswith('approved') for _, d in decided.values()):
             second, audit = await _look(client, responses, messages, 2, check)
@@ -164,29 +218,27 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             other = second_decisions.get(pair_id)
             second = other.decision if other else 'missing'
             if other is None or not other.decision.startswith('approved'):
-                unsure = policy['decisions']['unsure']
-                decision.reasons.append({'check': 'second_look', 'tier': 'Material', 'key': None,
-                                         'reason': f'The second independent review returned {second}'})
-                decision.decision, decision.tier, decision.eligibility = 'unsure', unsure['tier'], unsure['eligibility']
-                decision.size_cap, decision.code_checks_passed = None, False
+                hold(decision, policy, 'second_look', f'The second independent review returned {second}')
         outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second))
         outcome.flags.append(_flag_row(pair_id, match, decision, pair.kalshi, pair.polyus, ts))
     return outcome
 
 
 async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, out_root: Path,
-              cache_path: Path | None, concurrency: int, run_id: str | None = None) -> dict:
+              cache_path: Path | None, concurrency: int, run_id: str | None = None,
+              search_client: search_mod.SearchClient | None = None) -> dict:
     """Review every event pair and write the run folder. Returns the summary."""
     started = time.monotonic()
     run_id = run_id or f'{time.strftime("%Y%m%d-%H%M%S")}-{uuid.uuid4().hex[:6]}'
     folder = config.run_dir(out_root, run_id)
     folder.mkdir(parents=True, exist_ok=False)
     responses = cache_mod.ResponseCache(cache_path)
+    searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
     gate = asyncio.Semaphore(concurrency)
 
     async def one(pair):
         async with gate:
-            return await review_pair(pair, client, responses, policy)
+            return await review_pair(pair, client, responses, policy, searcher)
 
     outcomes = await asyncio.gather(*(one(p) for p in pairs))
 
@@ -210,6 +262,7 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         'client': client.name, 'event_pairs': len(outcomes), 'event_pairs_failed': sum(1 for o in outcomes if o.error),
         'llm_calls': sum(a['calls'] for o in outcomes for a in o.looks),
         'cache_hits': sum(1 for o in outcomes for a in o.looks if a['cache_hit']),
+        'search_calls': searcher.calls if searcher else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
         'pairs': len(reviews), 'decisions': dict(Counter(r['decision'] for r in reviews.values())),
         'seconds': round(time.monotonic() - started, 1),
     }

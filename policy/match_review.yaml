@@ -37,6 +37,15 @@ caps:
 # A second independent review call for every pair the first call approves; disagreement -> unsure.
 second_look: true
 
+# Search agent (match_review/search.py): for each exceptional risk, an LLM with web search counts how often it has
+# happened and gives a cautious upper-bound probability over one market's horizon. Searched once per clause and
+# cached. Decision (Riddhi, 2026-12-02): rare_probability 1%; when it cannot be estimated, approve with the cap.
+search:
+  enabled: true
+  rare_probability: 0.01            # above this the pair is held (unsure)
+  cannot_estimate: approve_capped   # approve_capped | hold
+  max_age_days: 90                  # re-search a clause after this many days
+
 # Exceptional situations that are not rare enough to accept: they hold the pair instead.
 watch_list:
   - name: government_shutdown_data_delay

@@ -39,6 +39,20 @@ def load(path: Path = POLICY_PATH) -> dict:
             raise ValueError(f'caps.{name} must be a nonnegative number or null')
     if not isinstance(policy.get('second_look'), bool):
         raise ValueError('second_look must be true or false')
+    search = policy.get('search') or {}
+    if not isinstance(search.get('enabled'), bool):
+        raise ValueError('search.enabled must be true or false')
+    try:
+        search['rare_probability'] = Decimal(str(search['rare_probability']))
+    except (KeyError, InvalidOperation) as exc:
+        raise ValueError('search.rare_probability must be a decimal') from exc
+    if not 0 <= search['rare_probability'] <= 1:
+        raise ValueError('search.rare_probability must be between 0 and 1')
+    if search.get('cannot_estimate') not in ('approve_capped', 'hold'):
+        raise ValueError('search.cannot_estimate must be approve_capped or hold')
+    if not isinstance(search.get('max_age_days'), (int, float)) or search['max_age_days'] <= 0:
+        raise ValueError('search.max_age_days must be a positive number')
+    policy['search'] = search
     watch = []
     for item in policy.get('watch_list') or []:
         if not item.get('name') or not item.get('pattern'):

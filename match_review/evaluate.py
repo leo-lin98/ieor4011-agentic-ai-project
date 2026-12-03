@@ -10,7 +10,8 @@ from pathlib import Path
 
 from match_review.cache import ResponseCache
 from match_review.llm import ReviewClient
-from match_review.run import EventPair, review_pair
+from match_review.run import EventPair, Searcher, review_pair
+from match_review.search import SearchCache
 from proposer.contract import Event
 
 
@@ -33,15 +34,21 @@ def score_case(case: dict, reviews: list[dict], error: str | None) -> dict:
             'unsafe': 'rejected' in case['expected_decisions'] and decision.startswith('approved'), 'error': error}
 
 
-async def evaluate(cases_path: Path, client: ReviewClient, policy: dict, cache_path: Path | None) -> dict:
+async def evaluate(cases_path: Path, client: ReviewClient, policy: dict, cache_path: Path | None, search_client=None) -> dict:
     cases = json.loads(Path(cases_path).read_text())['cases']
     responses = ResponseCache(cache_path)
+    searcher = Searcher(search_client, SearchCache(cache_path)) if search_client is not None else None
     rows = []
     for case in cases:
         pair = EventPair(Event.model_validate(case['kalshi_event']), Event.model_validate(case['polyus_event']), 1, 1.0)
-        outcome = await review_pair(pair, client, responses, policy)
-        rows.append(score_case(case, outcome.reviews, outcome.error))
-    return {'client': client.name, 'cases': rows,
+        outcome = await review_pair(pair, client, responses, policy, searcher)
+        row = score_case(case, outcome.reviews, outcome.error)
+        review = next((r for r in outcome.reviews if r['pair_id'] == case['pair_id']), None)
+        row['estimates'] = [{'situation': e['situation'][:120], 'estimate': (e.get('estimate') or {}).get('estimate'),
+                             'probability_upper': (e.get('estimate') or {}).get('probability_upper')}
+                            for e in (review or {}).get('exceptional_risks') or []]
+        rows.append(row)
+    return {'client': client.name, 'search': search_client.name if search_client else None, 'cases': rows,
             'decisions_ok': sum(r['decision_ok'] for r in rows), 'total': len(rows),
             'divergences_found': sum(r['found'] for r in rows), 'divergences_expected': sum(r['must_find'] for r in rows),
             'unsafe': sum(r['unsafe'] for r in rows)}

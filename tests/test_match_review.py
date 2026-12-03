@@ -233,3 +233,75 @@ def test_known_cases_file_is_valid_and_has_no_held_out_rows():
         Event.model_validate(case['kalshi_event'])
         Event.model_validate(case['polyus_event'])
         assert not any(h in case['source'] for h in held_out)
+
+
+# ---------------------------------------------------------------- search agent
+from match_review.search import Estimate, SearchAnswer, Source  # noqa: E402
+from proposer.llm import ProposerCallError  # noqa: E402
+
+
+class FakeSearch:
+    name = 'fake-search'
+
+    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False):
+        self.p, self.est, self.sources, self.fail, self.calls = p, estimate, sources, fail, 0
+
+    async def search(self, messages):
+        self.calls += 1
+        if self.fail:
+            raise ProposerCallError('down')
+        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026',
+                            probability_upper=self.p if self.est is Estimate.estimated else None, estimate=self.est,
+                            reasoning='r', sources=[Source(title='Fed', url='https://www.federalreserve.gov/x')] if self.sources else [])
+
+
+def _run_search(policy, tmp_path, search, run_id='s', pairs=1, cache=None, client=None):
+    client = client or FakeClient(answer([divergence()]))
+    batch = [EventPair(KALSHI, POLYUS, 1, 0.9)] * pairs
+    summary = asyncio.run(run(batch, client, policy, tmp_path, cache, concurrency=2, run_id=run_id, search_client=search))
+    reviews = json.loads((Path(summary['folder']) / 'reviews.json').read_text())
+    return summary, reviews[0], client
+
+
+def test_rare_risk_stays_approved_and_records_the_estimate(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.005'))
+    assert review['decision'] == 'approved_with_exceptional' and review['size_cap'] == 1000
+    assert review['exceptional_risks'][0]['estimate']['probability_upper'] == '0.005'
+    assert summary['search_calls'] == 1 and client.calls == 2            # first look + second look
+
+
+def test_risk_above_one_percent_holds_the_pair_without_a_second_look(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.05'))
+    assert review['decision'] == 'unsure' and any(f['check'] == 'search_not_rare' for f in review['findings'])
+    assert client.calls == 1
+
+
+def test_cannot_estimate_follows_the_policy(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch(estimate=Estimate.cannot_estimate))
+    assert review['decision'] == 'approved_with_exceptional'
+    strict = {**policy, 'search': {**policy['search'], 'cannot_estimate': 'hold'}}
+    _, review, _ = _run_search(strict, tmp_path, FakeSearch(estimate=Estimate.cannot_estimate), run_id='s2')
+    assert review['decision'] == 'unsure'
+
+
+def test_estimates_without_sources_or_failed_searches_count_as_cannot_estimate(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0.001', sources=False))
+    assert review['exceptional_risks'][0]['estimate']['estimate'] == 'cannot_estimate'
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch(fail=True), run_id='s2')
+    assert review['exceptional_risks'][0]['estimate']['search_failed'] and review['decision'] == 'approved_with_exceptional'
+
+
+def test_one_search_per_clause_across_pairs_and_runs(policy, tmp_path):
+    search = FakeSearch('0.005')
+    cache = tmp_path / 'c.sqlite3'
+    summary, _, _ = _run_search(policy, tmp_path, search, pairs=3, cache=cache)
+    assert search.calls == 1 and summary['search_calls'] == 1
+    _run_search(policy, tmp_path, search, run_id='s2', cache=cache)
+    assert search.calls == 1
+
+
+def test_search_is_skipped_for_rejected_and_plain_approved_pairs(policy, tmp_path):
+    search = FakeSearch('0.9')
+    _run_search(policy, tmp_path, search, client=FakeClient(answer([divergence(Scope.ordinary, 'different measure', '')])))
+    _run_search(policy, tmp_path, search, run_id='s2', client=FakeClient(answer(k=reading(K_UID, '>=', '60000'))))
+    assert search.calls == 0

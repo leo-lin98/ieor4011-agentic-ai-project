@@ -79,6 +79,34 @@ def clause_key(texts: list[str]) -> str:
     return 'clause|' + hashlib.sha256(normal.encode()).hexdigest()[:12]
 
 
+def hold(decision: Decision, policy: dict, check: str, text: str, key: str | None = None) -> Decision:
+    """Turn a decision into unsure, keeping its reasons."""
+    unsure = policy['decisions']['unsure']
+    decision.reasons.append({'check': check, 'tier': 'Material', 'reason': text, 'key': key})
+    decision.decision, decision.tier, decision.eligibility = 'unsure', unsure['tier'], unsure['eligibility']
+    decision.size_cap, decision.code_checks_passed = None, False
+    return decision
+
+
+def apply_estimates(decision: Decision, policy: dict) -> Decision:
+    """Apply the search agent's estimates (already stored on decision.exceptional) to an approved_with_exceptional decision."""
+    if decision.decision != 'approved_with_exceptional':
+        return decision
+    rule = policy['search']
+    for risk in decision.exceptional:
+        found = risk.get('estimate')
+        if not found:
+            continue
+        if found['estimate'] == 'estimated':
+            p = Decimal(found['probability_upper'])
+            if p > rule['rare_probability']:
+                hold(decision, policy, 'search_not_rare', f"{risk['situation']} (estimated up to {p:.2%}, above "
+                                                          f"{rule['rare_probability']:.0%})", risk['key'])
+        elif rule['cannot_estimate'] == 'hold':
+            hold(decision, policy, 'search_cannot_estimate', risk['situation'], risk['key'])
+    return decision
+
+
 def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_index: dict[str, tuple[str, str]],
            policy: dict) -> Decision:
     """Decide one 1x1 identical or complementary match. Baskets come back unsure."""

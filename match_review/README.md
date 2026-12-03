@@ -8,6 +8,8 @@ embeddings (top-3 candidates per query event)
   → one call: readings, per-pair checklist, scoped divergences, a label for every sentence, relationship last
   → code: Leo's ID/shape checks, every sentence labelled, citations real, strike/date/side compared exactly
   → decision (policy/match_review.yaml): rejected / unsure / approved / approved_with_exceptional
+  → search agent for each exceptional risk (LLM + web search, once per clause, cached 90 days):
+      upper-bound probability ≤ 1% → stays approved (capped); above → unsure; cannot estimate → approved (capped)
   → second look for approved pairs (disagreement → unsure)
   → run folder in the layout nonsports/flag.py reads
 ```
@@ -52,9 +54,24 @@ and input, so a rerun only calls for new or changed events.
 - `judge/pipeline.py`: an `--engine combined` switch would call `python -m match_review run` instead of the
   proposer + tier judge.
 
+## Search agent (`search.py`)
+
+For every exceptional risk of a pair that would otherwise be approved, one call with the Responses API web-search
+tool answers: how often has this happened (occurrences, out of how many, over what period, with source URLs), and a
+cautious upper-bound probability within one market's horizon. No sources or no valid number → cannot_estimate. A
+failed call counts as cannot_estimate and is recorded. Answers are keyed by the clause key (the cited rule sentences
+with numbers removed) and the horizon bucket, so one search covers every pair, ladder and meeting with that clause.
+Decisions (Riddhi, 2026-12-02): threshold 1%; cannot estimate → approve with the cap. `--no-search` skips it.
+
+Example (live, 2026-12-02): "FOMC meeting postponed" → 2 of ~380 scheduled meetings since 1978 (Fed archive memos)
+→ upper bound 0.8% → approved, capped.
+
 ## Known limits
 
 - Website text only: rules that exist only in the PDFs are not read.
 - Exceptional risks are accepted, not measured; check them against settlements.
 - Very large events (long strike ladders) make long answers; split them if a response comes back incomplete.
 - Caps in the policy are proposed starting values, not calibrated.
+- Search estimates are only as good as the history found online; rounding-window cases often come back
+  cannot_estimate (no countable history) even though the window is tiny. A code calculation from volatility
+  would answer those without a search.

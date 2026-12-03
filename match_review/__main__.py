@@ -19,15 +19,17 @@ from match_review import config
 from match_review.policy import load as load_policy
 
 
-def _client(model, effort, max_tokens):
+def _clients(model, effort, max_tokens, search_model, search_effort, use_search):
     from openai import AsyncOpenAI
 
     from judge.core import openai_client
     from match_review.llm import OpenAIReviewClient
+    from match_review.search import OpenAISearchClient
 
     key = openai_client().api_key          # never printed or logged
     raw = AsyncOpenAI(api_key=key, max_retries=config.API_MAX_RETRIES, timeout=config.API_TIMEOUT_S)
-    return OpenAIReviewClient(raw, model, effort, max_tokens)
+    search = OpenAISearchClient(raw, search_model, search_effort, config.SEARCH_MAX_OUTPUT_TOKENS) if use_search else None
+    return OpenAIReviewClient(raw, model, effort, max_tokens), search
 
 
 def _pairs(args):
@@ -56,6 +58,9 @@ def main(argv=None):
             p.add_argument('--max-output-tokens', type=int, default=config.MAX_OUTPUT_TOKENS)
             p.add_argument('--cache', type=Path, default=config.CACHE_PATH)
             p.add_argument('--no-cache', action='store_true')
+            p.add_argument('--search-model', default=config.MODEL)
+            p.add_argument('--search-reasoning-effort', default=config.SEARCH_REASONING_EFFORT)
+            p.add_argument('--no-search', action='store_true', help='skip the search agent; exceptional risks stay approved and capped')
         if name == 'run':
             p.add_argument('--out', type=Path, default=config.RUNS_DIR)
             p.add_argument('--concurrency', type=int, default=config.CONCURRENCY)
@@ -76,16 +81,18 @@ def main(argv=None):
             print(f"--- {message['role']}\n{message['content']}\n")
         return
 
-    client = _client(args.model, args.reasoning_effort, args.max_output_tokens)
+    use_search = policy['search']['enabled'] and not args.no_search
+    client, search = _clients(args.model, args.reasoning_effort, args.max_output_tokens,
+                              args.search_model, args.search_reasoning_effort, use_search)
     cache_path = None if args.no_cache else args.cache
     if args.command == 'run':
         from match_review.run import run
 
-        result = asyncio.run(run(_pairs(args), client, policy, args.out, cache_path, args.concurrency))
+        result = asyncio.run(run(_pairs(args), client, policy, args.out, cache_path, args.concurrency, search_client=search))
     else:
         from match_review.evaluate import evaluate
 
-        result = asyncio.run(evaluate(args.cases, client, policy, cache_path))
+        result = asyncio.run(evaluate(args.cases, client, policy, cache_path, search))
     print(json.dumps(result, indent=1, default=str))
 
 
