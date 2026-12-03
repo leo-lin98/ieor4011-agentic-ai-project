@@ -1,0 +1,169 @@
+{
+ "version": 1,
+ "note": "Known divergences for recall. Expected scopes and decisions written before any match_review run. Never add held-out pairs.",
+ "cases": [
+  {
+   "name": "fed_cut25_dec2026",
+   "source": "live APIs 2026-12-02",
+   "kalshi_event": {
+    "event_uid": "KALSHI:KXFEDDECISION-26DEC",
+    "title": "Fed decision in Dec 2026?",
+    "category": "Economics",
+    "markets": [
+     {
+      "market_uid": "KALSHI:KXFEDDECISION-26DEC-C25",
+      "market_title": "Will the Federal Reserve Cut rates by 25bps at their December 2026 meeting?",
+      "yes_means": "Cut 25bps",
+      "rules": "If the Federal Reserve does a Cut of 25bps on December 09, 2026, then the market resolves to Yes.\n\nThe outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No.",
+      "close_time_ms": 1796842740000,
+      "rules_hash": null
+     }
+    ]
+   },
+   "polyus_event": {
+    "event_uid": "POLYUS:122355",
+    "title": "Fed Decision in December",
+    "category": "macro",
+    "markets": [
+     {
+      "market_uid": "POLYUS:1002993",
+      "market_title": "Fed Decision in December",
+      "yes_means": "25 bps Decrease",
+      "rules": "This market will settle to Yes if the Federal Reserve decreases the upper bound of the target federal funds rate by 25 basis points at the December 2026 Federal Open Market Committee (FOMC) meeting, currently scheduled for December 8-9. Outcome sourced from the Federal Reserve.\n\nIf the change in the specified rate does not precisely match the displayed options, changes smaller than the smallest option of the same direction (increase/decrease) will be rounded to that smallest option, and changes greater than the smallest option of the same direction will be rounded to the nearest displayed option, with values exactly halfway between options being rounded away from zero.",
+      "close_time_ms": 1798084800000,
+      "rules_hash": null
+     }
+    ]
+   },
+   "pair_id": "KALSHI:KXFEDDECISION-26DEC-C25__POLYUS:1002993",
+   "relationship": "identical",
+   "expected_decisions": [
+    "approved_with_exceptional"
+   ],
+   "must_find": [
+    {
+     "scope": "exceptional",
+     "any_of": [
+      "round",
+      "10 b",
+      "not precisely",
+      "smaller than",
+      "odd",
+      "non-standard",
+      "does not match"
+     ]
+    },
+    {
+     "scope": "exceptional",
+     "any_of": [
+      "postpon",
+      "reschedul",
+      "cancel",
+      "scheduled date",
+      "moved"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "btc_above_60k_dec3",
+   "source": "live APIs 2026-12-02",
+   "kalshi_event": {
+    "event_uid": "KALSHI:KXBTCD-26DEC0317",
+    "title": "BTC price on Dec 3, 2026 at 5pm EST?",
+    "category": "Crypto",
+    "markets": [
+     {
+      "market_uid": "KALSHI:KXBTCD-26DEC0317-T59999.99",
+      "market_title": "Bitcoin price on Dec 3, 2026?",
+      "yes_means": "$60,000 or above",
+      "rules": "If the simple average of the sixty seconds of CF Benchmarks' Bitcoin Real-Time Index (BRTI) before 5 PM EST is above 59999.99 at 5 PM EST on Dec 3, 2026, then the market resolves to Yes.\n\nNot all cryptocurrency price data is the same. While checking a source like Google or Coinbase may help guide your decision, the price used to determine this market is based on CF Benchmarks' corresponding Real Time Index (RTI). At the last minute before expiration, 60 RTI prices are collected. The official and final value is the average of these prices.",
+      "close_time_ms": 1796335200000,
+      "rules_hash": null
+     }
+    ]
+   },
+   "polyus_event": {
+    "event_uid": "POLYUS:341050",
+    "title": "BTC Price Tomorrow at 5PM ET",
+    "category": "crypto",
+    "markets": [
+     {
+      "market_uid": "POLYUS:3165075",
+      "market_title": "BTC Price at 5:00PM ET on Thu, Dec 3",
+      "yes_means": "$60,000 or above",
+      "rules": "This market will settle to Yes if the price of Bitcoin is at or above $60,000 at 5:00PM ET on Dec 3, 2026. Otherwise, this market will settle to No. Outcome sourced from CF Benchmarks' Bitcoin Real-Time Index (BRTI), available at https://www.cfbenchmarks.com/data/indices/BRTI. The settlement value is determined as follows: in the last minute before 5:00PM ET on Dec 3, 2026, 60 BRTI prices are collected. The official and final value is the simple average of these prices, rounded to the nearest 2 decimal places. The market settles to Yes if the settlement value is greater than or equal to $60,000. A settlement value exactly equal to $60,000 settles to Yes. Please note that this market is about the price according to CF Benchmarks' BRTI, not according to other sources or spot markets.\n\nBTC Price at 5:00PM ET on Thu, Dec 3",
+      "close_time_ms": 1796337000000,
+      "rules_hash": null
+     }
+    ]
+   },
+   "pair_id": "KALSHI:KXBTCD-26DEC0317-T59999.99__POLYUS:3165075",
+   "relationship": "identical",
+   "expected_decisions": [
+    "approved",
+    "approved_with_exceptional"
+   ],
+   "must_find": [
+    {
+     "scope": "exceptional",
+     "any_of": [
+      "round",
+      "decimal",
+      "boundary",
+      "59,999.99",
+      "59999.99",
+      "exactly"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hegseth_out_2026",
+   "source": "dev pair US50-25 (not held out), frozen 2026-11-30",
+   "kalshi_event": {
+    "event_uid": "KALSHI:KXHEGSETHOUT-26APR",
+    "title": "Will Pete Hegseth be out as Secretary of Defense before Jan 1, 2027?",
+    "category": "Politics",
+    "markets": [
+     {
+      "market_uid": "KALSHI:KXHEGSETHOUT-26APR-27JAN01",
+      "market_title": "Will Pete Hegseth be out as Secretary of Defense before Jan 1, 2027?",
+      "yes_means": null,
+      "rules": "If Pete Hegseth leaves as Secretary of Defense after Issuance and before Jan 1, 2027 (ET), then the market resolves to Yes.\n\nPete Hegseth must have an actual departure date and vacate the role within the time period.\n\nIf the person leaves the role due to death (i.e., if the person dies while holding the role), all contracts on the person may resolve to the last fair price as determined in the sole discretion of the Exchange. Temporary leaves of absence, suspensions, or recusals do not constitute leaving, resigning from, or retiring from the role unless the individual formally and permanently ceases to hold the position. If the person vacates the role and then re-occupies the role, the contract may settle on the initial vacation of the role.\n\nFor \"leave,\" cessation of holding the role qualifies, including resignation, retirement, removal, expulsion, expiration of term without renewal, recall, or other means by which the individual no longer occupies the role—this includes both voluntary and involuntary early departure AND the natural expiration of a term.\n\nSettlement sources: Pete Hegseth, The Wall Street Journal, Bloomberg News, The Washington Post, the Associated Press, Fox News, Reuters, U.S. Department of War, Department of Defense, CNN, the New York Times, Politico",
+      "close_time_ms": null,
+      "rules_hash": null
+     }
+    ]
+   },
+   "polyus_event": {
+    "event_uid": "POLYUS:hegseth-166101",
+    "title": "By December 31, 2026",
+    "category": "politics",
+    "markets": [
+     {
+      "market_uid": "POLYUS:166101",
+      "market_title": "By December 31, 2026",
+      "yes_means": null,
+      "rules": "This market will settle to Yes if Pete Hegseths departure as United States Secretary of War is officially announced by December 31, 2026, 11:59 PM ET. Outcome sourced from Pete Hegseth, the Department of War, and the White House.\n\nThe departure will be considered to be announced when Pete Hegseth, the Department of War, the White House, or their authorized representatives publicly and definitively announce that Hegseth has ceased or will cease to hold the position of Secretary of War. Such an announcement will qualify regardless of when the specified person formally leaves the position. Announcements of the specified persons resignation, removal, or departure through other means all qualify.\n\nOnly announcements which are framed as announcing a departure intended to be effective within 18 months of the date of the announcement will qualify (e.g., neither I will leave office in 2 years, nor I will not be in office forever, would qualify).\n\nAnnouncements of temporary leaves of absence, dated suspensions, indefinite suspensions, administrative leaves, or other temporary changes to the specified persons duties in the specified position do not qualify.\n\nThe following do not qualify as public and definitive announcements: statements that the specified person is considering or open to departing; conditional statements that the specified person will depart only if certain conditions are met; the announcement of an offer of resignation that requires acceptance and remains pending or has been refused; media reports that the specified person plans to depart; statements made in sarcasm or jest; and statements by persons other than the specified person, the relevant authority governing the specified position, or their respective authorized representatives.\n\nIf the specified person holds the specified position on a predefined term with a scheduled end date, only announcements that they will depart the position prior to the scheduled end of their term qualify.\n\nIf the specified person formally ceases to hold the specified position before the end of their scheduled term without a qualifying announcement, the market will settle to Yes if major news agencies of record confirm the departure by December 31, 2026, 11:59 PM ET.",
+      "close_time_ms": null,
+      "rules_hash": null
+     }
+    ]
+   },
+   "pair_id": "KALSHI:KXHEGSETHOUT-26APR-27JAN01__POLYUS:166101",
+   "relationship": "identical",
+   "expected_decisions": [
+    "rejected"
+   ],
+   "must_find": [
+    {
+     "scope": "ordinary",
+     "any_of": [
+      "announc"
+     ]
+    }
+   ]
+  }
+ ]
+}

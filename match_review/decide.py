@@ -1,0 +1,159 @@
+"""Code checks and the decision for one tradeable pair (one Kalshi leg, one Polymarket US leg).
+
+rejected  any ordinary divergence; thresholds or dates that differ (compared in code from the readings)
+unsure    the YES side is not stated; a threshold or date on one side only; different units; a watch-listed
+          exceptional situation; a core checklist topic marked "different" with no divergence explaining it;
+          a basket (not tradeable as a pair)
+approved  otherwise; with exceptional divergences it is approved_with_exceptional (capped), and each
+          exceptional clause gets a key so exposure can be capped across pairs that share it
+"""
+import hashlib
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from match_review.schema import Answer, MarketReading, MatchReview, Operator, Scope
+from proposer.response import Relationship
+
+UNITS = {'usd': 'usd', '$': 'usd', 'dollar': 'usd', 'dollars': 'usd', '%': 'pct', 'percent': 'pct',
+         'percentage': 'pct', 'pct': 'pct', 'bps': 'bps', 'bp': 'bps', 'basis points': 'bps', 'basis point': 'bps'}
+NUMBERS = re.compile(r'\d[\d,.]*')
+
+
+@dataclass
+class Decision:
+    decision: str                       # approved | approved_with_exceptional | unsure | rejected
+    tier: str
+    eligibility: str
+    reasons: list[dict] = field(default_factory=list)        # {check, tier, reason, key}
+    exceptional: list[dict] = field(default_factory=list)
+    clause_keys: list[str] = field(default_factory=list)
+    size_cap: float | None = None
+    code_checks_passed: bool = False
+
+
+def _unit(value: str | None) -> str | None:
+    if value is None:
+        return None
+    text = value.strip().lower()
+    return UNITS.get(text, text)
+
+
+def _yes_set(reading: MarketReading) -> tuple:
+    """The YES set as (lower, lower_inclusive, upper, upper_inclusive); None means unbounded."""
+    v = Decimal(reading.threshold_value)
+    return {Operator.gt: (v, False, None, None), Operator.ge: (v, True, None, None),
+            Operator.lt: (None, None, v, False), Operator.le: (None, None, v, True),
+            Operator.eq: (v, True, v, True)}[reading.threshold_operator]
+
+
+def _complement(s: tuple) -> tuple | None:
+    lo, lo_inc, hi, hi_inc = s
+    if hi is None:
+        return (None, None, lo, not lo_inc)
+    if lo is None:
+        return (hi, not hi_inc, None, None)
+    return None                                   # the complement of a point is two intervals
+
+
+def _compare_thresholds(k: MarketReading, p: MarketReading, relationship: Relationship, tolerance: Decimal) -> str:
+    """'same', 'boundary' (differs only within the tolerance at the bound) or 'different'."""
+    ks, ps = _yes_set(k), _yes_set(p)
+    if relationship is Relationship.complementary:
+        ps = _complement(ps)
+        if ps is None:
+            return 'different'
+    if ks == ps:
+        return 'same'
+    (klo, _, khi, _), (plo, _, phi, _) = ks, ps
+    if (klo is None) != (plo is None) or (khi is None) != (phi is None):
+        return 'different'
+    gaps = [abs(a - b) for a, b in ((klo, plo), (khi, phi)) if a is not None]
+    return 'boundary' if all(g <= tolerance for g in gaps) else 'different'
+
+
+def clause_key(texts: list[str]) -> str:
+    """Key of an exceptional clause: its cited sentences with numbers removed, so it is shared across a ladder."""
+    normal = ' | '.join(sorted(NUMBERS.sub('#', ' '.join(t.lower().split())) for t in texts))
+    return 'clause|' + hashlib.sha256(normal.encode()).hexdigest()[:12]
+
+
+def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_index: dict[str, tuple[str, str]],
+           policy: dict) -> Decision:
+    """Decide one 1x1 identical or complementary match. Baskets come back unsure."""
+    blocking, holding, notes = [], [], []
+
+    def reason(bucket, check, text, key=None):
+        bucket.append({'check': check, 'reason': text, 'key': key})
+
+    if match.relationship not in (Relationship.identical, Relationship.complementary):
+        reason(holding, 'not_a_pair', f'{match.relationship.value} matches are not traded as a pair')
+
+    exceptional = []
+    for d in match.divergences:
+        if d.scope is Scope.ordinary:
+            reason(blocking, 'ordinary_divergence', d.situation)
+        elif d.scope is Scope.exceptional:
+            watched = [w['name'] for w in policy['watch_list'] if w['pattern'].search(f'{d.situation} {d.why_rare}')]
+            key = clause_key([sentence_index[s][1] for s in d.sentence_ids if s in sentence_index])
+            if watched:
+                reason(holding, 'watch_list', f'{", ".join(watched)}: {d.situation}', key)
+            exceptional.append({'situation': d.situation, 'why_rare': d.why_rare, 'kalshi_yes_pays': d.kalshi_yes_pays.value,
+                                'polyus_yes_pays': d.polyus_yes_pays.value, 'sentence_ids': d.sentence_ids, 'key': key})
+        else:
+            reason(notes, 'informational', d.situation)
+
+    # A core topic answered "different" must be explained by a divergence. Strike and date are compared in code below,
+    # so an unexplained "different" holds the pair for a person rather than rejecting it.
+    for answer in match.checklist:
+        if answer.topic.value in policy['core_topics'] and answer.answer is Answer.different and not match.divergences:
+            reason(holding, f'checklist_{answer.topic.value}', f'Kalshi: {answer.kalshi} | Polymarket US: {answer.polyus} '
+                                                              f'(marked different, but no divergence explains it)')
+        if answer.topic.value == 'yes_side' and answer.answer is Answer.not_stated:
+            reason(holding, 'yes_side_not_stated', 'The rules do not state which outcome pays YES on both venues')
+
+    k = readings.get(match.kalshi_legs[0]) if len(match.kalshi_legs) == 1 else None
+    p = readings.get(match.polyus_legs[0]) if len(match.polyus_legs) == 1 else None
+    if k and p:
+        k_has, p_has = k.threshold_operator is not Operator.none, p.threshold_operator is not Operator.none
+        if k_has and p_has:
+            ku, pu = _unit(k.unit), _unit(p.unit)
+            if ku and pu and ku != pu:
+                reason(holding, 'unit', f'Units differ: {k.unit} vs {p.unit}')
+            else:
+                result = _compare_thresholds(k, p, match.relationship, policy['boundary_tolerance'])
+                if result == 'different':
+                    reason(blocking, 'threshold', f'Kalshi {k.threshold_operator.value} {k.threshold_value} vs '
+                                                  f'Polymarket US {p.threshold_operator.value} {p.threshold_value}')
+                elif result == 'boundary':
+                    reason(notes, 'threshold_boundary', f'Kalshi {k.threshold_operator.value} {k.threshold_value} vs '
+                                                        f'Polymarket US {p.threshold_operator.value} {p.threshold_value} differ only at the boundary')
+        elif k_has != p_has:
+            reason(holding, 'threshold_one_side', 'Only one venue states a threshold')
+        if k.observation_date and p.observation_date:
+            if date.fromisoformat(k.observation_date) != date.fromisoformat(p.observation_date):
+                reason(blocking, 'date', f'Kalshi {k.observation_date} vs Polymarket US {p.observation_date}')
+        elif bool(k.observation_date) != bool(p.observation_date):
+            reason(holding, 'date_one_side', 'Only one venue states the observation date')
+    elif match.relationship in (Relationship.identical, Relationship.complementary):
+        reason(holding, 'reading_missing', 'A leg has no reading')
+
+    decisions = policy['decisions']
+    if blocking:
+        name = 'rejected'
+    elif holding:
+        name = 'unsure'
+    elif exceptional:
+        name = 'approved_with_exceptional'
+    else:
+        name = 'approved'
+    reasons =([{**r, 'tier': 'Blocking'} for r in blocking] + [{**r, 'tier': 'Material'} for r in holding]
+               + [{'check': 'exceptional', 'reason': e['situation'], 'key': e['key'], 'tier': 'Minor'} for e in exceptional]
+               + [{**r, 'tier': 'Equivalent'} for r in notes])
+    caps = policy.get('caps') or {}
+    return Decision(
+        decision=name, tier=decisions[name]['tier'], eligibility=decisions[name]['eligibility'],
+        reasons=reasons, exceptional=exceptional, clause_keys=sorted({e['key'] for e in exceptional}),
+        size_cap=caps.get('per_pair_usd') if name == 'approved_with_exceptional' else None,
+        code_checks_passed=not blocking and not holding)
