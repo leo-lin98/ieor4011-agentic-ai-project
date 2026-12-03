@@ -1,0 +1,273 @@
+"""One batch: retrieval results in, a run folder out.
+
+For each query event and each of its top candidates (one event pair):
+  1. number both events' website rules (sentences.py) and make one call (prompt.py, llm.py), cached;
+  2. validate (validate.py); on failure retry once with the failures listed, then give up on the event pair;
+  3. decide every 1x1 match in code (decide.py);
+  4. for pairs approved with exceptional risks, ask the search agent how likely each risk is (search.py, once per
+     clause, cached); a risk above policy.search.rare_probability holds the pair;
+  5. if any pair is still approved and policy.second_look is on, make a second independent call (look 2) and keep a
+     pair approved only if look 2 also approves it; otherwise it becomes unsure.
+
+The run folder has the layout nonsports/flag.py reads (match_flags.parquet with source
+"rules_review_outcome_verifier" and reviews.json with tier, eligibility, size_cap and outcome_verification),
+so `python -m nonsports.flag --run <folder>` can activate approved pairs with no change to that code.
+"""
+import asyncio
+import json
+import time
+import uuid
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from collector.schemas import MATCH_FLAGS
+from collector.util import now_ms
+from match_review import cache as cache_mod
+from match_review import config
+from match_review import search as search_mod
+from match_review.decide import Decision, apply_estimates, decide, hold
+from match_review.llm import ReviewClient
+from match_review.prompt import build_messages, retry_messages
+from match_review.schema import ReviewResponse
+from match_review.sentences import index, number
+from match_review.validate import find_failures
+from proposer.adapter import InvalidRecord
+from proposer.contract import Event, RetrievalResult
+from proposer.llm import InvalidResponseError, ProposerCallError
+from proposer.response import Relationship
+from verification.outcome import SOURCE as REVIEWED_SOURCE
+
+TRADEABLE = (Relationship.identical, Relationship.complementary)
+
+
+@dataclass
+class EventPair:
+    kalshi: Event
+    polyus: Event
+    rank: int
+    score: float
+
+
+@dataclass
+class Searcher:
+    """The search agent plus its cache; concurrent requests for the same clause share one call."""
+
+    client: search_mod.SearchClient
+    cache: search_mod.SearchCache
+    inflight: dict = field(default_factory=dict)
+    calls: int = 0
+
+    async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
+        key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
+        if key not in self.inflight:
+            async def go():
+                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days)
+                if not result.get('cache_hit'):
+                    self.calls += 1
+                return result
+            self.inflight[key] = asyncio.ensure_future(go())
+        return dict(await self.inflight[key])
+
+
+@dataclass
+class Outcome:
+    pair: EventPair
+    looks: list[dict] = field(default_factory=list)          # audit: one entry per look
+    reviews: list[dict] = field(default_factory=list)
+    flags: list[dict] = field(default_factory=list)
+    error: str | None = None
+
+
+def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int) -> Iterable[EventPair]:
+    """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US."""
+    for result in results:
+        if isinstance(result, InvalidRecord):
+            continue
+        for candidate in result.candidates[:per_query]:
+            pair = (result.query_event, candidate.event)
+            kalshi, polyus = pair if result.query_platform == 'KALSHI' else pair[::-1]
+            yield EventPair(kalshi, polyus, candidate.rank, candidate.score)
+
+
+async def _look(client: ReviewClient, responses: cache_mod.ResponseCache, messages, look: int, check) -> tuple[ReviewResponse | None, dict]:
+    """One validated answer (cached), with one retry on failed checks. Returns (answer or None, audit entry)."""
+    audit = {'look': look, 'calls': 0, 'cache_hit': False, 'failures': []}
+    cache_key = cache_mod.key(client.name, messages, look)
+    cached = responses.get(cache_key)
+    if cached is not None:
+        audit['cache_hit'] = True
+        return cached, audit
+    attempt = messages
+    for _ in range(2):
+        audit['calls'] += 1
+        answer = await client.review(attempt)
+        failures = check(answer)
+        if not failures:
+            responses.put(cache_key, answer)
+            return answer, audit
+        audit['failures'].append(failures)
+        attempt = retry_messages(messages, failures)
+    return None, audit
+
+
+def _pairs(answer: ReviewResponse) -> list:
+    return [m for m in answer.matches if m.relationship in TRADEABLE and len(m.kalshi_legs) == 1 and len(m.polyus_legs) == 1]
+
+
+def _review_row(pair_id: str, match, decision: Decision, category, policy, second) -> dict:
+    return {
+        'pair_id': pair_id, 'category': category, 'relationship': match.relationship.value, 'status': 'reviewed',
+        'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap,
+        'decision': decision.decision, 'decided_by': 'match_review', 'needs_human': decision.decision == 'unsure',
+        'decision_reason': '; '.join(f"{r['check']}: {r['reason']}" for r in decision.reasons if r['tier'] in ('Blocking', 'Material'))[:2000] or None,
+        'findings': decision.reasons, 'exceptional_risks': decision.exceptional, 'clause_keys': decision.clause_keys,
+        'caps': policy.get('caps'), 'second_look': second, 'summary': match.summary,
+        'checklist': [a.model_dump(mode='json') for a in match.checklist],
+        'policy_version': policy['version'], 'review_source': config.REVIEW_VERSION, 'template_key': None, 'error': None,
+        'outcome_verification': {'passed': decision.code_checks_passed, 'version': config.REVIEW_VERSION,
+                                 'checks': [{'check': r['check'], 'status': 'fail' if r['tier'] in ('Blocking', 'Material') else 'pass',
+                                             'reason': r['reason']} for r in decision.reasons]},
+    }
+
+
+def _flag_row(pair_id: str, match, decision: Decision, kalshi: Event, polyus: Event, ts: int) -> dict:
+    hashes = {m.market_uid: m.rules_hash for m in (*kalshi.markets, *polyus.markets)}
+    return {
+        'pair_id': pair_id, 'kalshi_market_uid': match.kalshi_legs[0], 'polyus_market_uid': match.polyus_legs[0],
+        'market_identical': match.relationship is Relationship.identical, 'relationship': match.relationship.value,
+        'proposer_explanation': json.dumps({'summary': match.summary, 'review': config.REVIEW_VERSION}),
+        'judge_verdict': decision.tier, 'numeric_checks_passed': decision.code_checks_passed,
+        'rules_review_status': decision.eligibility, 'human_review_status': None,
+        'kalshi_rules_hash': hashes.get(match.kalshi_legs[0]), 'polyus_rules_hash': hashes.get(match.polyus_legs[0]),
+        'flagged_ts': ts, 'updated_ts': ts, 'is_active': False, 'source': REVIEWED_SOURCE,
+        'note': f'match_review decision={decision.decision}',
+    }
+
+
+def _horizon(kalshi: Event, polyus: Event, match) -> str:
+    closes = [m.close_time_ms for m in (*kalshi.markets, *polyus.markets)
+              if m.market_uid in (*match.kalshi_legs, *match.polyus_legs) and m.close_time_ms]
+    return search_mod.horizon_bucket((max(closes) - now_ms()) / 86_400_000 if closes else None)
+
+
+async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, searcher: Searcher) -> list[dict]:
+    """Estimate every exceptional risk of every approved_with_exceptional pair, then apply the policy."""
+    audit = []
+    titles = {m.market_uid: m.market_title or m.market_uid for m in (*pair.kalshi.markets, *pair.polyus.markets)}
+    category = pair.polyus.category or pair.kalshi.category
+    for match, decision in decided.values():
+        if decision.decision != 'approved_with_exceptional':
+            continue
+        horizon = _horizon(pair.kalshi, pair.polyus, match)
+        legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
+        for risk in decision.exceptional:
+            quotes = [sentence_index[s][1] for s in risk['sentence_ids'] if s in sentence_index]
+            risk['estimate'] = await searcher.estimate(risk, quotes, category, legs, horizon, policy['search']['max_age_days'])
+            audit.append({'key': risk['key'], 'horizon': horizon, 'estimate': risk['estimate']['estimate'],
+                          'probability_upper': risk['estimate'].get('probability_upper'),
+                          'cache_hit': risk['estimate'].get('cache_hit'), 'failed': bool(risk['estimate'].get('search_failed'))})
+        apply_estimates(decision, policy)
+    return audit
+
+
+async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mod.ResponseCache, policy: dict,
+                      searcher: Searcher | None = None) -> Outcome:
+    """Review one event pair end to end."""
+    outcome = Outcome(pair)
+    k_sent, p_sent = number(pair.kalshi, 'K'), number(pair.polyus, 'P')
+    sentence_index = index(k_sent, p_sent)
+    messages = build_messages(pair.kalshi, pair.polyus, k_sent, p_sent)
+
+    def check(answer):
+        return find_failures(answer, pair.kalshi, pair.polyus, sentence_index)
+
+    try:
+        first, audit = await _look(client, responses, messages, 1, check)
+        outcome.looks.append(audit)
+        if first is None:
+            outcome.error = 'invalid_response'
+            return outcome
+        readings = {r.market_uid: r for r in first.readings}
+        decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings, sentence_index, policy)) for m in _pairs(first)}
+        if searcher is not None and policy['search']['enabled']:
+            outcome.looks.append({'look': 'search', 'calls': 0, 'cache_hit': False,
+                                  'searches': await _search_risks(decided, pair, sentence_index, policy, searcher)})
+        second_decisions = None
+        if policy['second_look'] and any(d.decision.startswith('approved') for _, d in decided.values()):
+            second, audit = await _look(client, responses, messages, 2, check)
+            outcome.looks.append(audit)
+            second_decisions = {}
+            if second is not None:
+                readings2 = {r.market_uid: r for r in second.readings}
+                second_decisions = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': decide(m, readings2, sentence_index, policy)
+                                    for m in _pairs(second)}
+    except (InvalidResponseError, ProposerCallError) as exc:
+        outcome.error = f'{type(exc).__name__}: {exc}'
+        return outcome
+
+    ts = now_ms()
+    category = pair.polyus.category or pair.kalshi.category
+    for pair_id, (match, decision) in decided.items():
+        second = None
+        if second_decisions is not None and decision.decision.startswith('approved'):
+            other = second_decisions.get(pair_id)
+            second = other.decision if other else 'missing'
+            if other is None or not other.decision.startswith('approved'):
+                hold(decision, policy, 'second_look', f'The second independent review returned {second}')
+        outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second))
+        outcome.flags.append(_flag_row(pair_id, match, decision, pair.kalshi, pair.polyus, ts))
+    return outcome
+
+
+async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, out_root: Path,
+              cache_path: Path | None, concurrency: int, run_id: str | None = None,
+              search_client: search_mod.SearchClient | None = None) -> dict:
+    """Review every event pair and write the run folder. Returns the summary."""
+    started = time.monotonic()
+    run_id = run_id or f'{time.strftime("%Y%m%d-%H%M%S")}-{uuid.uuid4().hex[:6]}'
+    folder = config.run_dir(out_root, run_id)
+    folder.mkdir(parents=True, exist_ok=False)
+    responses = cache_mod.ResponseCache(cache_path)
+    searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
+    gate = asyncio.Semaphore(concurrency)
+
+    async def one(pair):
+        async with gate:
+            return await review_pair(pair, client, responses, policy, searcher)
+
+    outcomes = await asyncio.gather(*(one(p) for p in pairs))
+
+    reviews, flags = {}, {}
+    order = {'rejected': 0, 'unsure': 1, 'approved_with_exceptional': 2, 'approved': 3}
+    for o in outcomes:
+        for review, flag in zip(o.reviews, o.flags):
+            prev = reviews.get(review['pair_id'])
+            if prev is None or order[review['decision']] < order[prev['decision']]:   # the same pair twice: keep the stricter
+                reviews[review['pair_id']], flags[review['pair_id']] = review, flag
+    pq.write_table(pa.Table.from_pylist(list(flags.values()), schema=MATCH_FLAGS), folder / 'match_flags.parquet', compression='zstd')
+    with open(folder / 'audit.jsonl', 'w') as audit, open(folder / 'rejected.jsonl', 'w') as rejected:
+        for o in outcomes:
+            entry = {'kalshi_event': o.pair.kalshi.event_uid, 'polyus_event': o.pair.polyus.event_uid,
+                     'rank': o.pair.rank, 'score': o.pair.score, 'looks': o.looks, 'pairs': [r['pair_id'] for r in o.reviews]}
+            audit.write(json.dumps(entry) + '\n')
+            if o.error:
+                rejected.write(json.dumps({**entry, 'error': o.error}) + '\n')
+    summary = {
+        'run_id': run_id, 'review_version': config.REVIEW_VERSION, 'policy_version': policy['version'],
+        'client': client.name, 'event_pairs': len(outcomes), 'event_pairs_failed': sum(1 for o in outcomes if o.error),
+        'llm_calls': sum(a['calls'] for o in outcomes for a in o.looks),
+        'cache_hits': sum(1 for o in outcomes for a in o.looks if a['cache_hit']),
+        'search_calls': searcher.calls if searcher else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
+        'pairs': len(reviews), 'decisions': dict(Counter(r['decision'] for r in reviews.values())),
+        'seconds': round(time.monotonic() - started, 1),
+    }
+    (folder / 'summary.json').write_text(json.dumps(summary, indent=1) + '\n')
+    tmp = folder / 'reviews.json.tmp'           # written last: nonsports.flag treats reviews.json as "run complete"
+    tmp.write_text(json.dumps(list(reviews.values())))
+    tmp.replace(folder / 'reviews.json')
+    return {**summary, 'folder': str(folder)}
