@@ -1,0 +1,54 @@
+# Policy for the combined match + rules review (match_review/). Separate from settlement_risk.yaml so
+# the existing pipeline keeps its policy. Change the version whenever a value below changes; every
+# review records it.
+version: match-review-policy-1
+
+# Divergence scopes, the sports judge's labels (judge/core.py, DECISIONS.md "Judge scope / accepted risks"):
+#   ordinary       the legs split in a normal, expected course of events      -> the pair is rejected
+#   exceptional    the legs split only if something unusual happens          -> accepted risk, recorded
+#   informational  a difference that changes no payout                       -> note only
+scopes:
+  ordinary: rejected
+  exceptional: approved
+  informational: approved
+
+# How each decision is written for the flag adapter (nonsports/flag.py reads tier and eligibility).
+decisions:
+  approved: {tier: Equivalent, eligibility: eligible}
+  approved_with_exceptional: {tier: Minor, eligibility: eligible_capped}
+  unsure: {tier: Material, eligibility: hold}
+  rejected: {tier: Blocking, eligibility: excluded}
+
+# Checklist topics that describe the ordinary outcome. "different" on any of them with no divergence explaining
+# it holds the pair (strike and date are compared in code); "not_stated" on yes_side holds it.
+core_topics: [threshold, timing, yes_side]
+
+# Two thresholds whose YES sets differ only by less than this are the same bet up to an exact-boundary
+# case (e.g. "above 59,999.99" vs "at or above 60,000"); that case is exceptional, not ordinary.
+boundary_tolerance: "0.01"
+
+# Position limits for approved pairs that carry exceptional risks (eligible_capped).
+# Proposed starting values, not calibrated: team to confirm.
+caps:
+  per_trade_usd: 250
+  per_pair_usd: 1000
+  per_clause_usd: 2500   # across all pairs that share the same exceptional clause
+
+# A second independent review call for every pair the first call approves; disagreement -> unsure.
+second_look: true
+
+# Search agent (match_review/search.py): for each exceptional risk, an LLM with web search counts how often it has
+# happened and gives a cautious upper-bound probability over one market's horizon. Searched once per clause and
+# cached. Decision (Riddhi, 2026-12-02): rare_probability 1%; when it cannot be estimated, approve with the cap.
+search:
+  enabled: true
+  rare_probability: 0.01            # above this the pair is held (unsure)
+  cannot_estimate: approve_capped   # approve_capped | hold
+  max_age_days: 90                  # re-search a clause after this many days
+
+# Exceptional situations that are not rare enough to accept: they hold the pair instead.
+watch_list:
+  - name: government_shutdown_data_delay
+    pattern: "shut ?down|lapse in appropriations|funding lapse"
+  - name: weather_postponement
+    pattern: "weather|storm|hurricane|snow|rain(?:ed)? out"
