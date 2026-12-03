@@ -1,0 +1,307 @@
+"""match_review: validation, decisions, the runner's run folder and the flag adapter reading it. No API calls."""
+import asyncio
+import json
+from pathlib import Path
+
+import pyarrow.parquet as pq
+import pytest
+
+from collector.schemas import MATCH_FLAGS
+from match_review import cache as cache_mod
+from match_review.decide import decide
+from match_review.evaluate import score_case
+from match_review.policy import load as load_policy
+from match_review.run import EventPair, run
+from match_review.schema import (Answer, ChecklistAnswer, Divergence, Label, MarketReading, MatchReview, Operator,
+                                 Payout, ReviewResponse, Scope, SentenceLabel, Topic)
+from match_review.sentences import index, number
+from match_review.validate import find_failures
+from nonsports import flag as nonsports_flag
+from proposer.contract import Event
+from proposer.response import Relationship
+
+K_UID, P_UID = 'KALSHI:KXBTCD-26DEC0317-T59999.99', 'POLYUS:3165075'
+K_RULES = ('If the simple average of the sixty seconds of BRTI before 5 PM EST is above 59999.99 at 5 PM EST on Dec 3, '
+           '2026, then the market resolves to Yes. The official and final value is the average of these prices.')
+P_RULES = ('This market will settle to Yes if the price of Bitcoin is at or above $60,000 at 5:00PM ET on Dec 3, 2026. '
+           'The official and final value is the simple average of these prices, rounded to the nearest 2 decimal places.')
+
+
+def event(uid, market_uid, rules):
+    return Event.model_validate({'event_uid': uid, 'title': 'BTC Dec 3', 'category': 'Crypto', 'markets': [
+        {'market_uid': market_uid, 'market_title': 't', 'yes_means': 'y', 'rules': rules,
+         'close_time_ms': 1_796_335_200_000, 'rules_hash': f'hash-{market_uid}'}]})
+
+
+KALSHI = event('KALSHI:KXBTCD-26DEC0317', K_UID, K_RULES)
+POLYUS = event('POLYUS:341050', P_UID, P_RULES)
+SENT = index(number(KALSHI, 'K'), number(POLYUS, 'P'))
+
+
+@pytest.fixture(scope='module')
+def policy():
+    return load_policy()
+
+
+def reading(uid, op='>=', value='60000', day='2026-12-03', sids=None):
+    return MarketReading(market_uid=uid, yes_condition='price at or above', subject='BTC', threshold_operator=Operator(op),
+                         threshold_value=None if op == 'none' else value, unit='USD', observation_date=day,
+                         observation_time='5 PM ET', source='CF Benchmarks BRTI',
+                         sentence_ids=sids if sids is not None else (['K1.1'] if uid.startswith('KALSHI') else ['P1.1']))
+
+
+def checklist(overrides=None):
+    overrides = overrides or {}
+    return [ChecklistAnswer(topic=t, answer=overrides.get(t, Answer.same), kalshi='k', polyus='p', sentence_ids=['K1.1', 'P1.1'])
+            for t in Topic]
+
+
+def divergence(scope=Scope.exceptional, situation='The average lands between 59999.99 and 59999.995 (rounding)',
+               why='the price must land in a half-cent window'):
+    return Divergence(situation=situation, scope=scope, why_rare=why, kalshi_yes_pays=Payout.one, polyus_yes_pays=Payout.zero,
+                      sentence_ids=['K1.1', 'P1.2'])
+
+
+def answer(divergences=(), k=None, p=None, relationship=Relationship.identical, check=None, labels=None):
+    k = k or reading(K_UID, '>', '59999.99')
+    p = p or reading(P_UID, '>=', '60000')
+    match = MatchReview(kalshi_legs=[K_UID], polyus_legs=[P_UID], checklist=check or checklist(),
+                        divergences=list(divergences), relationship=relationship, summary='same bet')
+    labels = labels if labels is not None else [SentenceLabel(sentence_id=s, label=Label.field, note='') for s in SENT]
+    return ReviewResponse(readings=[k, p], matches=[match], sentence_labels=labels)
+
+
+def test_policy_and_sentence_ids(policy):
+    assert policy['scopes']['ordinary'] == 'rejected'
+    assert set(SENT) == {'K1.1', 'K1.2', 'P1.1', 'P1.2'}
+
+
+def test_valid_answer_has_no_failures():
+    assert find_failures(answer([divergence()]), KALSHI, POLYUS, SENT) == []
+
+
+def test_validation_catches_omissions_and_bad_citations():
+    bad = answer([divergence()], labels=[SentenceLabel(sentence_id='K1.1', label=Label.field, note='')])
+    failures = find_failures(bad, KALSHI, POLYUS, SENT)
+    assert any('K1.2 of leg' in f and 'no label' in f for f in failures)
+    bad = answer(check=checklist()[1:])
+    assert any('checklist is missing source' in f for f in find_failures(bad, KALSHI, POLYUS, SENT))
+    bad = answer(k=reading(K_UID, '>', '59,999.99'))
+    assert any('not a plain decimal' in f for f in find_failures(bad, KALSHI, POLYUS, SENT))
+    bad = answer(k=reading(K_UID, '>', '59999.99', sids=['P1.1']))
+    assert any('not one of its own sentences' in f for f in find_failures(bad, KALSHI, POLYUS, SENT))
+
+
+def test_leos_checks_apply():
+    bad = answer()
+    bad.matches[0].kalshi_legs = ['KALSHI:NOT-IN-EVENT']
+    assert any('is not in the Kalshi event' in f for f in find_failures(bad, KALSHI, POLYUS, SENT))
+
+
+def _decide(a, policy):
+    return decide(a.matches[0], {r.market_uid: r for r in a.readings}, SENT, policy)
+
+
+def test_boundary_only_threshold_is_approved_with_exceptional(policy):
+    d = _decide(answer([divergence()]), policy)
+    assert (d.decision, d.tier, d.eligibility, d.size_cap) == ('approved_with_exceptional', 'Minor', 'eligible_capped', 1000)
+    assert d.code_checks_passed and d.clause_keys and d.clause_keys[0].startswith('clause|')
+    assert any(r['check'] == 'threshold_boundary' for r in d.reasons)
+
+
+def test_no_divergence_is_approved(policy):
+    d = _decide(answer(k=reading(K_UID, '>=', '60000')), policy)
+    assert (d.decision, d.tier, d.eligibility, d.size_cap) == ('approved', 'Equivalent', 'eligible', None)
+
+
+def test_ordinary_divergence_rejects(policy):
+    hegseth = divergence(Scope.ordinary, 'Departure announced in December, he leaves in January', '')
+    d = _decide(answer([hegseth]), policy)
+    assert (d.decision, d.tier, d.eligibility) == ('rejected', 'Blocking', 'excluded')
+    assert not d.code_checks_passed
+
+
+def test_code_rejects_different_strike_and_date_even_if_the_model_does_not(policy):
+    assert _decide(answer(p=reading(P_UID, '>=', '65000')), policy).decision == 'rejected'
+    assert _decide(answer(p=reading(P_UID, '>=', '60000', day='2026-12-04')), policy).decision == 'rejected'
+
+
+def test_checklist_different_must_be_explained(policy):
+    assert _decide(answer(check=checklist({Topic.timing: Answer.different})), policy).decision == 'unsure'
+    explained = answer([divergence()], check=checklist({Topic.threshold: Answer.different}))
+    assert _decide(explained, policy).decision == 'approved_with_exceptional'
+
+
+def test_complementary_thresholds(policy):
+    a = answer(k=reading(K_UID, '>', '60000'), p=reading(P_UID, '<=', '60000'), relationship=Relationship.complementary)
+    assert _decide(a, policy).decision == 'approved'
+    a = answer(k=reading(K_UID, '>', '60000'), p=reading(P_UID, '>=', '60000'), relationship=Relationship.complementary)
+    assert _decide(a, policy).decision == 'rejected'
+
+
+def test_unsure_cases(policy):
+    shutdown = divergence(situation='The CPI release is delayed by a government shutdown', why='a shutdown must happen')
+    assert _decide(answer([shutdown]), policy).decision == 'unsure'
+    assert _decide(answer(p=reading(P_UID, 'none')), policy).decision == 'unsure'
+    assert _decide(answer(check=checklist({Topic.yes_side: Answer.not_stated})), policy).decision == 'unsure'
+    unit = reading(P_UID, '>=', '60000')
+    unit.unit = 'EUR'
+    assert _decide(answer(p=unit), policy).decision == 'unsure'
+
+
+class FakeClient:
+    """Returns the queued answers in order and counts calls."""
+
+    name = 'fake'
+
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), 0
+
+    async def review(self, messages):
+        self.calls += 1
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+def _run(client, policy, tmp_path, cache=None, run_id='t'):
+    pair = EventPair(KALSHI, POLYUS, 1, 0.9)
+    return asyncio.run(run([pair], client, policy, tmp_path, cache, concurrency=2, run_id=run_id))
+
+
+def test_run_writes_the_folder_nonsports_flag_reads(policy, tmp_path):
+    client = FakeClient(answer([divergence()]))
+    summary = _run(client, policy, tmp_path)
+    folder = Path(summary['folder'])
+    assert summary['decisions'] == {'approved_with_exceptional': 1} and client.calls == 2       # first look + second look
+    table = pq.read_table(folder / 'match_flags.parquet')
+    assert table.schema.equals(MATCH_FLAGS)
+    row = table.to_pylist()[0]
+    assert row['pair_id'] == f'{K_UID}__{P_UID}' and row['rules_review_status'] == 'eligible_capped'
+    assert row['kalshi_rules_hash'] == f'hash-{K_UID}' and row['is_active'] is False
+    rows, reviews = nonsports_flag.read_run(folder)
+    review = reviews[row['pair_id']]
+    assert review['size_cap'] == 1000 and review['outcome_verification']['passed'] is True
+    open_market = {'open': True, 'rules_hash': None, 'close_ms': 1_796_335_200_000, 'category': 'Crypto', 'title': 't'}
+    now = 1_796_300_000_000
+    for mode in ('strict', 'accepted-risk'):
+        assert nonsports_flag.qualify(rows[0], review, open_market, open_market, now, 30, mode) is None
+
+
+def test_second_look_disagreement_holds_the_pair(policy, tmp_path):
+    hegseth = divergence(Scope.ordinary, 'announcement before departure', '')
+    summary = _run(FakeClient(answer(), answer([hegseth])), policy, tmp_path)
+    reviews = json.loads((Path(summary['folder']) / 'reviews.json').read_text())
+    assert reviews[0]['decision'] == 'unsure' and reviews[0]['second_look'] == 'rejected'
+
+
+def test_rejected_pairs_make_one_call_and_retry_once_on_failed_checks(policy, tmp_path):
+    invalid = answer(labels=[])
+    client = FakeClient(invalid, answer([divergence(Scope.ordinary, 'different measure', '')]))
+    summary = _run(client, policy, tmp_path)
+    assert client.calls == 2 and summary['decisions'] == {'rejected': 1}       # retry, no second look for a rejection
+    client = FakeClient(invalid)
+    summary = _run(client, policy, tmp_path, run_id='t2')
+    assert client.calls == 2 and summary['event_pairs_failed'] == 1 and summary['pairs'] == 0
+
+
+def test_cache_means_a_rerun_makes_no_calls(policy, tmp_path):
+    cache = tmp_path / 'cache.sqlite3'
+    _run(FakeClient(answer()), policy, tmp_path, cache, run_id='a')
+    again = FakeClient(answer())
+    summary = _run(again, policy, tmp_path, cache, run_id='b')
+    assert again.calls == 0 and summary['cache_hits'] == 2
+
+
+def test_cache_key_changes_with_the_client_and_look():
+    msgs = [{'role': 'user', 'content': 'x'}]
+    assert len({cache_mod.key('a', msgs, 1), cache_mod.key('b', msgs, 1), cache_mod.key('a', msgs, 2)}) == 3
+
+
+def test_evaluation_scoring():
+    case = {'name': 'hegseth', 'pair_id': 'p', 'expected_decisions': ['rejected'],
+            'must_find': [{'scope': 'ordinary', 'any_of': ['announc']}]}
+    review = {'pair_id': 'p', 'decision': 'rejected',
+              'findings': [{'check': 'ordinary_divergence', 'reason': 'Announced in December, leaves in January'}]}
+    assert score_case(case, [review], None) | {} == {'case': 'hegseth', 'decision': 'rejected', 'expected': ['rejected'],
+                                                     'decision_ok': True, 'must_find': 1, 'found': 1, 'unsafe': False, 'error': None}
+    assert score_case(case, [{**review, 'decision': 'approved', 'findings': []}], None)['unsafe'] is True
+
+
+def test_known_cases_file_is_valid_and_has_no_held_out_rows():
+    data = json.loads((Path(__file__).parents[1] / 'evaluation' / 'match_review' / 'known_divergences.json').read_text())
+    held_out = {f'US50-{n:02d}' for n in (8, 9, 10, 15, 21, 22, 24, 26, 28, 29, 32, 33, 34, 48, 49, 50)}
+    for case in data['cases']:
+        Event.model_validate(case['kalshi_event'])
+        Event.model_validate(case['polyus_event'])
+        assert not any(h in case['source'] for h in held_out)
+
+
+# ---------------------------------------------------------------- search agent
+from match_review.search import Estimate, SearchAnswer, Source  # noqa: E402
+from proposer.llm import ProposerCallError  # noqa: E402
+
+
+class FakeSearch:
+    name = 'fake-search'
+
+    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False):
+        self.p, self.est, self.sources, self.fail, self.calls = p, estimate, sources, fail, 0
+
+    async def search(self, messages):
+        self.calls += 1
+        if self.fail:
+            raise ProposerCallError('down')
+        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026',
+                            probability_upper=self.p if self.est is Estimate.estimated else None, estimate=self.est,
+                            reasoning='r', sources=[Source(title='Fed', url='https://www.federalreserve.gov/x')] if self.sources else [])
+
+
+def _run_search(policy, tmp_path, search, run_id='s', pairs=1, cache=None, client=None):
+    client = client or FakeClient(answer([divergence()]))
+    batch = [EventPair(KALSHI, POLYUS, 1, 0.9)] * pairs
+    summary = asyncio.run(run(batch, client, policy, tmp_path, cache, concurrency=2, run_id=run_id, search_client=search))
+    reviews = json.loads((Path(summary['folder']) / 'reviews.json').read_text())
+    return summary, reviews[0], client
+
+
+def test_rare_risk_stays_approved_and_records_the_estimate(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.005'))
+    assert review['decision'] == 'approved_with_exceptional' and review['size_cap'] == 1000
+    assert review['exceptional_risks'][0]['estimate']['probability_upper'] == '0.005'
+    assert summary['search_calls'] == 1 and client.calls == 2            # first look + second look
+
+
+def test_risk_above_one_percent_holds_the_pair_without_a_second_look(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.05'))
+    assert review['decision'] == 'unsure' and any(f['check'] == 'search_not_rare' for f in review['findings'])
+    assert client.calls == 1
+
+
+def test_cannot_estimate_follows_the_policy(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch(estimate=Estimate.cannot_estimate))
+    assert review['decision'] == 'approved_with_exceptional'
+    strict = {**policy, 'search': {**policy['search'], 'cannot_estimate': 'hold'}}
+    _, review, _ = _run_search(strict, tmp_path, FakeSearch(estimate=Estimate.cannot_estimate), run_id='s2')
+    assert review['decision'] == 'unsure'
+
+
+def test_estimates_without_sources_or_failed_searches_count_as_cannot_estimate(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0.001', sources=False))
+    assert review['exceptional_risks'][0]['estimate']['estimate'] == 'cannot_estimate'
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch(fail=True), run_id='s2')
+    assert review['exceptional_risks'][0]['estimate']['search_failed'] and review['decision'] == 'approved_with_exceptional'
+
+
+def test_one_search_per_clause_across_pairs_and_runs(policy, tmp_path):
+    search = FakeSearch('0.005')
+    cache = tmp_path / 'c.sqlite3'
+    summary, _, _ = _run_search(policy, tmp_path, search, pairs=3, cache=cache)
+    assert search.calls == 1 and summary['search_calls'] == 1
+    _run_search(policy, tmp_path, search, run_id='s2', cache=cache)
+    assert search.calls == 1
+
+
+def test_search_is_skipped_for_rejected_and_plain_approved_pairs(policy, tmp_path):
+    search = FakeSearch('0.9')
+    _run_search(policy, tmp_path, search, client=FakeClient(answer([divergence(Scope.ordinary, 'different measure', '')])))
+    _run_search(policy, tmp_path, search, run_id='s2', client=FakeClient(answer(k=reading(K_UID, '>=', '60000'))))
+    assert search.calls == 0
