@@ -303,6 +303,24 @@ Agreed before building `arb/`:
 
 ---
 
+## D12. League onboarding: every two-team binary-winner league (added 2026-12-02)
+
+Plan and measurements: `candidates/sports/ONBOARDING_PLAN.md`. Agreed 2026-12-02:
+
+1. **Scope: full-game, two-team, binary winner markets only.** Spreads, totals, props, futures, three-way soccer, player sports and field events stay out; the matcher still counts them in the run report ("recognised, not matched yet") so the next extension is visible.
+2. **The schedule is not the missing input.** Kalshi milestones (`game_id`, `game_start_ms`, `yes_team_code`) and Polymarket US (`gameStartTime`, `event_teams`, `sportsMarketType`) already identify every game. Kalshi encodes the winner market identically in every competition checked (series `KX<LEAGUE>GAME`, scope `Game`); Polymarket US uses `{sport}_team_full_game_winner`. An outside schedule (ESPN) is used only as reference data for team aliases.
+3. **Two loops.** Onboarding (`python -m candidates onboard <sport>/<league>`, `candidates/onboard.py`) runs once per league: discover the (competition, prefix) pair by scoring paired games, reconcile teams (code / display abbreviation, then ESPN location + nickname, then the judge's model for leftovers with confidence ≥ 0.8 written and every proposal reported), confirm the winner encoding, dry-run the matcher, write the league folder (`config.py`, `team_aliases.json`, `template_approvals.json`, `match.py`, `ONBOARDING.md`). The hourly loop (`candidates/sports/generic/run.py` through `scripts/refresh_loop.sh` `SPORTS_LEAGUES`) stays deterministic; no model call in candidate generation.
+4. **The judge is unchanged.** Same payload, rubric, schema and per-template approvals; it only sees new leagues' template pairs.
+5. **One human review per league:** the aliases and the competition/prefix choice in `ONBOARDING.md`, then the league is added to `SPORTS_LEAGUES` on the box.
+6. **Onboarded 2026-12-02** (Nov 26 catalog, 7-day window), each with its `ONBOARDING.md`:
+   - **NHL** (`hockey/nhl`): 44/44 Polymarket US games paired, all 32 teams by code, 88 winner pairs, **1 template pair**.
+   - **Men's college basketball** (`basketball/cbb`): 178/183 Kalshi games paired, 356 winner pairs, 2 template pairs. 286 Kalshi teams: 253 by code, name match for most of the rest, 1 via ESPN, 1 via the model.
+   - **Women's college basketball** (`basketball/wcbb`): 202/203 Kalshi games paired, 404 winner pairs, 1 template pair. Polymarket US codes differ from Kalshi's for most women's teams (78 by code), but school names match once the "(W)" tag is dropped; 3 aliases via ESPN, 4 via the model.
+   - **College football** (`football/cfb`): built 2026-11-17, added to the loop now; no templates judged yet.
+   Team resolution order in the tool: code / display abbreviation, then normalised school name, then ESPN, then the model. Still to come: MLB and WNBA when their seasons start; the discovery step also lists AHL, KHL, SHL and the Swiss league as pairable hockey leagues.
+
+---
+
 ## Open items (to verify before or during build)
 
 - [x] Polymarket US max page size: 500. The book has an exchange timestamp (`transactTime`). BBO path: `/v1/markets/{slug}/bbo`.

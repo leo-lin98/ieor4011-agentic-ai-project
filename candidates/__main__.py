@@ -2,6 +2,7 @@
 
     python -m candidates sports baseball            # writes data/candidate_pairs/sports/baseball/
     python -m candidates sports baseball --no-write # report only
+    python -m candidates onboard hockey/nhl --write # onboard a new two-team league (candidates/onboard.py)
 """
 import argparse
 import importlib
@@ -76,6 +77,10 @@ def format_report(r):
 
 
 def main():
+    import sys
+    if sys.argv[1:2] == ["onboard"]:          # python -m candidates onboard <sport>/<league> (see candidates/onboard.py)
+        from .onboard import main as onboard
+        return onboard(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="candidates")
     ap.add_argument("category", choices=["sports"])
     ap.add_argument("subcategory")

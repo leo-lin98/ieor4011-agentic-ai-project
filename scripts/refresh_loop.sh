@@ -15,6 +15,9 @@ NONSPORTS_MIN_FREE_MB=${NONSPORTS_MIN_FREE_MB:-3000}
 NONSPORTS_CONCURRENCY=${NONSPORTS_CONCURRENCY:-4}
 NONSPORTS_ENABLED=${NONSPORTS_ENABLED:-1}
 NONSPORTS_MODE=${NONSPORTS_MODE:-strict}      # strict | accepted-risk (see nonsports/flag.py)
+# Sports leagues refreshed every hour (candidates -> judge). Add an onboarded league here, e.g. hockey/nhl
+# (candidates/sports/ONBOARDING_PLAN.md), and restart the refresh tmux session.
+SPORTS_LEAGUES=${SPORTS_LEAGUES:-"football/nfl basketball/nba"}
 mkdir -p data/logs data/non_sports_runs
 # judge pipeline reads OPENAI_API_KEY from the environment only, and the Hugging Face hub reads HF_TOKEN (gated
 # embeddinggemma-300m download); fall back to the repo .env like the sports judge does.
@@ -26,7 +29,7 @@ for key in OPENAI_API_KEY HF_TOKEN; do
 done
 while true; do
   echo "=== refresh $(date -u +%FT%TZ)"
-  for s in football/nfl basketball/nba; do
+  for s in $SPORTS_LEAGUES; do
     python -m candidates sports "$s" 2>&1 | grep -E 'Total market pairs|Status|Template pairs' | sed "s#^#[$s] #"
     python -m judge sports "$s" 2>&1 | grep -E '^\s+[0-9a-f]{16}|identical|failed' | sed "s#^#[judge $s] #"
   done

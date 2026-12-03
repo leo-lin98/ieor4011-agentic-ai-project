@@ -143,7 +143,7 @@ def _k_code(r):
     return re.sub(r"\d+$", "", suffix) or None
 
 
-def kalshi_prop(r, bet, mapping):
+def kalshi_prop(r, bet, mapping, B=B):
     per, b = bet
     kd = B.kind(b)
     if kd == "team_pick":
@@ -182,7 +182,7 @@ def kalshi_prop(r, bet, mapping):
     return None
 
 
-def polyus_props(r, bet, p_teams):
+def polyus_props(r, bet, p_teams, B=B):
     """[(prop, direction)]: direction is how Polymarket US YES relates to the Kalshi market's YES."""
     per, b = bet
     kd = B.kind(b)
@@ -272,7 +272,8 @@ def _kalshi_games(k, leagues_k):
     return k.loc[meta.index].join(meta), use_milestones
 
 
-def match(cfg, k, p, notes):
+def match(cfg, k, p, notes, B=B):
+    """B: the bet table module (default: football's). candidates/sports/generic passes its winner-only table."""
     leagues_k = {cfg.LEAGUE["kalshi_competition"]: cfg.LEAGUE["name"]}
     aliases = cfg.team_aliases()
     tol = cfg.GAME_START_TOLERANCE_MIN
@@ -348,7 +349,7 @@ def match(cfg, k, p, notes):
                 (not_yet if r.competition_scope in B.KALSHI_NOT_MATCHED_YET else unknown_bet)["KALSHI"][
                     r.competition_scope or "(none)"] += 1
                 continue
-            prop = kalshi_prop(r, bet, mapping)
+            prop = kalshi_prop(r, bet, mapping, B)
             if prop is None:
                 unusable[f"Kalshi {r.competition_scope}"] += 1
                 continue
@@ -359,7 +360,7 @@ def match(cfg, k, p, notes):
             if bet is None:
                 (not_yet if smt in B.POLYUS_NOT_MATCHED_YET else unknown_bet)["POLYUS"][smt] += 1
                 continue
-            props = polyus_props(pr, bet, teams)
+            props = polyus_props(pr, bet, teams, B)
             if not props:
                 unusable[f"Polymarket US {smt}"] += 1
                 continue
