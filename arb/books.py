@@ -25,6 +25,8 @@ log = logging.getLogger("arb.books")
 KALSHI_WS = "wss://external-api-ws.kalshi.com/trade-api/ws/v2"
 KALSHI_WS_PATH = "/trade-api/ws/v2"
 POLYUS_WS = "wss://api.polymarket.us/v1/ws/markets"
+OPEN_TIMEOUT_S = 30          # handshake; the default 10 s failed in a loop on 2026-12-03 while the box was CPU-bound
+SUBSCRIBE_SPACING_S = 0.25   # between 100-slug subscription chunks
 POLYUS_WS_PATH = "/v1/ws/markets"
 
 
@@ -151,11 +153,19 @@ class KalshiStream:
         self.sid = None
         self.seq = None
         self.next_id = 1
+        self.to_add = set()       # tickers added by add() and not yet sent on the live subscription
 
     def add(self, tickers):
         new = set(tickers) - self.tickers
         self.tickers |= new
+        self.to_add |= new
         return new
+
+    def _mark_stale(self):
+        """Disconnected: every Kalshi book is unusable until the next snapshot (Book.tradeable is False while stale)."""
+        for b in self.books.by_uid.values():
+            if b.platform == "KALSHI":
+                b.stale = True
 
     async def run(self):
         backoff = 1
@@ -166,6 +176,8 @@ class KalshiStream:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
+                self.ws = None
+                self._mark_stale()
                 log.warning("kalshi ws: %r; reconnecting in %ss", e, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30)
@@ -179,9 +191,9 @@ class KalshiStream:
         headers = self.signer.headers("GET", KALSHI_WS_PATH)
         async with websockets.connect(KALSHI_WS, additional_headers=headers, ping_interval=None, max_size=None) as ws:
             self.ws, self.seq, self.sid = ws, None, None
+            self.to_add.clear()                       # the subscribe below covers every ticker known so far
             await self._send("subscribe", {"channels": ["orderbook_delta"], "market_tickers": sorted(self.tickers)})
             log.info("kalshi ws connected, %d markets", len(self.tickers))
-            pending = set()
             async for raw in ws:
                 recv = now_ms()
                 m = json.loads(raw)
@@ -216,11 +228,11 @@ class KalshiStream:
                     b.apply_delta(msg["side"], _c(msg["price_dollars"]), float(msg["delta_fp"]), recv, msg.get("ts_ms"))
                 self.books.sample_clock("KALSHI", msg.get("ts_ms"), recv)
                 self.books.notify(uid)
-                # markets added while connected
-                new = self.tickers - pending - {u.split(":", 1)[1] for u in self.books.by_uid if u.startswith("KALSHI:")}
-                if new:
-                    pending |= new
-                    await self._send("update_subscription", {"sids": [self.sid], "market_tickers": sorted(new), "action": "add_markets"})
+                # markets added while connected. (Until 2026-12-03 this rebuilt a set over every book on every
+                # message: 77% of the CPU at 1,200 pairs, enough to starve the Polymarket handshake and the REST polls.)
+                if self.to_add and self.sid:
+                    new, self.to_add = sorted(self.to_add), set()
+                    await self._send("update_subscription", {"sids": [self.sid], "market_tickers": new, "action": "add_markets"})
 
 
 # ---------------------------------------------------------------- Polymarket US
@@ -230,11 +242,20 @@ class PolyusStream:
         self.books, self.slug_to_uid, self.signer = books, dict(slug_to_uid), signer
         self.ws = None
         self.subscribed = set()
+        self.to_add = set()       # slugs added by add() and not yet subscribed on the live connection
 
     def add(self, slug_to_uid):
         new = {s: u for s, u in slug_to_uid.items() if s not in self.slug_to_uid}
         self.slug_to_uid.update(new)
+        self.to_add |= set(new)
         return set(new)
+
+    def _mark_stale(self):
+        """Disconnected: every Polymarket US book is unusable until the next snapshot. Without this (until
+        2026-12-03) a frozen book kept quoting through a 20-minute outage and the Live tab showed 40c edges."""
+        for b in self.books.by_uid.values():
+            if b.platform == "POLYUS":
+                b.stale = True
 
     async def run(self):
         backoff = 1
@@ -245,14 +266,20 @@ class PolyusStream:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
+                self.ws = None
+                self._mark_stale()
                 log.warning("polyus ws: %r; reconnecting in %ss", e, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30)
 
     async def _subscribe(self, slugs):
+        """<= 100 slugs per subscription (docs.polymarket.us/api-reference/websocket/markets); chunks are spaced out so
+        hundreds of initial snapshots do not arrive in one burst."""
         slugs = sorted(slugs)
         for i in range(0, len(slugs), 100):
             chunk = slugs[i:i + 100]
+            if i:
+                await asyncio.sleep(SUBSCRIBE_SPACING_S)
             await self.ws.send(json.dumps({"subscribe": {"requestId": f"md-{i // 100}-{int(time.time())}",
                                                          "subscriptionType": "SUBSCRIPTION_TYPE_MARKET_DATA",
                                                          "marketSlugs": chunk, "responsesDebounced": False}}))
@@ -260,8 +287,10 @@ class PolyusStream:
 
     async def _session(self):
         headers = self.signer.headers("GET", POLYUS_WS_PATH)
-        async with websockets.connect(POLYUS_WS, additional_headers=headers, ping_interval=20, max_size=None) as ws:
+        async with websockets.connect(POLYUS_WS, additional_headers=headers, ping_interval=20, ping_timeout=30,
+                                      open_timeout=OPEN_TIMEOUT_S, max_size=None) as ws:
             self.ws, self.subscribed = ws, set()
+            self.to_add.clear()
             await self._subscribe(self.slug_to_uid)
             log.info("polyus ws connected, %d markets", len(self.slug_to_uid))
             async for raw in ws:
@@ -287,8 +316,8 @@ class PolyusStream:
                 exch = iso_ms(md.get("transactTime") or md.get("transact_time"))
                 b.replace(yes_bids, no_bids, recv, exch, md.get("state"))
                 self.books.notify(uid)
-                new = set(self.slug_to_uid) - self.subscribed
-                if new:
+                if self.to_add:                       # markets added while connected
+                    new, self.to_add = set(self.to_add), set()
                     await self._subscribe(new)
 
 
