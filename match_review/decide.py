@@ -127,6 +127,10 @@ def apply_estimates(decision: Decision, policy: dict) -> Decision:
                 decision.max_risk = round((decision.max_risk or 0) + float(p), 4)
         elif rule['cannot_estimate'] == 'hold':
             hold(decision, policy, 'search_cannot_estimate', risk['situation'], risk['key'])
+    if decision.max_risk is not None and decision.max_risk > float(rule['max_probability']) \
+            and decision.decision == 'approved_with_exceptional':
+        hold(decision, policy, 'risk_total', f"the pair's risks add up to {decision.max_risk:.1%}, above "
+                                             f"{rule['max_probability']:.0%}")
     if decision.decision != 'approved_with_exceptional':
         decision.max_risk = None
     return decision

@@ -238,18 +238,31 @@ def _parts(kalshi: Event, polyus: Event, size: int | None) -> list[tuple[Event, 
     return [(p, k) for k, p in out] if swap else out
 
 
+def _open(event: Event, now: int) -> Event | None:
+    """The event with only the markets still open for trading (no close time counts as open); None if none are."""
+    markets = tuple(m for m in event.markets if m.close_time_ms is None or m.close_time_ms > now)
+    if not markets:
+        return None
+    return event if len(markets) == len(event.markets) else _sub(event, markets)
+
+
 def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int,
-                max_markets: int | None = config.MAX_MARKETS_PER_CALL) -> Iterable[EventPair]:
+                max_markets: int | None = config.MAX_MARKETS_PER_CALL, now: int | None = None) -> Iterable[EventPair]:
     """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US.
 
     Large events are split so one call sees at most `max_markets` markets per side (_parts). Long lists made the
-    model invent market ids."""
+    model invent market ids. Markets that have closed are dropped first: they can never be traded, and reviewing them
+    only invites "it is over, so it cannot happen" answers."""
+    now = now_ms() if now is None else now
     for result in results:
         if isinstance(result, InvalidRecord):
             continue
         for candidate in result.candidates[:per_query]:
             pair = (result.query_event, candidate.event)
             kalshi, polyus = pair if result.query_platform == 'KALSHI' else pair[::-1]
+            kalshi, polyus = _open(kalshi, now), _open(polyus, now)
+            if kalshi is None or polyus is None:
+                continue
             for k_part, p_part in _parts(kalshi, polyus, max_markets):
                 yield EventPair(k_part, p_part, candidate.rank, candidate.score)
 

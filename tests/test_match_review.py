@@ -277,14 +277,14 @@ from proposer.llm import ProposerCallError  # noqa: E402
 class FakeSearch:
     name = 'fake-search'
 
-    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False):
-        self.p, self.est, self.sources, self.fail, self.calls = p, estimate, sources, fail, 0
+    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False, settled=None):
+        self.p, self.est, self.sources, self.fail, self.calls, self.settled = p, estimate, sources, fail, 0, settled
 
     async def search(self, messages):
         self.calls += 1
         if self.fail:
             raise ProposerCallError('down')
-        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026',
+        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026', settled_outcome=self.settled,
                             probability_upper=self.p if self.est is Estimate.estimated else None, estimate=self.est,
                             reasoning='r', sources=[Source(title='Fed', url='https://www.federalreserve.gov/x')] if self.sources else [])
 
@@ -540,3 +540,33 @@ def test_fact_check_budget_leaves_the_pair_rejected(policy, tmp_path):
     facts = FakeFacts('did_not_happen')
     summary, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS)], run_id='fbudget')
     assert review['decision'] == 'rejected' and facts.calls == 0 and summary['fact_check_budget_refused'] == 1
+
+
+def test_zero_needs_the_settled_outcome(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0'), run_id='z0')
+    est = review['exceptional_risks'][0]['estimate']
+    assert est['estimate'] == 'cannot_estimate' and est['downgraded'] == 'zero without the settled outcome'
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0', settled='CF Benchmarks settled at $61.42'), run_id='z1')
+    assert review['exceptional_risks'][0]['estimate']['probability_upper'] == '0'
+
+
+def test_the_ceiling_applies_to_the_total_risk(policy):
+    from match_review.decide import Decision, apply_estimates
+
+    d = Decision(decision='approved_with_exceptional', tier='Minor', eligibility='eligible_capped', reasons=[],
+                 exceptional=[{'situation': s, 'key': s, 'estimate': {'estimate': 'estimated', 'probability_upper': '0.06'}}
+                              for s in ('a', 'b')], size_cap=1000)
+    apply_estimates(d, policy)
+    assert d.decision == 'unsure' and any(r['check'] == 'risk_total' for r in d.reasons)
+
+
+def test_closed_markets_are_not_reviewed():
+    from match_review.run import _open
+
+    closes = KALSHI.markets[0].close_time_ms
+    assert _open(KALSHI, closes - 1) is KALSHI
+    assert _open(KALSHI, closes) is None
+    mixed = KALSHI.model_copy(update={'markets': (KALSHI.markets[0], KALSHI.markets[0].model_copy(
+        update={'market_uid': 'KALSHI:LATER', 'close_time_ms': closes + 10}))})
+    assert [m.market_uid for m in _open(mixed, closes).markets] == ['KALSHI:LATER']
+
