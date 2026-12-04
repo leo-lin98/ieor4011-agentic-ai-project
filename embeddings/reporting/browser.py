@@ -1,5 +1,6 @@
 """Serve a local, read-only browser for a SQLite embedding report."""
 import argparse
+import csv
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -18,6 +19,7 @@ from .results import retrieval_direction
 PAGE = Path(__file__).with_name('browser.html')
 CONTRACT_PAGE = Path(__file__).with_name('contracts.html')
 PROPOSER_PAGE = Path(__file__).with_name('proposer_review.html')
+EVALUATION_DIR = Path(__file__).resolve().parents[2] / 'evaluation' / 'retrieval'
 SORTS = {
     'volume': 'e.total_volume IS NULL, e.total_volume DESC, e.event_uid',
     'volume_asc': 'e.total_volume IS NULL, e.total_volume ASC, e.event_uid',
@@ -149,6 +151,27 @@ def evaluate_report(db, rows):
     return evaluate(rows, results, pool, allow_missing_queries=True)
 
 
+def saved_evaluation(directory=EVALUATION_DIR):
+    """Load the non-sports review set and its original suggestions."""
+    with (directory / 'frozen/v3/evaluation.csv').open(encoding='utf-8', newline='') as f:
+        rows = list(csv.DictReader(f))
+    events, reviews = [], {}
+    for row in rows:
+        uid = row['query_uid']
+        event = {'event_uid': uid, 'title': row['query_title'], 'category': 'Non-sports',
+                 'total_volume': None, 'markets_with_volume': 0, 'market_count': 0,
+                 'candidates': json.loads(row['suggestions'])}
+        related = json.loads(row['related_events'])
+        missed = row['missed_event_uid']
+        reviews[uid] = {'query_uid': uid, 'query_title': row['query_title'], 'outcome': row['outcome'],
+                        'related_events': related, 'missed_event_uid': missed, 'evidence': row['evidence'],
+                        'notes': row['notes'], 'reviewed_at': row['reviewed_at']}
+        events.append(event)
+    return {'set': {'created_at': '2026-12-04T00:00:00Z', 'method': 'saved', 'category': 'non-sports',
+                    'seed': 0, 'eligible_events': len(events), 'snapshot_ms': None, 'events': events,
+                    'query_platform': 'POLYUS', 'candidate_platform': 'KALSHI'}, 'reviews': reviews}
+
+
 def handler_for(database, proposal_store=None):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -187,6 +210,9 @@ def handler_for(database, proposal_store=None):
                     return
                 if parsed.path == '/api/proposer-fixture':
                     self.respond(200, STARTER_FIXTURE.read_bytes(), 'application/json; charset=utf-8')
+                    return
+                if parsed.path == '/api/saved-evaluation':
+                    self.respond(200, json.dumps(saved_evaluation(), allow_nan=False).encode(), 'application/json; charset=utf-8')
                     return
                 with closing(connect(database)) as db:
                     params = parse_qs(parsed.query, keep_blank_values=True)
