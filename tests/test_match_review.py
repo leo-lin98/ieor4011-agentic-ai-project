@@ -435,3 +435,16 @@ def test_fact_check_is_not_asked_when_it_cannot_help(policy, tmp_path):
     _, review = _run_facts(policy, tmp_path, facts, [divergence(**future)], run_id='b')
     assert review['decision'] == 'rejected'                               # period not over: no call
     assert facts.calls == 0
+
+
+def test_second_look_unsure_or_missing_is_recorded_not_a_veto(policy, tmp_path):
+    storm = divergence(situation='The game is postponed by a storm', why='a storm must hit on the day')   # watch list -> unsure
+    summary = _run(FakeClient(answer(), answer([storm])), policy, tmp_path, run_id='u')
+    review = json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+    assert review['decision'] == 'approved' and review['second_look'] == 'unsure'
+    assert any(f['check'] == 'second_look' and f['tier'] == 'Equivalent' for f in review['findings'])
+    empty = ReviewResponse(readings=[], matches=[], sentence_labels=[])
+    summary = _run(FakeClient(answer(), empty), policy, tmp_path, run_id='m')
+    review = json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+    assert review['decision'] == 'approved' and review['second_look'] == 'missing'
+

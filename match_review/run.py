@@ -299,8 +299,15 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
         if second_decisions is not None and decision.decision.startswith('approved'):
             other = second_decisions.get(pair_id)
             second = other.decision if other else 'missing'
-            if other is None or not other.decision.startswith('approved'):
-                hold(decision, policy, 'second_look', f'The second independent review returned {second}')
+            # The second look blocks only when it finds something that rejects the pair (an ordinary divergence the
+            # first look missed, a different strike or date). Unsure or not listing the pair is recorded, not a veto:
+            # the first look already passed every code check.
+            if other is not None and other.decision == 'rejected':
+                found = '; '.join(r['reason'] for r in other.reasons if r['tier'] == 'Blocking')[:500]
+                hold(decision, policy, 'second_look', f'The second independent review rejected it: {found}')
+            elif second != decision.decision:
+                decision.reasons.append({'check': 'second_look', 'reason': f'The second independent review returned {second}',
+                                         'key': None, 'tier': 'Equivalent'})
         outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second))
         outcome.flags.append(_flag_row(pair_id, match, decision, pair.kalshi, pair.polyus, ts))
     return outcome

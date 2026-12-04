@@ -10,7 +10,7 @@ embeddings (top-3 candidates per query event)
   → decision (policy/match_review.yaml): rejected / unsure / approved / approved_with_exceptional
   → search agent for each exceptional risk (LLM + web search, once per clause, cached 90 days):
       upper-bound probability ≤ 1% → stays approved (capped); above → unsure; cannot estimate → approved (capped)
-  → second look for approved pairs (disagreement → unsure)
+  → second look for approved pairs (holds only if it rejects the pair; unsure or missing is recorded)
   → run folder in the layout nonsports/flag.py reads
 ```
 
