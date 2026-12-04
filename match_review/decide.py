@@ -193,16 +193,35 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
                     reason(notes, 'threshold_boundary', f'Kalshi {k.threshold_operator.value} {k.threshold_value} vs '
                                                         f'Polymarket US {p.threshold_operator.value} {p.threshold_value} differ only at the boundary')
         elif k_has != p_has:
-            reason(holding, 'threshold_one_side', 'Only one venue states a threshold')
+            # "More than 0 cuts" against "Fed rate cut?" is the same bet: hold only when the model did not find the
+            # threshold the same.
+            threshold = next((a.answer for a in match.checklist if a.topic.value == 'threshold'), None)
+            reason(notes if threshold is Answer.same else holding, 'threshold_one_side',
+                   'Only one venue states a threshold' + (' (threshold judged the same)' if threshold is Answer.same else ''))
         if k.observation_date and p.observation_date:
             if date.fromisoformat(k.observation_date) != date.fromisoformat(p.observation_date):
                 reason(blocking, 'date', f'Kalshi {k.observation_date} vs Polymarket US {p.observation_date}')
         elif bool(k.observation_date) != bool(p.observation_date):
-            # One venue not repeating the date is not a difference by itself; hold only when the model did not
-            # find the timing the same.
-            timing = next((a.answer for a in match.checklist if a.topic.value == 'timing'), None)
-            reason(notes if timing is Answer.same else holding, 'date_one_side',
-                   'Only one venue states the observation date' + (' (timing judged the same)' if timing is Answer.same else ''))
+            # One venue not repeating the date is not a difference by itself. Timing judged the same: a note.
+            # Judged different: hold. Otherwise (a venue is silent) the legs split only if the outcome comes after the
+            # stated date: an exceptional risk, which the search agent sizes like any other.
+            timing = next((a for a in match.checklist if a.topic.value == 'timing'), None)
+            dated, venue, side = (k, 'Kalshi', 'kalshi') if k.observation_date else (p, 'Polymarket US', 'polyus')
+            if timing is not None and timing.answer is Answer.same:
+                reason(notes, 'date_one_side', 'Only one venue states the observation date (timing judged the same)')
+            elif timing is not None and timing.answer is Answer.different:
+                reason(holding, 'date_one_side', 'Only one venue states the observation date and timing was judged different')
+            else:
+                cited = list(dict.fromkeys([*dated.sentence_ids, *(timing.sentence_ids if timing else [])]))
+                exceptional.append({
+                    'situation': f'The outcome is decided after {dated.observation_date}, the last date {venue} states; '
+                                 f'the other venue states no date.',
+                    'why_rare': f'the event must happen or be settled later than {dated.observation_date}',
+                    'kalshi_yes_pays': '0' if side == 'kalshi' else 'not_stated',
+                    'polyus_yes_pays': '0' if side == 'polyus' else 'not_stated',
+                    'sentence_ids': cited, 'accepted': None, 'source': 'date_one_side',
+                    'key': clause_key([sentence_index[s][1] for s in cited if s in sentence_index] + ['date_one_side'])})
+                reason(notes, 'date_one_side', f'Only {venue} states a date ({dated.observation_date}): sized as an exceptional risk')
     elif match.relationship in (Relationship.identical, Relationship.complementary):
         reason(holding, 'reading_missing', 'A leg has no reading')
 

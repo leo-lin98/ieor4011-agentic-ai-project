@@ -143,7 +143,7 @@ def test_complementary_thresholds(policy):
 def test_unsure_cases(policy):
     storm = divergence(situation='The game is postponed by a storm', why='a storm must hit on the day')
     assert _decide(answer([storm]), policy).decision == 'unsure'                # watch list
-    assert _decide(answer(p=reading(P_UID, 'none')), policy).decision == 'unsure'
+    assert _decide(answer(p=reading(P_UID, 'none'), check=checklist({Topic.threshold: Answer.not_stated})), policy).decision == 'unsure'
     assert _decide(answer(check=checklist({Topic.yes_side: Answer.not_stated})), policy).decision == 'unsure'
     unit = reading(P_UID, '>=', '60000')
     unit.unit = 'EUR'
@@ -376,12 +376,23 @@ def test_event_pairs_run_concurrently(policy, tmp_path):
     assert Slow.peak == 4
 
 
-def test_date_on_one_side_holds_only_when_timing_is_not_the_same(policy):
+def test_date_on_one_side_is_a_note_a_hold_or_an_exceptional_risk(policy):
     k = reading(K_UID, '>', '59999.99')
     k.observation_date = None
-    assert _decide(answer(k=k), policy).decision == 'approved'
-    held = _decide(answer(k=k, check=checklist({Topic.timing: Answer.not_stated})), policy)
+    assert _decide(answer(k=k), policy).decision == 'approved'                                  # timing same
+    held = _decide(answer(k=k, check=checklist({Topic.timing: Answer.different}), divergences=[divergence()]), policy)
     assert held.decision == 'unsure' and 'date_one_side' in [r['check'] for r in held.reasons]
+    silent = _decide(answer(k=k, check=checklist({Topic.timing: Answer.not_stated})), policy)  # a venue is silent
+    assert silent.decision == 'approved_with_exceptional' and silent.size_cap == 1000
+    risk = silent.exceptional[0]
+    assert risk['source'] == 'date_one_side' and '2026-12-03' in risk['situation'] and risk['polyus_yes_pays'] == '0'
+
+
+def test_threshold_on_one_side_holds_only_when_the_threshold_is_not_the_same(policy):
+    p = reading(P_UID, 'none')
+    assert _decide(answer(p=p), policy).decision == 'approved'                                  # checklist: same
+    held = _decide(answer(p=p, check=checklist({Topic.threshold: Answer.not_stated})), policy)
+    assert held.decision == 'unsure' and 'threshold_one_side' in [r['check'] for r in held.reasons]
 
 
 def test_accepted_risk_is_approved_with_the_cap_and_not_searched(policy, tmp_path):
