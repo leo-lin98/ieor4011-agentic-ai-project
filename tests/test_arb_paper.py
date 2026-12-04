@@ -107,3 +107,33 @@ def test_caps_per_side(env):
     _set(books, K, P, k_no_bids={55: 100000}, k_yes_bids={}, p_yes_bids={50: 100000}, p_yes_asks={})
     eng.on_book(K); eng.tick(); t = eng.trades[0]
     assert t["cost_k"] <= 1000 + 1e-6 and t["cost_p"] <= 1000 + 1e-6
+
+
+def test_note_cap_parsing():
+    assert paper.note_cap("nonsports economics tier=Minor elig=eligible_capped cap=1000 mode=strict run=run-x") == 1000
+    assert paper.note_cap("cap=250.5") == 250.5
+    assert paper.note_cap("nonsports tier=Equivalent elig=eligible mode=strict") is None
+    assert paper.note_cap("recap=5 | title") is None and paper.note_cap(None) is None
+
+
+def test_capped_pair_stops_at_its_cap(env):
+    books, eng = env
+    K, P = "KALSHI:CAP", "POLYUS:9"
+    eng.set_pairs([{**_flag("pc", "identical", K, P), "note": "nonsports x elig=eligible_capped cap=300 mode=strict"}])
+    _set(books, K, P, k_no_bids={55: 100000}, k_yes_bids={}, p_yes_bids={50: 100000}, p_yes_asks={})
+    eng.on_book(K); eng.tick()
+    t = eng.trades[0]
+    assert t["cost_k"] <= 300 + 1e-6 and t["cost_p"] <= 300 + 1e-6
+    _set(books, K, P, k_no_bids={55: 100000}, k_yes_bids={}, p_yes_bids={50: 100000}, p_yes_asks={}, t=2000)
+    eng.on_book(K); eng.tick()
+    assert sum(x["cost_k"] for x in eng.trades) <= 300 + 1e-6      # cumulative per pair, not per trade
+
+
+def test_cap_follows_a_changed_note(env):
+    books, eng = env
+    K, P = "KALSHI:CAP2", "POLYUS:10"
+    eng.set_pairs([{**_flag("pd", "identical", K, P), "note": "elig=eligible_capped cap=300"}])
+    assert eng.pairs["pd"].size_cap == 300
+    eng.set_pairs([{**_flag("pd", "identical", K, P), "note": "elig=eligible"}])
+    assert eng.pairs["pd"].size_cap is None
+

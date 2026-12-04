@@ -66,7 +66,7 @@ class JudgePipelineTests(unittest.TestCase):
                 proposer_root=root, data_dir=None, cache=root / "cache.sqlite3", output_dir=root / "runs",
                 query_id=["POLYUS:B"], embedding_model="test", judge_model="test",
                 concurrency=2, candidate_limit=10, dry_run=False, queries=None,
-                live=False, tier=False, structured=True, check_order=True,
+                live=False, tier=False, structured=True, check_order=True, engine="proposer", review_model="test",
             )
 
             def stage(command, **kwargs):
@@ -122,3 +122,50 @@ class JudgePipelineTests(unittest.TestCase):
                     run.mkdir(exist_ok=True)
                     with self.assertRaisesRegex(ValueError, f"non-sports Polymarket US events.*{uid}"):
                         _snapshot_inputs(data, run, [uid])
+
+
+class CombinedEngineTests(unittest.TestCase):
+    def test_combined_engine_runs_match_review_into_the_run_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ("embeddings/embed.py", "proposer/__main__.py"):
+                (root / name).parent.mkdir()
+                (root / name).touch()
+            data = root / "data"
+            profiles = data / "market_profiles/market_profiles.parquet"
+            profiles.parent.mkdir(parents=True)
+            pq.write_table(pa.Table.from_pylist([
+                {"platform": "KALSHI", "event_uid": "KALSHI:A", "category": "Economics"},
+                {"platform": "POLYUS", "event_uid": "POLYUS:B", "category": "macro"},
+            ]), profiles)
+            catalog = data / "market_catalog/current"
+            catalog.mkdir(parents=True)
+            for platform in ("KALSHI", "POLYUS"):
+                pq.write_table(pa.table({"market_uid": [platform + ":1"]}), catalog / f"{platform}.parquet")
+            args = argparse.Namespace(
+                proposer_root=root, data_dir=None, cache=root / "cache.sqlite3", output_dir=root / "runs",
+                query_id=["POLYUS:B"], embedding_model="test", judge_model="test", review_model="review-test",
+                concurrency=2, candidate_limit=3, dry_run=False, queries=None,
+                live=False, tier=False, structured=False, check_order=False, engine="combined",
+            )
+            calls = []
+
+            def stage(command, **kwargs):
+                calls.append(command[2])
+                if command[2] == "embeddings.embed":
+                    Path(command[command.index("--output") + 1]).write_text("{}")
+                else:
+                    self.assertEqual(command[2:4], ["match_review", "run"])
+                    folder = Path(command[command.index("--run-dir") + 1])
+                    self.assertEqual(Path(command[command.index("--candidates") + 1]), folder / "candidates.json")
+                    self.assertEqual(command[command.index("--candidates-per-query") + 1], "3")
+                    self.assertEqual(command[command.index("--model") + 1], "review-test")
+                    self.assertTrue((folder / "catalog" / "KALSHI.parquet").is_file())
+                    (folder / "reviews.json").write_text("[]")
+
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "mock"}), patch("judge.pipeline.subprocess.run", side_effect=stage):
+                run = run_pipeline(args)
+            self.assertEqual(calls, ["embeddings.embed", "match_review"])     # no proposer, no tier judge
+            self.assertTrue((run / "reviews.json").is_file())
+            self.assertFalse((run / "pairs.json").exists())
+

@@ -63,6 +63,7 @@ def main(argv=None):
             p.add_argument('--no-search', action='store_true', help='skip the search agent; exceptional risks stay approved and capped')
         if name == 'run':
             p.add_argument('--out', type=Path, default=config.RUNS_DIR)
+            p.add_argument('--run-dir', type=Path, help='write into this existing folder (used by judge pipeline --engine combined)')
             p.add_argument('--concurrency', type=int, default=config.CONCURRENCY)
         if name == 'evaluate':
             p.add_argument('--cases', type=Path, default=config.CASES_PATH)
@@ -88,7 +89,8 @@ def main(argv=None):
     if args.command == 'run':
         from match_review.run import run
 
-        result = asyncio.run(run(_pairs(args), client, policy, args.out, cache_path, args.concurrency, search_client=search))
+        result = asyncio.run(run(_pairs(args), client, policy, args.out, cache_path, args.concurrency, search_client=search,
+                                 folder=args.run_dir))
     else:
         from match_review.evaluate import evaluate
 

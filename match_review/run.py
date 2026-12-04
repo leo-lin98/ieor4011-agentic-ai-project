@@ -229,12 +229,20 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
 
 async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, out_root: Path,
               cache_path: Path | None, concurrency: int, run_id: str | None = None,
-              search_client: search_mod.SearchClient | None = None) -> dict:
-    """Review every event pair and write the run folder. Returns the summary."""
+              search_client: search_mod.SearchClient | None = None, folder: Path | None = None) -> dict:
+    """Review every event pair and write the run folder. Returns the summary.
+
+    folder: write into this existing directory (the judge pipeline's run folder, which already holds
+    candidates.json and the frozen catalog) instead of a new <out_root>/run-<id>."""
     started = time.monotonic()
-    run_id = run_id or f'{time.strftime("%Y%m%d-%H%M%S")}-{uuid.uuid4().hex[:6]}'
-    folder = config.run_dir(out_root, run_id)
-    folder.mkdir(parents=True, exist_ok=False)
+    if folder is not None:
+        if (folder / 'reviews.json').exists():
+            raise ValueError(f'{folder} already holds a completed review')
+        run_id = folder.name.removeprefix('run-')
+    else:
+        run_id = run_id or f'{time.strftime("%Y%m%d-%H%M%S")}-{uuid.uuid4().hex[:6]}'
+        folder = config.run_dir(out_root, run_id)
+    folder.mkdir(parents=True, exist_ok=True)
     responses = cache_mod.ResponseCache(cache_path)
     searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
     gate = asyncio.Semaphore(concurrency)
