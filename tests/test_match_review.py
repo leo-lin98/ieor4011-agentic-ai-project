@@ -1,5 +1,6 @@
 """match_review: validation, decisions, the runner's run folder and the flag adapter reading it. No API calls."""
 import asyncio
+import unicodedata
 import json
 from pathlib import Path
 
@@ -448,3 +449,50 @@ def test_second_look_unsure_or_missing_is_recorded_not_a_veto(policy, tmp_path):
     review = json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
     assert review['decision'] == 'approved' and review['second_look'] == 'missing'
 
+
+
+def _event(uid, labels, platform='KALSHI'):
+    base = (KALSHI if platform == 'KALSHI' else POLYUS).markets[0]
+    markets = tuple(base.model_copy(update={'market_uid': f'{uid}-{i}', 'market_title': f'Thing ({label})' if platform == 'POLYUS' else 'Thing',
+                                            'yes_means': label}) for i, label in enumerate(labels))
+    return (KALSHI if platform == 'KALSHI' else POLYUS).model_copy(update={'event_uid': uid, 'markets': markets})
+
+
+def test_two_large_ladders_are_matched_by_strike_range_not_crossed():
+    from match_review.run import _crossed, _parts
+
+    k = _event('KALSHI:L', [f'${v:,} or above' for v in range(50_000, 70_000, 250)])          # 80 strikes
+    p = _event('POLYUS:9', [f'${v:,} to ${v + 99.99:,}' for v in range(66_000, 68_400, 100)], 'POLYUS')   # 24
+    parts = _parts(k, p, 10)
+    assert len(parts) < len(_crossed(k, p, 10)) / 3
+    assert all(len(a.markets) <= 10 and len(b.markets) <= 10 for a, b in parts)
+    covered = {(x.market_uid, y.market_uid) for a, b in parts for x in a.markets for y in b.markets}
+    near = {(x.market_uid, y.market_uid) for x in k.markets for y in p.markets
+            if abs(float(x.yes_means[1:].split()[0].replace(',', '')) - float(y.yes_means[1:].split()[0].replace(',', ''))) <= 250}
+    assert near <= covered                                                               # every nearby strike pair shares a call
+
+
+def test_two_large_name_lists_are_matched_by_name_and_accents_do_not_matter():
+    from match_review.run import _parts
+
+    names = ['Ana Brnabić', 'Aleksandar Vučić', 'Miloš Vučević', 'Siniša Mali', 'Dragan Đilas', 'Nebojša Zelenović',
+             'Zdravko Ponoš', 'Savo Manojlović', 'Branimir Nestorović', 'Miroslav Aleksić', 'Vladimir Đukanović', 'Ivica Dačić']
+    k = _event('KALSHI:N', names)
+    p = _event('POLYUS:7', [unicodedata.normalize('NFKD', n).encode('ascii', 'ignore').decode() for n in reversed(names)], 'POLYUS')
+    parts = _parts(k, p, 10)
+    covered = {(x.yes_means, unicodedata.normalize('NFKD', y.yes_means)) for a, b in parts for x in a.markets for y in b.markets}
+    for n in names:
+        assert any(x == n for x, _ in covered)
+    pairs = {(a_m.market_uid, b_m.market_uid) for a, b in parts for a_m in a.markets for b_m in b.markets}
+    by_name = {m.yes_means: m.market_uid for m in p.markets}
+    for m in k.markets:
+        plain = unicodedata.normalize('NFKD', m.yes_means).encode('ascii', 'ignore').decode()
+        assert (m.market_uid, by_name[plain]) in pairs
+
+
+def test_unreadable_large_events_fall_back_to_crossing_every_part():
+    from match_review.run import _crossed, _parts
+
+    k = _event('KALSHI:X', ['Yes'] * 12)
+    p = _event('POLYUS:8', ['42'] * 11, 'POLYUS')
+    assert len(_parts(k, p, 10)) == len(_crossed(k, p, 10)) == 4

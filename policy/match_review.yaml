@@ -60,4 +60,6 @@ accepted:
 # Exceptional situations that are not rare enough to accept: they hold the pair instead.
 watch_list:
   - name: weather_postponement
-    pattern: "weather|storm|hurricane|snow|rain(?:ed)? out"
+    # a postponement, delay or cancellation caused by weather, in either order; never the source name
+    # "The Weather Company" on its own (it held weather-market pairs whose risk was a data correction)
+    pattern: "(?:postpon|delay|cancel|suspend|rain(?:ed)? out)[^.]{0,80}\\b(?:weather(?! company)|\\w*storms?|hurricanes?|snow\\w*|rain)\\b|\\b(?:weather(?! company)|\\w*storms?|hurricanes?|snow\\w*|rain)\\b[^.]{0,80}(?:postpon|delay|cancel|suspend)"

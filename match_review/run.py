@@ -15,7 +15,9 @@ so `python -m nonsports.flag --run <folder>` can activate approved pairs with no
 """
 import asyncio
 import json
+import re
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Iterable
@@ -150,21 +152,83 @@ def _chunks(event: Event, size: int) -> list[Event]:
     return [event.model_copy(update={'markets': event.markets[i:i + size]}) for i in range(0, len(event.markets), size)]
 
 
+NUMBER = re.compile(r'-?\d[\d,]*(?:\.\d+)?')
+STOP = {'will', 'the', 'and', 'with', 'win', 'wins', 'above', 'below', 'between', 'more', 'than', 'least', 'rank', 'price',
+        'range', 'market', 'yes', 'before', 'after', 'end', 'from'}
+
+
+def _label(market) -> str:
+    """What tells one market from its siblings; Polymarket US puts it in the last parentheses of the title."""
+    title = market.market_title or ''
+    if '(' in title and title.rstrip().endswith(')'):
+        return title[title.rindex('(') + 1:title.rstrip().rindex(')')]
+    return market.yes_means or title
+
+
+def _value(market) -> float | None:
+    found = NUMBER.search(_label(market))
+    return float(found.group().replace(',', '')) if found else None
+
+
+def _words(market) -> set[str]:
+    text = unicodedata.normalize('NFKD', _label(market)).encode('ascii', 'ignore').decode().lower()
+    return {w for w in re.findall(r'[a-z0-9]{4,}', text) if w not in STOP}
+
+
+def _sub(event: Event, markets) -> Event:
+    return event.model_copy(update={'markets': tuple(markets)})
+
+
+def _crossed(kalshi: Event, polyus: Event, size: int) -> list[tuple[Event, Event]]:
+    return [(k, p) for k in _chunks(kalshi, size) for p in _chunks(polyus, size)]
+
+
+def _parts(kalshi: Event, polyus: Event, size: int | None) -> list[tuple[Event, Event]]:
+    """The calls for one event pair, each with at most `size` markets per side.
+
+    One side large: its parts each go with the whole other side. Both large: crossing every part with every part made
+    100+ calls for one BTC ladder, so each part of the larger side goes only with the other side's markets that can be
+    its counterparts: strikes within the part's range plus one step for number ladders, a shared name word for lists of
+    people, songs or companies. When either side cannot be read that way, every part is crossed as before."""
+    if not size or len(kalshi.markets) <= size or len(polyus.markets) <= size:
+        return _crossed(kalshi, polyus, size)
+    swap = len(polyus.markets) > len(kalshi.markets)
+    a, b = (polyus, kalshi) if swap else (kalshi, polyus)
+    out = []
+    a_vals, b_vals = [_value(m) for m in a.markets], [_value(m) for m in b.markets]
+    if all(v is not None for v in a_vals + b_vals):
+        a_sorted = sorted(zip(a_vals, a.markets), key=lambda x: x[0])
+        b_sorted = sorted(zip(b_vals, b.markets), key=lambda x: x[0])
+        step = (a_sorted[-1][0] - a_sorted[0][0]) / max(len(a_sorted) - 1, 1)
+        for i in range(0, len(a_sorted), size):
+            part = a_sorted[i:i + size]
+            near = [m for v, m in b_sorted if part[0][0] - step <= v <= part[-1][0] + step]
+            out += [(_sub(a, [m for _, m in part]), _sub(b, near[j:j + size])) for j in range(0, len(near), size)]
+    else:
+        a_words, b_words = [_words(m) for m in a.markets], [_words(m) for m in b.markets]
+        if not all(a_words) or not all(b_words):
+            return _crossed(kalshi, polyus, size)
+        for i in range(0, len(a.markets), size):
+            words = set().union(*a_words[i:i + size])
+            near = [m for m, w in zip(b.markets, b_words) if w & words]
+            out += [(_sub(a, a.markets[i:i + size]), _sub(b, near[j:j + size])) for j in range(0, len(near), size)]
+    return [(p, k) for k, p in out] if swap else out
+
+
 def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int,
                 max_markets: int | None = config.MAX_MARKETS_PER_CALL) -> Iterable[EventPair]:
     """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US.
 
-    Large events are split so one call sees at most `max_markets` markets per side; every part of one side is paired
-    with every part of the other, so no market pair is lost. Long lists made the model invent market ids."""
+    Large events are split so one call sees at most `max_markets` markets per side (_parts). Long lists made the
+    model invent market ids."""
     for result in results:
         if isinstance(result, InvalidRecord):
             continue
         for candidate in result.candidates[:per_query]:
             pair = (result.query_event, candidate.event)
             kalshi, polyus = pair if result.query_platform == 'KALSHI' else pair[::-1]
-            for k_part in _chunks(kalshi, max_markets):
-                for p_part in _chunks(polyus, max_markets):
-                    yield EventPair(k_part, p_part, candidate.rank, candidate.score)
+            for k_part, p_part in _parts(kalshi, polyus, max_markets):
+                yield EventPair(k_part, p_part, candidate.rank, candidate.score)
 
 
 async def _look(client: ReviewClient, responses: cache_mod.ResponseCache, messages, look: int, check) -> tuple[ReviewResponse | None, dict]:
