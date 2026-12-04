@@ -304,10 +304,29 @@ def test_rare_risk_stays_approved_and_records_the_estimate(policy, tmp_path):
     assert summary['search_calls'] == 1 and client.calls == 2            # first look + second look
 
 
-def test_risk_above_one_percent_holds_the_pair_without_a_second_look(policy, tmp_path):
+def test_risk_between_one_and_ten_percent_is_approved_with_its_risk_recorded(policy, tmp_path):
     summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.05'))
+    assert review['decision'] == 'approved_with_exceptional' and review['max_risk'] == 0.05
+    _, small, _ = _run_search(policy, tmp_path, FakeSearch('0.005'), run_id='small')
+    assert small['max_risk'] is None                                    # at or below 1%: no edge condition
+
+
+def test_risk_above_the_ceiling_holds_the_pair_without_a_second_look(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.2'))
     assert review['decision'] == 'unsure' and any(f['check'] == 'search_not_rare' for f in review['findings'])
-    assert client.calls == 1
+    assert review['max_risk'] is None and client.calls == 1
+
+
+def test_fact_check_needs_a_trusted_source_and_is_keyed_by_the_rule():
+    from match_review.factcheck import FactAnswer, Verdict, check, question_key, trusted
+
+    assert trusted('https://www.bls.gov/cpi', []) and trusted('https://gasprices.aaa.com/x', ['aaa.com'])
+    assert not trusted('https://someblog.com/aaa.com', ['aaa.com']) and not trusted('https://notaaa.com', ['aaa.com'])
+    blog = FactAnswer(question='q', period_checked=None, verdict=Verdict.did_not_happen, reasoning='r',
+                      sources=[Source(title='blog', url='https://someblog.com/gas')])
+    assert check(blog, ['aaa.com'])['verdict'] == 'unknown'
+    quotes = ['K1.1 rule text', 'P1.2 rule text']
+    assert question_key('Did X happen?', '2026-10-26', quotes) == question_key('Was X ever seen?', '2026-10-26', quotes[::-1])
 
 
 def test_cannot_estimate_follows_the_policy(policy, tmp_path):

@@ -9,7 +9,10 @@ embeddings (top-3 candidates per query event)
   → code: Leo's ID/shape checks, every sentence labelled, citations real, strike/date/side compared exactly
   → decision (policy/match_review.yaml): rejected / unsure / approved / approved_with_exceptional
   → search agent for each exceptional risk (LLM + web search, once per clause, cached 90 days):
-      upper-bound probability ≤ 1% → stays approved (capped); above → unsure; cannot estimate → approved (capped)
+      upper-bound probability ≤ 1% → approved (capped); 1-10% → approved (capped) with risk=<p>, and the paper
+      trader fires only when the edge per contract is above p; above 10% → unsure; cannot estimate → approved (capped)
+  → fact check for ordinary divergences that could only happen in a past period (did_not_happen with a trusted
+      source → approved, capped)
   → second look for approved pairs (holds only if it rejects the pair; unsure or missing is recorded)
   → run folder in the layout nonsports/flag.py reads
 ```
@@ -63,7 +66,9 @@ tool answers: how often has this happened (occurrences, out of how many, over wh
 cautious upper-bound probability within one market's horizon. No sources or no valid number → cannot_estimate. A
 failed call counts as cannot_estimate and is recorded. Answers are keyed by the clause key (the cited rule sentences
 with numbers removed) and the horizon bucket, so one search covers every pair, ladder and meeting with that clause.
-Decisions (Riddhi, 2026-12-02): threshold 1%; cannot estimate → approve with the cap. `--no-search` skips it.
+Decisions (Riddhi): threshold 1%, cannot estimate → approve with the cap (2026-12-02); edge-aware up to 10% (2026-12-04).
+The agent gets today's date and first checks whether this instance is already settled by known facts.
+`--no-search` skips it and the fact check.
 
 Example (live, 2026-12-02): "FOMC meeting postponed" → 2 of ~380 scheduled meetings since 1978 (Fed archive memos)
 → upper bound 0.8% → approved, capped.

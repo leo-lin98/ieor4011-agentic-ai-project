@@ -84,14 +84,16 @@ class FactChecker:
     client: search_mod.SearchClient
     cache: search_mod.SearchCache
     max_age_days: float
+    domains: list[str] = field(default_factory=list)
     inflight: dict = field(default_factory=dict)
     calls: int = 0
 
     async def verify(self, divergence: dict, quotes: list[str], titles: tuple[str, str]) -> dict:
-        key = factcheck.question_key(divergence['fact_question'], divergence.get('window_end'))
+        key = factcheck.question_key(divergence['fact_question'], divergence.get('window_end'), quotes)
         if key not in self.inflight:
             async def go():
-                result = await factcheck.verify(divergence, quotes, titles, self.client, self.cache, self.max_age_days)
+                result = await factcheck.verify(divergence, quotes, titles, self.client, self.cache, self.max_age_days,
+                                                domains=self.domains)
                 if result.get('asked'):
                     self.calls += 1
                 return result
@@ -259,7 +261,7 @@ def _pairs(answer: ReviewResponse) -> list:
 def _review_row(pair_id: str, match, decision: Decision, category, policy, second) -> dict:
     return {
         'pair_id': pair_id, 'category': category, 'relationship': match.relationship.value, 'status': 'reviewed',
-        'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap,
+        'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap, 'max_risk': decision.max_risk,
         'decision': decision.decision, 'decided_by': 'match_review', 'needs_human': decision.decision == 'unsure',
         'decision_reason': '; '.join(f"{r['check']}: {r['reason']}" for r in decision.reasons if r['tier'] in ('Blocking', 'Material'))[:2000] or None,
         'findings': decision.reasons, 'exceptional_risks': decision.exceptional, 'clause_keys': decision.clause_keys,
@@ -396,7 +398,8 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
     folder.mkdir(parents=True, exist_ok=True)
     responses = cache_mod.ResponseCache(cache_path)
     searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
-    checker = (FactChecker(fact_client, search_mod.SearchCache(cache_path), policy['fact_check']['max_age_days'])
+    checker = (FactChecker(fact_client, search_mod.SearchCache(cache_path), policy['fact_check']['max_age_days'],
+                           policy['fact_check'].get('trusted_domains', []))
                if fact_client is not None else None)
     gate = asyncio.Semaphore(concurrency)
 

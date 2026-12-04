@@ -48,6 +48,12 @@ def load(path: Path = POLICY_PATH) -> dict:
         raise ValueError('search.rare_probability must be a decimal') from exc
     if not 0 <= search['rare_probability'] <= 1:
         raise ValueError('search.rare_probability must be between 0 and 1')
+    try:
+        search['max_probability'] = Decimal(str(search.get('max_probability', search['rare_probability'])))
+    except InvalidOperation as exc:
+        raise ValueError('search.max_probability must be a decimal') from exc
+    if not search['rare_probability'] <= search['max_probability'] <= 1:
+        raise ValueError('search.max_probability must be between rare_probability and 1')
     if search.get('cannot_estimate') not in ('approve_capped', 'hold'):
         raise ValueError('search.cannot_estimate must be approve_capped or hold')
     if not isinstance(search.get('max_age_days'), (int, float)) or search['max_age_days'] <= 0:
@@ -58,6 +64,10 @@ def load(path: Path = POLICY_PATH) -> dict:
         raise ValueError('fact_check.enabled must be true or false')
     if not isinstance(fact.get('max_age_days'), (int, float)) or fact['max_age_days'] <= 0:
         raise ValueError('fact_check.max_age_days must be a positive number')
+    trusted = fact.get('trusted_domains') or []
+    if not all(isinstance(d, str) and d for d in trusted):
+        raise ValueError('fact_check.trusted_domains must be a list of domain names')
+    fact['trusted_domains'] = [d.lower() for d in trusted]
     policy['fact_check'] = fact
     for section in ('watch_list', 'accepted'):
         items = []

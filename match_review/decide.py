@@ -38,6 +38,7 @@ class Decision:
     clause_keys: list[str] = field(default_factory=list)
     size_cap: float | None = None
     code_checks_passed: bool = False
+    max_risk: float | None = None       # summed risks above rare_probability: the trader needs a larger edge
 
 
 def _unit(value: str | None) -> str | None:
@@ -116,11 +117,16 @@ def apply_estimates(decision: Decision, policy: dict) -> Decision:
             continue
         if found['estimate'] == 'estimated':
             p = Decimal(found['probability_upper'])
-            if p > rule['rare_probability']:
+            if p > rule['max_probability']:
                 hold(decision, policy, 'search_not_rare', f"{risk['situation']} (estimated up to {p:.2%}, above "
-                                                          f"{rule['rare_probability']:.0%})", risk['key'])
+                                                          f"{rule['max_probability']:.0%})", risk['key'])
+            elif p > rule['rare_probability']:
+                # Edge-aware: kept, but only worth trading when the edge per contract beats the chance of losing it.
+                decision.max_risk = round((decision.max_risk or 0) + float(p), 4)
         elif rule['cannot_estimate'] == 'hold':
             hold(decision, policy, 'search_cannot_estimate', risk['situation'], risk['key'])
+    if decision.decision != 'approved_with_exceptional':
+        decision.max_risk = None
     return decision
 
 

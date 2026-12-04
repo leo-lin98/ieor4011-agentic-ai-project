@@ -45,7 +45,7 @@ ACTIVE_STATUSES = ("eligible", "eligible_capped")
 MODES = ("strict", "accepted-risk")
 MAX_DAYS = 30
 DAY_MS = 86_400_000
-SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "decided_by",
+SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "max_risk", "decided_by",
              "decision_reason", "needs_human", "findings", "judge_runs", "judge_run_tiers", "policy_version", "error",
              "review_source", "template_key", "human_decision")
 
@@ -156,10 +156,11 @@ def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict"):
             continue
         rev = reviews.get(r["pair_id"], {})
         cap = rev.get("size_cap")
+        risk = rev.get("max_risk")                 # match review, edge-aware: arb/paper.py needs edge per contract > risk
         category = (k or {}).get("category") or (p or {}).get("category") or rev.get("category") or "?"
         accepted = sorted({f.get("check") for f in rev.get("findings") or [] if f.get("tier") == "Material"}) if mode != "strict" else []
         note = (f"nonsports {str(category).lower().replace(' ', '_')} tier={r.get('judge_verdict')} elig={r['rules_review_status']}"
-                + (f" cap={cap}" if cap else "") + f" mode={mode} run={Path(run).name}"
+                + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" mode={mode} run={Path(run).name}"
                 + (f" accepted_risk={','.join(accepted)}" if accepted else "")
                 + f" | {((k or {}).get('title') or '')[:80]} <> {((p or {}).get('title') or '')[:80]}")
         wanted[r["pair_id"]] = {
