@@ -58,6 +58,10 @@ def load(path: Path = POLICY_PATH) -> dict:
         raise ValueError('search.cannot_estimate must be approve_capped or hold')
     if not isinstance(search.get('max_age_days'), (int, float)) or search['max_age_days'] <= 0:
         raise ValueError('search.max_age_days must be a positive number')
+    for section, conf in (('search', search), ('fact_check', policy.get('fact_check') or {})):
+        budget = conf.get('max_calls_per_run')
+        if budget is not None and (not isinstance(budget, int) or budget < 0):
+            raise ValueError(f'{section}.max_calls_per_run must be a nonnegative integer or null')
     policy['search'] = search
     fact = policy.get('fact_check') or {'enabled': False, 'max_age_days': 90}
     if not isinstance(fact.get('enabled'), bool):

@@ -115,7 +115,9 @@ def apply_estimates(decision: Decision, policy: dict) -> Decision:
         found = risk.get('estimate')
         if not found:
             continue
-        if found['estimate'] == 'estimated':
+        if found.get('budget_exhausted'):
+            hold(decision, policy, 'search_budget', f"{risk['situation']} (not searched: the run's search budget is used up)", risk['key'])
+        elif found['estimate'] == 'estimated':
             p = Decimal(found['probability_upper'])
             if p > rule['max_probability']:
                 hold(decision, policy, 'search_not_rare', f"{risk['situation']} (estimated up to {p:.2%}, above "

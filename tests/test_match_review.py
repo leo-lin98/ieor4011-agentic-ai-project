@@ -515,3 +515,17 @@ def test_unreadable_large_events_fall_back_to_crossing_every_part():
     k = _event('KALSHI:X', ['Yes'] * 12)
     p = _event('POLYUS:8', ['42'] * 11, 'POLYUS')
     assert len(_parts(k, p, 10)) == len(_crossed(k, p, 10)) == 4
+
+
+def test_search_budget_holds_the_pairs_it_cannot_cover(policy, tmp_path):
+    policy = {**policy, 'search': {**policy['search'], 'max_calls_per_run': 0}}
+    summary, review, _ = _run_search(policy, tmp_path, FakeSearch('0.005'), run_id='budget')
+    assert review['decision'] == 'unsure' and any(f['check'] == 'search_budget' for f in review['findings'])
+    assert summary['search_calls'] == 0 and summary['search_budget_refused'] == 1
+
+
+def test_fact_check_budget_leaves_the_pair_rejected(policy, tmp_path):
+    policy = {**policy, 'fact_check': {**policy['fact_check'], 'max_calls_per_run': 0}}
+    facts = FakeFacts('did_not_happen')
+    summary, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS)], run_id='fbudget')
+    assert review['decision'] == 'rejected' and facts.calls == 0 and summary['fact_check_budget_refused'] == 1

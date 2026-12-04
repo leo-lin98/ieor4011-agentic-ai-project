@@ -112,7 +112,7 @@ def check(answer: FactAnswer, domains: list[str] | None = None) -> dict:
 
 
 async def verify(divergence: dict, quotes: list[str], titles: tuple[str, str], client, cache: SearchCache,
-                 max_age_days: float, today: str | None = None, domains: list[str] | None = None) -> dict:
+                 max_age_days: float, today: str | None = None, domains: list[str] | None = None, allow_call=None) -> dict:
     """The checked verdict for one ordinary divergence's fact_question, from the cache or one call."""
     today = today or _today()
     if window_open(divergence.get('window_end'), today):
@@ -123,6 +123,8 @@ async def verify(divergence: dict, quotes: list[str], titles: tuple[str, str], c
     if cached is not None and (cached['verdict'] in (Verdict.did_not_happen, Verdict.happened)
                                or cache.get(key, OPEN_MAX_AGE_DAYS) is not None):
         return {**cached, 'cache_hit': True, 'asked': False}
+    if allow_call is not None and not allow_call():
+        return {'verdict': Verdict.unknown.value, 'budget_exhausted': True, 'sources': [], 'cache_hit': False, 'asked': False}
     try:
         answer = check(await client.search(build_messages(divergence, quotes, titles, today)), domains)
     except (InvalidResponseError, ProposerCallError) as exc:

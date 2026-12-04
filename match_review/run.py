@@ -62,15 +62,26 @@ class Searcher:
 
     client: search_mod.SearchClient
     cache: search_mod.SearchCache
+    budget: int | None = None                  # policy search.max_calls_per_run
     inflight: dict = field(default_factory=dict)
     calls: int = 0
+    started: int = 0
+    refused: int = 0
+
+    def allow_call(self) -> bool:
+        if self.budget is not None and self.started >= self.budget:
+            self.refused += 1
+            return False
+        self.started += 1
+        return True
 
     async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
         key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
         if key not in self.inflight:
             async def go():
-                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days)
-                if not result.get('cache_hit'):
+                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days,
+                                                   allow_call=self.allow_call)
+                if not result.get('cache_hit') and not result.get('budget_exhausted'):
                     self.calls += 1
                 return result
             self.inflight[key] = asyncio.ensure_future(go())
@@ -85,15 +96,25 @@ class FactChecker:
     cache: search_mod.SearchCache
     max_age_days: float
     domains: list[str] = field(default_factory=list)
+    budget: int | None = None                  # policy fact_check.max_calls_per_run
     inflight: dict = field(default_factory=dict)
     calls: int = 0
+    started: int = 0
+    refused: int = 0
+
+    def allow_call(self) -> bool:
+        if self.budget is not None and self.started >= self.budget:
+            self.refused += 1
+            return False
+        self.started += 1
+        return True
 
     async def verify(self, divergence: dict, quotes: list[str], titles: tuple[str, str]) -> dict:
         key = factcheck.question_key(divergence['fact_question'], divergence.get('window_end'), quotes)
         if key not in self.inflight:
             async def go():
                 result = await factcheck.verify(divergence, quotes, titles, self.client, self.cache, self.max_age_days,
-                                                domains=self.domains)
+                                                domains=self.domains, allow_call=self.allow_call)
                 if result.get('asked'):
                     self.calls += 1
                 return result
@@ -397,9 +418,10 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         folder = config.run_dir(out_root, run_id)
     folder.mkdir(parents=True, exist_ok=True)
     responses = cache_mod.ResponseCache(cache_path)
-    searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
+    searcher = (Searcher(search_client, search_mod.SearchCache(cache_path), policy['search'].get('max_calls_per_run'))
+                if search_client is not None else None)
     checker = (FactChecker(fact_client, search_mod.SearchCache(cache_path), policy['fact_check']['max_age_days'],
-                           policy['fact_check'].get('trusted_domains', []))
+                           policy['fact_check'].get('trusted_domains', []), policy['fact_check'].get('max_calls_per_run'))
                if fact_client is not None else None)
     gate = asyncio.Semaphore(concurrency)
 
@@ -429,7 +451,8 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         'client': client.name, 'event_pairs': len(outcomes), 'event_pairs_failed': sum(1 for o in outcomes if o.error),
         'llm_calls': sum(a['calls'] for o in outcomes for a in o.looks),
         'cache_hits': sum(1 for o in outcomes for a in o.looks if a['cache_hit']),
-        'search_calls': searcher.calls if searcher else 0, 'fact_check_calls': checker.calls if checker else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
+        'search_calls': searcher.calls if searcher else 0, 'fact_check_calls': checker.calls if checker else 0,
+        'search_budget_refused': searcher.refused if searcher else 0, 'fact_check_budget_refused': checker.refused if checker else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
         'pairs': len(reviews), 'decisions': dict(Counter(r['decision'] for r in reviews.values())),
         'seconds': round(time.monotonic() - started, 1),
     }

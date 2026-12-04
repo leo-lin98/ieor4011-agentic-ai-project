@@ -190,12 +190,17 @@ class SearchCache:
 
 
 async def estimate(risk: dict, quotes: list[str], category, titles, horizon: str, client: SearchClient,
-                   cache: SearchCache, max_age_days: float) -> dict:
-    """The checked estimate for one exceptional risk, from the cache or one search call."""
+                   cache: SearchCache, max_age_days: float, allow_call=None) -> dict:
+    """The checked estimate for one exceptional risk, from the cache or one search call.
+
+    allow_call: asked right before a call (the run's budget); False -> no call, budget_exhausted."""
     key = SearchCache.key(risk['key'], horizon, client.name)
     cached = cache.get(key, max_age_days)
     if cached is not None:
         return {**cached, 'cache_hit': True}
+    if allow_call is not None and not allow_call():
+        return {'estimate': Estimate.cannot_estimate.value, 'probability_upper': None, 'budget_exhausted': True,
+                'sources': [], 'cache_hit': False}
     try:
         answer = check(await client.search(build_messages(risk, quotes, category, titles, horizon)))
     except (InvalidResponseError, ProposerCallError) as exc:
