@@ -17,7 +17,14 @@ from match_review.schema import Answer, MarketReading, MatchReview, Operator, Sc
 from proposer.response import Relationship
 
 UNITS = {'usd': 'usd', '$': 'usd', 'dollar': 'usd', 'dollars': 'usd', '%': 'pct', 'percent': 'pct',
-         'percentage': 'pct', 'pct': 'pct', 'bps': 'bps', 'bp': 'bps', 'basis points': 'bps', 'basis point': 'bps'}
+         'percentage': 'pct', 'pct': 'pct', 'bps': 'bps', 'bp': 'bps', 'basis points': 'bps', 'basis point': 'bps',
+         'percentage points': 'pct_points', 'percentage point': 'pct_points', 'pp': 'pct_points', 'pts': 'pct_points',
+         'points': 'pct_points', 'point': 'pct_points'}
+# "18%" and "18 percentage points" are the same number when the threshold is a level, share or margin ("wins by 18%+"),
+# but not when it is a change of a rate ("rises 0.25%" is relative, "rises 0.25 percentage points" absolute).
+PERCENT_UNITS = {'pct', 'pct_points'}
+CHANGE_WORDS = re.compile(r'\b(chang\w*|increas\w*|decreas\w*|ris\w*|fall\w*|fell|cut\w*|hik\w*|rais\w*|lower\w*|'
+                          r'grow\w*|declin\w*|drop\w*|jump\w*)\b', re.IGNORECASE)
 NUMBERS = re.compile(r'\d[\d,.]*')
 
 
@@ -38,6 +45,16 @@ def _unit(value: str | None) -> str | None:
         return None
     text = value.strip().lower()
     return UNITS.get(text, text)
+
+
+def _same_unit(k: MarketReading, p: MarketReading) -> bool:
+    """Units match, or one says % and the other percentage points for a level, share or margin (not a change)."""
+    ku, pu = _unit(k.unit), _unit(p.unit)
+    if not ku or not pu or ku == pu:
+        return True
+    if {ku, pu} <= PERCENT_UNITS:
+        return not any(CHANGE_WORDS.search(f'{r.yes_condition} {r.subject or ""}') for r in (k, p))
+    return False
 
 
 def _yes_set(reading: MarketReading) -> tuple:
@@ -146,8 +163,7 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
     if k and p:
         k_has, p_has = k.threshold_operator is not Operator.none, p.threshold_operator is not Operator.none
         if k_has and p_has:
-            ku, pu = _unit(k.unit), _unit(p.unit)
-            if ku and pu and ku != pu:
+            if not _same_unit(k, p):
                 reason(holding, 'unit', f'Units differ: {k.unit} vs {p.unit}')
             else:
                 result = _compare_thresholds(k, p, match.relationship, policy['boundary_tolerance'])

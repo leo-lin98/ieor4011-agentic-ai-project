@@ -149,6 +149,18 @@ def test_unsure_cases(policy):
     assert _decide(answer(p=unit), policy).decision == 'unsure'
 
 
+def test_percent_and_percentage_points_match_for_a_margin_but_not_for_a_change(policy):
+    k, p = reading(K_UID, '>=', '18'), reading(P_UID, '>=', '18')
+    k.unit, p.unit = 'percentage points', '%'
+    k.yes_condition = p.yes_condition = 'the Democratic candidate wins by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'approved'
+    k.yes_condition = p.yes_condition = 'the unemployment rate rises by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'unsure'
+    k.unit = 'bps'
+    k.yes_condition = p.yes_condition = 'the Democratic candidate wins by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'unsure'
+
+
 class FakeClient:
     """Returns the queued answers in order and counts calls."""
 
