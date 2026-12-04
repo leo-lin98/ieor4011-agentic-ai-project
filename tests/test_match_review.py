@@ -140,8 +140,8 @@ def test_complementary_thresholds(policy):
 
 
 def test_unsure_cases(policy):
-    shutdown = divergence(situation='The CPI release is delayed by a government shutdown', why='a shutdown must happen')
-    assert _decide(answer([shutdown]), policy).decision == 'unsure'
+    storm = divergence(situation='The game is postponed by a storm', why='a storm must hit on the day')
+    assert _decide(answer([storm]), policy).decision == 'unsure'                # watch list
     assert _decide(answer(p=reading(P_UID, 'none')), policy).decision == 'unsure'
     assert _decide(answer(check=checklist({Topic.yes_side: Answer.not_stated})), policy).decision == 'unsure'
     unit = reading(P_UID, '>=', '60000')
@@ -354,3 +354,24 @@ def test_event_pairs_run_concurrently(policy, tmp_path):
     pairs = [EventPair(KALSHI, POLYUS, 1, 0.9)] * 8
     asyncio.run(run(pairs, Slow(), policy, tmp_path, None, concurrency=4, run_id='c'))
     assert Slow.peak == 4
+
+
+def test_date_on_one_side_holds_only_when_timing_is_not_the_same(policy):
+    k = reading(K_UID, '>', '59999.99')
+    k.observation_date = None
+    assert _decide(answer(k=k), policy).decision == 'approved'
+    held = _decide(answer(k=k, check=checklist({Topic.timing: Answer.not_stated})), policy)
+    assert held.decision == 'unsure' and 'date_one_side' in [r['check'] for r in held.reasons]
+
+
+def test_accepted_risk_is_approved_with_the_cap_and_not_searched(policy, tmp_path):
+    shutdown = divergence(situation='A government shutdown delays the CPI release past the deadline',
+                          why='shutdowns that delay the data are rare')
+    decision = _decide(answer([shutdown]), policy)
+    assert decision.decision == 'approved_with_exceptional' and decision.size_cap == 1000
+    assert decision.exceptional[0]['accepted'] == 'government_shutdown_data_delay'
+    search = FakeSearch(p='0.5')                               # would hold the pair if it were asked
+    pair = EventPair(KALSHI, POLYUS, 1, 0.9)
+    summary = asyncio.run(run([pair], FakeClient(answer([shutdown])), policy, tmp_path, None, concurrency=1,
+                              run_id='acc', search_client=search))
+    assert search.calls == 0 and summary['decisions'] == {'approved_with_exceptional': 1}

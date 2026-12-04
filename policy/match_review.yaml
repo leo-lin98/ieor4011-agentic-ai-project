@@ -46,9 +46,12 @@ search:
   cannot_estimate: approve_capped   # approve_capped | hold
   max_age_days: 90                  # re-search a clause after this many days
 
-# Exceptional situations that are not rare enough to accept: they hold the pair instead.
-watch_list:
+# Exceptional situations accepted as they are: approved with the cap, no search (decided by Riddhi 2026-12-04).
+accepted:
   - name: government_shutdown_data_delay
     pattern: "shut ?down|lapse in appropriations|funding lapse"
+
+# Exceptional situations that are not rare enough to accept: they hold the pair instead.
+watch_list:
   - name: weather_postponement
     pattern: "weather|storm|hurricane|snow|rain(?:ed)? out"

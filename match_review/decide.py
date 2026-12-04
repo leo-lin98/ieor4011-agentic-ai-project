@@ -1,7 +1,7 @@
 """Code checks and the decision for one tradeable pair (one Kalshi leg, one Polymarket US leg).
 
 rejected  any ordinary divergence; thresholds or dates that differ (compared in code from the readings)
-unsure    the YES side is not stated; a threshold or date on one side only; different units; a watch-listed
+unsure    the YES side is not stated; a threshold on one side only, or a date on one side only unless timing is the same; different units; a watch-listed
           exceptional situation; a core checklist topic marked "different" with no divergence explaining it;
           a basket (not tradeable as a pair)
 approved  otherwise; with exceptional divergences it is approved_with_exceptional (capped), and each
@@ -142,10 +142,12 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
         elif d.scope is Scope.exceptional:
             watched = [w['name'] for w in policy['watch_list'] if w['pattern'].search(f'{d.situation} {d.why_rare}')]
             key = clause_key([sentence_index[s][1] for s in d.sentence_ids if s in sentence_index])
+            accepted = [a['name'] for a in policy.get('accepted', []) if a['pattern'].search(f'{d.situation} {d.why_rare}')]
             if watched:
                 reason(holding, 'watch_list', f'{", ".join(watched)}: {d.situation}', key)
             exceptional.append({'situation': d.situation, 'why_rare': d.why_rare, 'kalshi_yes_pays': d.kalshi_yes_pays.value,
-                                'polyus_yes_pays': d.polyus_yes_pays.value, 'sentence_ids': d.sentence_ids, 'key': key})
+                                'polyus_yes_pays': d.polyus_yes_pays.value, 'sentence_ids': d.sentence_ids, 'key': key,
+                                'accepted': ', '.join(accepted) or None})
         else:
             reason(notes, 'informational', d.situation)
 
@@ -179,7 +181,11 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
             if date.fromisoformat(k.observation_date) != date.fromisoformat(p.observation_date):
                 reason(blocking, 'date', f'Kalshi {k.observation_date} vs Polymarket US {p.observation_date}')
         elif bool(k.observation_date) != bool(p.observation_date):
-            reason(holding, 'date_one_side', 'Only one venue states the observation date')
+            # One venue not repeating the date is not a difference by itself; hold only when the model did not
+            # find the timing the same.
+            timing = next((a.answer for a in match.checklist if a.topic.value == 'timing'), None)
+            reason(notes if timing is Answer.same else holding, 'date_one_side',
+                   'Only one venue states the observation date' + (' (timing judged the same)' if timing is Answer.same else ''))
     elif match.relationship in (Relationship.identical, Relationship.complementary):
         reason(holding, 'reading_missing', 'A leg has no reading')
 

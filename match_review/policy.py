@@ -53,10 +53,11 @@ def load(path: Path = POLICY_PATH) -> dict:
     if not isinstance(search.get('max_age_days'), (int, float)) or search['max_age_days'] <= 0:
         raise ValueError('search.max_age_days must be a positive number')
     policy['search'] = search
-    watch = []
-    for item in policy.get('watch_list') or []:
-        if not item.get('name') or not item.get('pattern'):
-            raise ValueError('each watch_list item needs a name and a pattern')
-        watch.append({'name': item['name'], 'pattern': re.compile(item['pattern'], re.I)})
-    policy['watch_list'] = watch
+    for section in ('watch_list', 'accepted'):
+        items = []
+        for item in policy.get(section) or []:
+            if not item.get('name') or not item.get('pattern'):
+                raise ValueError(f'each {section} item needs a name and a pattern')
+            items.append({'name': item['name'], 'pattern': re.compile(item['pattern'], re.I)})
+        policy[section] = items
     return policy
