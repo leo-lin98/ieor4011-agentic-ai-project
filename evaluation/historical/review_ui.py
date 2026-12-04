@@ -1,5 +1,6 @@
 """Local, offline manual review of the historical benchmark labels."""
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -131,7 +132,14 @@ def main():
     args = parser.parse_args()
     store = ReviewStore(args.work, args.predictions or args.work / 'run-gpt-6-luna.json',
                         args.output or args.work / 'label-reviews.json')
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(store, secrets.token_hex(32)))
+    handler = handler_for(store, secrets.token_hex(32))
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), handler)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE or args.port == 0:
+            raise
+        print(f'Port {args.port} is already in use; choosing an available port.', flush=True)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
     print(f'Review interface: http://127.0.0.1:{server.server_port}/', flush=True)
     print(f'Reviews saved to: {store.output}', flush=True)
     try:
