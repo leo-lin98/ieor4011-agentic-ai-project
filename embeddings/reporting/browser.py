@@ -153,7 +153,7 @@ def evaluate_report(db, rows):
 
 def saved_evaluation(directory=EVALUATION_DIR):
     """Load the non-sports review set and its original suggestions."""
-    with (directory / 'frozen/v3/evaluation.csv').open(encoding='utf-8', newline='') as f:
+    with (directory / 'frozen/v4/evaluation.csv').open(encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
     events, reviews = [], {}
     for row in rows:

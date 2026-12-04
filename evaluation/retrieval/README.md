@@ -23,11 +23,11 @@ python -m evaluation.retrieval.run_expanded_sample --reviews path/to/evaluation.
 This uses the local pinned model and compares ranks before and after per-pair category and sport checks within the selected scope. Use `--profiles` to point to the snapshot that contains the reviewed queries.
 
 
-## Frozen 60-query benchmark
+## Frozen benchmark
 
-`frozen/v3/evaluation.csv` contains 60 unique reviewed non-sports Polymarket US event queries, including labeled likely-exact events and no-match outcomes. The 14 reversed queries were selected from previously found pairs; interpret those results separately. Labels are event-level and do not establish contract settlement equivalence. `review_verified_date` records the review date; `reviewed_at` retains the original timestamp when available.
+`frozen/v4/evaluation.csv` contains 75 unique reviewed non-sports Polymarket US event queries, including 15 newly reviewed cases and excluding two skipped cases. Of the 75, 67 have an in-pool likely-exact target; two are marked missing from the collection and six are marked not on Kalshi. The 14 reversed queries were selected from previously found pairs; interpret those results separately. The new cases come from three uniform samples of the report's 1,264 queries, with skipped cases excluded; neither the full set nor the reviewed subset is necessarily representative. Labels are event-level and do not establish contract settlement equivalence. `review_verified_date` records the review date; `reviewed_at` retains the original timestamp when available.
 
-The frozen profile snapshot contains both venues' contracts, deduplicated by platform and market ID. Its collection timestamp predates the review date. The manifest records hashes, provenance, counts, scope and baseline configuration. Keep v3 unchanged and create a new version to change labels or the pool.
+The frozen profile snapshot contains both venues' contracts, deduplicated by platform and market ID. V4 references the unchanged v3 snapshot and mapping files without duplicating them. Its collection timestamp predates the review date. The manifest records hashes, provenance, counts, scope and baseline configuration. Keep frozen versions unchanged and create a new version to change labels or the pool.
 
 Run the baseline or an experiment with:
 
@@ -35,8 +35,8 @@ Run the baseline or an experiment with:
 python -m evaluation.retrieval.run_frozen --output-dir data/embeddings/evaluation-runs/my-experiment
 ```
 
-The command verifies the frozen inputs and current mappings, runs all 60 queries against 13,643 eligible Kalshi events, and saves results and metrics to the output directory. It reuses cached vectors for identical event text, model revision, representation and query/document role. Use `--model` with a pinned `--revision`, or `--representation`, to test a different configuration. Record the code version and dependency environment alongside results. Baseline metrics are in `frozen/v3/baseline-metrics.json`.
+The command verifies the frozen inputs and current mappings, runs all 75 queries against 13,643 eligible Kalshi events, and saves results and metrics to the output directory. It reuses cached vectors for identical event text, model revision, representation and query/document role. Use `--version v3` for the original 60-case benchmark; use `--model` with a pinned `--revision`, or `--representation`, to test a different configuration. Record the code version and dependency environment alongside results. Baseline metrics are saved with each frozen version.
 
-The reviewed outcomes include one known match missed from the top 10, one recorded as outside the collection, and five recorded as not on Kalshi. Recall at K uses queries with a labeled likely-exact target in the candidate pool; no-match cases do not measure precision automatically. Retrieval suggestions do not establish contract equivalence.
+The reviewed outcomes include one known match missed from the top 10, two recorded as outside the collection, and six recorded as not on Kalshi. Recall at K uses queries with a labeled likely-exact target in the candidate pool; no-match cases do not measure precision automatically. Retrieval suggestions do not establish contract equivalence.
 
 To review the benchmark, run the local report browser described in the [event matching guide](../../embeddings/README.md) and select **Open combined non-sports reviews**. Edits are saved in browser-local storage; download the evaluation CSV to keep them. Edits do not modify the frozen benchmark. The displayed suggestions are the saved baseline suggestions; **Test current run** compares the labels with the loaded report.

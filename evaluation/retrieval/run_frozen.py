@@ -1,4 +1,4 @@
-"""Run one retrieval experiment against the frozen 60-query evaluation."""
+"""Run one retrieval experiment against a frozen evaluation version."""
 import argparse
 import hashlib
 import json
@@ -10,11 +10,13 @@ from evaluation.retrieval.evaluate_event_sample import evaluate, load_cases, loa
 from embeddings.search import configs
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / 'evaluation/retrieval/frozen/v3/manifest.json'
+FROZEN = ROOT / 'evaluation/retrieval/frozen'
 
 
-def checked_manifest():
-    manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+def checked_manifest(version='v4'):
+    if version not in ('v3', 'v4'):
+        raise ValueError(f'Unknown frozen evaluation version: {version}')
+    manifest = json.loads((FROZEN / version / 'manifest.json').read_text(encoding='utf-8'))
     for name, expected in manifest['files_sha256'].items():
         path = ROOT / name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
@@ -27,13 +29,14 @@ def checked_manifest():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', required=True, help='Directory for experiment outputs (outside the frozen set)')
+    parser.add_argument('--version', choices=('v3', 'v4'), default='v4')
     parser.add_argument('--model', default='google/embeddinggemma-300m')
     parser.add_argument('--revision', default='57c266a740f537b4dc058e1b0cda161fd15afa75')
     parser.add_argument('--representation', default='title', choices=('title', 'title_options'))
     parser.add_argument('--device', choices=('cpu', 'mps', 'cuda'))
     args = parser.parse_args()
     try:
-        manifest = checked_manifest()
+        manifest = checked_manifest(args.version)
         rows = load_cases(ROOT / manifest['evaluation'])
         out = Path(args.output_dir).resolve()
         frozen_roots = [(ROOT / 'evaluation/retrieval/frozen').resolve(), (ROOT / 'data/embeddings/frozen').resolve()]

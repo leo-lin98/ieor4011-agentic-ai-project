@@ -222,7 +222,7 @@ function refreshSets(selected) {
   const sets = readSets(), ids = Object.keys(sets).sort((a,b) => sets[b].created_at.localeCompare(sets[a].created_at));
   samplePicker.replaceChildren();
   for (const id of ids) {
-    const set = sets[id], option = el('option', set.method === 'saved' ? 'Combined non-sports reviews' : `${new Date(set.created_at).toLocaleString()} · ${set.method === 'volume' ? 'Volume weighted' : 'Uniform'} · ${sampleCategoryLabel(set.category)}`);
+    const set = sets[id], option = el('option', set.method === 'saved' ? `Combined non-sports reviews (${id.includes('-v4') ? 'v4' : 'v3'})` : `${new Date(set.created_at).toLocaleString()} · ${set.method === 'volume' ? 'Volume weighted' : 'Uniform'} · ${sampleCategoryLabel(set.category)}`);
     option.value = id; samplePicker.append(option);
   }
   document.querySelector('#sample-picker-label').hidden = !ids.length;
@@ -339,7 +339,7 @@ document.querySelector('#open-saved-evaluation').addEventListener('click', async
   sampleError.textContent = '';
   try {
     if (queryPlatform !== 'POLYUS' || candidatePlatform !== 'KALSHI') throw Error('Open a Polymarket US → Kalshi report to review this set.');
-    const id = 'combined-non-sports-v3', sets = readSets();
+    const id = 'combined-non-sports-v4-75', sets = readSets();
     if (!sets[id]) {
       const saved = await get('/api/saved-evaluation');
       localStorage.setItem(sampleReviewsKey(id), JSON.stringify(saved.reviews));
