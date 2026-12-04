@@ -375,3 +375,14 @@ def test_accepted_risk_is_approved_with_the_cap_and_not_searched(policy, tmp_pat
     summary = asyncio.run(run([pair], FakeClient(answer([shutdown])), policy, tmp_path, None, concurrency=1,
                               run_id='acc', search_client=search))
     assert search.calls == 0 and summary['decisions'] == {'approved_with_exceptional': 1}
+
+
+def test_large_events_are_split_and_every_market_pair_is_still_covered():
+    from match_review.run import _chunks
+
+    big = KALSHI.model_copy(update={'markets': tuple(KALSHI.markets[0].model_copy(update={'market_uid': f'KALSHI:K-{i}'})
+                                                     for i in range(23))})
+    parts = _chunks(big, 10)
+    assert [len(p.markets) for p in parts] == [10, 10, 3]
+    assert [m.market_uid for p in parts for m in p.markets] == [m.market_uid for m in big.markets]
+    assert _chunks(big, 0) == [big] and _chunks(KALSHI, 10) == [KALSHI]

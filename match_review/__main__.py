@@ -39,7 +39,7 @@ def _pairs(args):
     results = iter_retrieval_results(Path(args.candidates))
     if args.max_queries:
         results = itertools.islice(results, args.max_queries)
-    return list(event_pairs(results, args.candidates_per_query))
+    return list(event_pairs(results, args.candidates_per_query, args.max_markets))
 
 
 def main(argv=None):
@@ -52,6 +52,7 @@ def main(argv=None):
             p.add_argument('--candidates', type=Path, required=True, help='retrieval output (embeddings candidates.json)')
             p.add_argument('--candidates-per-query', type=int, default=config.CANDIDATES_PER_QUERY)
             p.add_argument('--max-queries', type=int, help='only the first N query events')
+            p.add_argument('--max-markets', type=int, default=config.MAX_MARKETS_PER_CALL, help='split larger events (0 = never)')
         if name in ('run', 'evaluate'):
             p.add_argument('--model', default=config.MODEL)
             p.add_argument('--reasoning-effort', default=config.REASONING_EFFORT)

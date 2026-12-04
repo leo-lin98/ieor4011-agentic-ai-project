@@ -83,15 +83,28 @@ class Outcome:
     error: str | None = None
 
 
-def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int) -> Iterable[EventPair]:
-    """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US."""
+def _chunks(event: Event, size: int) -> list[Event]:
+    """The event split into parts of at most `size` markets (one part when it is small enough)."""
+    if not size or len(event.markets) <= size:
+        return [event]
+    return [event.model_copy(update={'markets': event.markets[i:i + size]}) for i in range(0, len(event.markets), size)]
+
+
+def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int,
+                max_markets: int | None = config.MAX_MARKETS_PER_CALL) -> Iterable[EventPair]:
+    """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US.
+
+    Large events are split so one call sees at most `max_markets` markets per side; every part of one side is paired
+    with every part of the other, so no market pair is lost. Long lists made the model invent market ids."""
     for result in results:
         if isinstance(result, InvalidRecord):
             continue
         for candidate in result.candidates[:per_query]:
             pair = (result.query_event, candidate.event)
             kalshi, polyus = pair if result.query_platform == 'KALSHI' else pair[::-1]
-            yield EventPair(kalshi, polyus, candidate.rank, candidate.score)
+            for k_part in _chunks(kalshi, max_markets):
+                for p_part in _chunks(polyus, max_markets):
+                    yield EventPair(k_part, p_part, candidate.rank, candidate.score)
 
 
 async def _look(client: ReviewClient, responses: cache_mod.ResponseCache, messages, look: int, check) -> tuple[ReviewResponse | None, dict]:

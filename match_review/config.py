@@ -6,7 +6,7 @@ from proposer import config as proposer_config
 from proposer.llm import ReasoningEffortName
 
 REVIEW_VERSION = 'match-review-1'
-PROMPT_VERSION = 'match-review-prompt-2'
+PROMPT_VERSION = 'match-review-prompt-3'
 
 MODEL = proposer_config.MODEL
 REASONING_EFFORT: ReasoningEffortName = 'high'
@@ -17,6 +17,7 @@ CONCURRENCY = 16
 SEARCH_REASONING_EFFORT: ReasoningEffortName = 'medium'
 SEARCH_MAX_OUTPUT_TOKENS = 16000
 CANDIDATES_PER_QUERY = proposer_config.CANDIDATES_SENT
+MAX_MARKETS_PER_CALL = 10          # larger events are split into parts (run.event_pairs)
 
 POLICY_PATH = ROOT / 'policy' / 'match_review.yaml'
 # Not data/non_sports_runs: nonsports.flag picks the latest run there automatically. A run here goes live
