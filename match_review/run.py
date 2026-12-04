@@ -165,9 +165,12 @@ async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, 
             continue
         horizon = _horizon(pair.kalshi, pair.polyus, match)
         legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
-        for risk in decision.exceptional:
-            quotes = [sentence_index[s][1] for s in risk['sentence_ids'] if s in sentence_index]
-            risk['estimate'] = await searcher.estimate(risk, quotes, category, legs, horizon, policy['search']['max_age_days'])
+        estimates = await asyncio.gather(*(                       # a pair's risks are searched in parallel
+            searcher.estimate(risk, [sentence_index[s][1] for s in risk['sentence_ids'] if s in sentence_index],
+                              category, legs, horizon, policy['search']['max_age_days'])
+            for risk in decision.exceptional))
+        for risk, found in zip(decision.exceptional, estimates):
+            risk['estimate'] = found
             audit.append({'key': risk['key'], 'horizon': horizon, 'estimate': risk['estimate']['estimate'],
                           'probability_upper': risk['estimate'].get('probability_upper'),
                           'cache_hit': risk['estimate'].get('cache_hit'), 'failed': bool(risk['estimate'].get('search_failed'))})
