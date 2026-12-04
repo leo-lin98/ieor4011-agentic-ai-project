@@ -1,4 +1,7 @@
-"""Run bounded non-sports retrieval, proposal, and rule review from one command."""
+"""Run bounded non-sports retrieval and rule review from one command.
+
+--engine combined (default): embeddings -> match_review (one call per event pair, code checks, search agent).
+--engine proposer: embeddings -> proposer -> outcome verifier -> tier judge (the earlier three-step review)."""
 import argparse
 import json
 import os
@@ -10,6 +13,7 @@ from pathlib import Path
 
 from collector.config import DATA, ROOT
 from proposer.config import CANDIDATES_SENT
+from proposer.config import MODEL as MATCH_REVIEW_MODEL
 from verification.outcome import SOURCE as VERIFIER_SOURCE
 
 from . import core
@@ -141,6 +145,16 @@ def run_pipeline(args):
         print(f"Retrieval complete: {candidates}")
         return run
 
+    if args.engine == "combined":
+        # One structured call per event pair, code checks, search agent for exceptional risks (match_review/README.md).
+        # Writes match_flags.parquet and reviews.json into this run folder in the layout nonsports.flag reads.
+        subprocess.run([
+            sys.executable, "-m", "match_review", "run", "--candidates", str(candidates), "--run-dir", str(run),
+            "--candidates-per-query", str(args.candidate_limit), "--model", args.review_model,
+        ], cwd=ROOT, check=True)
+        print(f"Rules review complete: {run / 'reviews.json'}")
+        return run
+
     subprocess.run([
         sys.executable, "-c", PROPOSER_ENTRY, str(run), "--candidates", str(candidates),
         "--concurrency", str(args.concurrency), "--candidate-limit", str(args.candidate_limit),
@@ -188,6 +202,10 @@ def main(argv=None):
     parser.add_argument("--cache", type=Path, help="Optional existing embeddings cache")
     parser.add_argument("--embedding-model", default="google/embeddinggemma-300m")
     parser.add_argument("--judge-model", default=core.MODEL)
+    parser.add_argument("--engine", choices=("combined", "proposer"), default="combined",
+                        help="combined (default since 2026-12-04): match_review, one call per event pair with code checks "
+                             "and the search agent; proposer: the earlier proposer -> outcome verifier -> tier judge")
+    parser.add_argument("--review-model", default=MATCH_REVIEW_MODEL, help="model for --engine combined")
     parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--candidate-limit", type=int, default=CANDIDATES_SENT,
                         help="Maximum retrieved candidates sent per query (default %(default)s, up to 10 available)")
@@ -206,6 +224,8 @@ def main(argv=None):
         parser.error("--live refreshes its own data directory")
     if args.check_order and not args.structured:
         parser.error("--check-order requires --structured")
+    if args.engine == "combined" and (args.structured or args.tier or args.check_order):
+        parser.error("--structured, --tier and --check-order apply to --engine proposer only")
     try:
         run_pipeline(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

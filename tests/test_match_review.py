@@ -186,6 +186,27 @@ def test_run_writes_the_folder_nonsports_flag_reads(policy, tmp_path):
         assert nonsports_flag.qualify(rows[0], review, open_market, open_market, now, 30, mode) is None
 
 
+def test_run_into_the_pipeline_folder_and_the_cap_reaches_the_paper_trader(policy, tmp_path, monkeypatch):
+    from arb import paper
+
+    folder = tmp_path / 'run-abc'
+    folder.mkdir()
+    (folder / 'candidates.json').write_text('{}')            # the judge pipeline's files stay in place
+    pair = EventPair(KALSHI, POLYUS, 1, 0.9)
+    summary = asyncio.run(run([pair], FakeClient(answer([divergence()])), policy, tmp_path / 'unused', None,
+                              concurrency=2, folder=folder))
+    assert Path(summary['folder']) == folder and summary['run_id'] == 'abc'
+    assert (folder / 'candidates.json').exists() and (folder / 'reviews.json').exists()
+    assert not (tmp_path / 'unused').exists()
+    rows, reviews = nonsports_flag.read_run(folder)
+    info = {'open': True, 'rules_hash': None, 'close_ms': 1_796_335_200_000, 'category': 'Crypto', 'title': 't'}
+    monkeypatch.setattr(nonsports_flag, 'catalog_info', lambda platform, uids: {u: info for u in uids})
+    wanted, _ = nonsports_flag.wanted_rows(folder, rows, reviews, 1_796_300_000_000)
+    assert [paper.note_cap(w['note']) for w in wanted.values()] == [1000]
+    with pytest.raises(ValueError, match='already holds'):
+        asyncio.run(run([pair], FakeClient(answer()), policy, tmp_path, None, concurrency=1, folder=folder))
+
+
 def test_second_look_disagreement_holds_the_pair(policy, tmp_path):
     hegseth = divergence(Scope.ordinary, 'announcement before departure', '')
     summary = _run(FakeClient(answer(), answer([hegseth])), policy, tmp_path)
