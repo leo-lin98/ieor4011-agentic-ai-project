@@ -125,8 +125,12 @@ def apply_estimates(decision: Decision, policy: dict) -> Decision:
 
 
 def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_index: dict[str, tuple[str, str]],
-           policy: dict) -> Decision:
-    """Decide one 1x1 identical or complementary match. Baskets come back unsure."""
+           policy: dict, cleared: dict[int, str] | None = None) -> Decision:
+    """Decide one 1x1 identical or complementary match. Baskets come back unsure.
+
+    cleared: {index of an ordinary divergence: evidence} for divergences the fact check found can no longer happen.
+    They count as accepted exceptional risks: the pair can be approved, always with the cap."""
+    cleared = cleared or {}
     blocking, holding, notes = [], [], []
 
     def reason(bucket, check, text, key=None):
@@ -136,8 +140,13 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
         reason(holding, 'not_a_pair', f'{match.relationship.value} matches are not traded as a pair')
 
     exceptional = []
-    for d in match.divergences:
-        if d.scope is Scope.ordinary:
+    for i, d in enumerate(match.divergences):
+        if d.scope is Scope.ordinary and i in cleared:
+            key = clause_key([sentence_index[s][1] for s in d.sentence_ids if s in sentence_index])
+            exceptional.append({'situation': d.situation, 'why_rare': cleared[i], 'kalshi_yes_pays': d.kalshi_yes_pays.value,
+                                'polyus_yes_pays': d.polyus_yes_pays.value, 'sentence_ids': d.sentence_ids, 'key': key,
+                                'accepted': 'fact_checked_did_not_happen'})
+        elif d.scope is Scope.ordinary:
             reason(blocking, 'ordinary_divergence', d.situation)
         elif d.scope is Scope.exceptional:
             watched = [w['name'] for w in policy['watch_list'] if w['pattern'].search(f'{d.situation} {d.why_rare}')]

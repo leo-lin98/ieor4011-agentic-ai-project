@@ -53,6 +53,12 @@ def load(path: Path = POLICY_PATH) -> dict:
     if not isinstance(search.get('max_age_days'), (int, float)) or search['max_age_days'] <= 0:
         raise ValueError('search.max_age_days must be a positive number')
     policy['search'] = search
+    fact = policy.get('fact_check') or {'enabled': False, 'max_age_days': 90}
+    if not isinstance(fact.get('enabled'), bool):
+        raise ValueError('fact_check.enabled must be true or false')
+    if not isinstance(fact.get('max_age_days'), (int, float)) or fact['max_age_days'] <= 0:
+        raise ValueError('fact_check.max_age_days must be a positive number')
+    policy['fact_check'] = fact
     for section in ('watch_list', 'accepted'):
         items = []
         for item in policy.get(section) or []:

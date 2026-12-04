@@ -86,17 +86,19 @@ class SearchClient(Protocol):
 class OpenAISearchClient:
     """Responses API call with the web-search tool and a strict structured answer."""
 
-    def __init__(self, client: AsyncOpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int):
+    def __init__(self, client: AsyncOpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int,
+                 text_format=None):
         self._client, self._model, self._effort, self._max = client, model, reasoning_effort, max_output_tokens
+        self._format = text_format or SearchAnswer          # the fact checker passes its own answer model
         self.name = f'{model}|{reasoning_effort}|{max_output_tokens}|web_search'
 
-    async def search(self, messages: list[Message]) -> SearchAnswer:
+    async def search(self, messages: list[Message]):
         try:
             response = await self._client.responses.parse(
                 model=self._model,
                 input=[EasyInputMessageParam(role=m['role'], content=m['content']) for m in messages],
                 tools=[{'type': 'web_search'}],
-                text_format=SearchAnswer,
+                text_format=self._format,
                 reasoning=Reasoning(effort=self._effort),
                 max_output_tokens=self._max,
             )

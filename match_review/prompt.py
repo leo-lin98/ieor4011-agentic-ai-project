@@ -59,7 +59,10 @@ Kalshi: "Yes if the AAA Texas average regular gas price is above $4.20 on any da
 2026." Polymarket US: "Yes if the AAA Texas average regular gas price is above $4.20 on any day in 2026."
 Reasoning: a price above $4.20 in, say, June counts on Polymarket US only. Prices move every day, so that needs \
 nothing unusual: ordinary divergence, checklist timing "different". Do not call a difference exceptional because it \
-seems unlikely this time; ask whether it needs an unusual event or an exact coincidence."""
+seems unlikely this time; ask whether it needs an unusual event or an exact coincidence. The trigger can only happen \
+before Oct 27, so give fact_question "Did the AAA Texas average regular gas price exceed $4.20 on any day from \
+2026-01-01 to 2026-10-26?" and window_end "2026-10-26"; a fact check decides whether it happened. In Example 3 the \
+announcement can still come, so fact_question and window_end are null."""
 
 
 SYSTEM_PROMPT = """You compare markets on two US exchanges, Kalshi and Polymarket US. You decide which \
@@ -107,6 +110,14 @@ is ordinary; if it needs an unusual event or an exact coincidence it is exceptio
      informational: a difference that changes no payout (trading close time, wording, links).
    For each divergence give what one YES contract pays on each venue in that situation: "1", "0", "partial" (a fair \
 price or split) or "not_stated", and cite the sentences. Leave why_rare empty for ordinary and informational.
+   fact_question and window_end (ordinary divergences only; null otherwise): when the situation that triggers the \
+divergence can only happen inside a bounded period that may already be over (before a stated date, before a \
+contract was issued, during a past part of a window), write fact_question: one yes/no question, answerable from \
+public records, whose answer "no" means the divergence can no longer happen, naming the source, the exact values \
+and the period (e.g. "Did the AAA Texas average regular gas price exceed $4.20 on any day from 2026-01-01 to \
+2026-10-26?"); and window_end: the last date of that period as YYYY-MM-DD, or null when the rules do not give it. \
+Use null for both when the trigger can still happen in the future (an announcement still to come, a price still \
+to be observed). You do not know today's date: never decide yourself whether the period is over.
    relationship: decide it last, after the divergences. If you found an ordinary divergence, still report the pair \
 with the relationship its titles suggest; the code rejects it and records your reason.
    summary: one or two sentences.

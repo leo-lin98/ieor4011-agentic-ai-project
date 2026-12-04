@@ -6,7 +6,7 @@ from proposer import config as proposer_config
 from proposer.llm import ReasoningEffortName
 
 REVIEW_VERSION = 'match-review-1'
-PROMPT_VERSION = 'match-review-prompt-3'
+PROMPT_VERSION = 'match-review-prompt-4'
 
 MODEL = proposer_config.MODEL
 REASONING_EFFORT: ReasoningEffortName = 'high'
@@ -16,6 +16,7 @@ API_TIMEOUT_S = 300
 CONCURRENCY = 16
 SEARCH_REASONING_EFFORT: ReasoningEffortName = 'medium'
 SEARCH_MAX_OUTPUT_TOKENS = 16000
+FACT_CHECK_REASONING_EFFORT: ReasoningEffortName = 'medium'
 CANDIDATES_PER_QUERY = proposer_config.CANDIDATES_SENT
 MAX_MARKETS_PER_CALL = 10          # larger events are split into parts (run.event_pairs)
 

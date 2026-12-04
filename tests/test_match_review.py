@@ -57,9 +57,9 @@ def checklist(overrides=None):
 
 
 def divergence(scope=Scope.exceptional, situation='The average lands between 59999.99 and 59999.995 (rounding)',
-               why='the price must land in a half-cent window'):
+               why='the price must land in a half-cent window', question=None, window_end=None):
     return Divergence(situation=situation, scope=scope, why_rare=why, kalshi_yes_pays=Payout.one, polyus_yes_pays=Payout.zero,
-                      sentence_ids=['K1.1', 'P1.2'])
+                      sentence_ids=['K1.1', 'P1.2'], fact_question=question, window_end=window_end)
 
 
 def answer(divergences=(), k=None, p=None, relationship=Relationship.identical, check=None, labels=None):
@@ -386,3 +386,52 @@ def test_large_events_are_split_and_every_market_pair_is_still_covered():
     assert [len(p.markets) for p in parts] == [10, 10, 3]
     assert [m.market_uid for p in parts for m in p.markets] == [m.market_uid for m in big.markets]
     assert _chunks(big, 0) == [big] and _chunks(KALSHI, 10) == [KALSHI]
+
+
+class FakeFacts:
+    name = 'fake-facts'
+
+    def __init__(self, verdict='did_not_happen', sources=True):
+        from match_review.factcheck import Verdict
+        self.verdict, self.sources, self.calls = Verdict(verdict), sources, 0
+
+    async def search(self, messages):
+        from match_review.factcheck import FactAnswer
+        self.calls += 1
+        return FactAnswer(question='q', period_checked='2026-01-01 to 2026-10-26', verdict=self.verdict, reasoning='daily AAA history',
+                          sources=[Source(title='AAA', url='https://gasprices.aaa.com/x')] if self.sources else [])
+
+
+GAS = dict(scope=Scope.ordinary, situation='The price is above $4.20 before Oct 27 only', why='',
+           question='Did the AAA Texas average exceed $4.20 on any day from 2026-01-01 to 2026-10-26?', window_end='2026-10-26')
+
+
+def _run_facts(policy, tmp_path, facts, divergences, run_id='f'):
+    summary = asyncio.run(run([EventPair(KALSHI, POLYUS, 1, 0.9)], FakeClient(answer(divergences)), policy, tmp_path, None,
+                              concurrency=1, run_id=run_id, fact_client=facts))
+    return summary, json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+
+
+def test_fact_check_clears_a_past_only_divergence_and_caps_the_pair(policy, tmp_path):
+    facts = FakeFacts('did_not_happen')
+    summary, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS)])
+    assert review['decision'] == 'approved_with_exceptional' and review['size_cap'] == 1000
+    assert review['exceptional_risks'][0]['accepted'] == 'fact_checked_did_not_happen'
+    assert facts.calls == 1 and summary['fact_check_calls'] == 1          # second look reuses the answer
+
+
+@pytest.mark.parametrize('verdict, sources', [('happened', True), ('unknown', True), ('still_open', True), ('did_not_happen', False)])
+def test_fact_check_leaves_the_pair_rejected_otherwise(policy, tmp_path, verdict, sources):
+    _, review = _run_facts(policy, tmp_path, FakeFacts(verdict, sources), [divergence(**GAS)], run_id=f'{verdict}{sources}')
+    assert review['decision'] == 'rejected'
+
+
+def test_fact_check_is_not_asked_when_it_cannot_help(policy, tmp_path):
+    facts = FakeFacts('did_not_happen')
+    no_question = {**GAS, 'question': None, 'window_end': None}
+    _, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS), divergence(**no_question)], run_id='a')
+    assert review['decision'] == 'rejected'                               # one divergence cannot be checked
+    future = {**GAS, 'window_end': '2999-01-01'}
+    _, review = _run_facts(policy, tmp_path, facts, [divergence(**future)], run_id='b')
+    assert review['decision'] == 'rejected'                               # period not over: no call
+    assert facts.calls == 0

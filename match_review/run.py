@@ -29,11 +29,12 @@ from collector.schemas import MATCH_FLAGS
 from collector.util import now_ms
 from match_review import cache as cache_mod
 from match_review import config
+from match_review import factcheck
 from match_review import search as search_mod
 from match_review.decide import Decision, apply_estimates, decide, hold
 from match_review.llm import ReviewClient
 from match_review.prompt import build_messages, retry_messages
-from match_review.schema import ReviewResponse
+from match_review.schema import ReviewResponse, Scope
 from match_review.sentences import index, number
 from match_review.validate import find_failures
 from proposer.adapter import InvalidRecord
@@ -72,6 +73,65 @@ class Searcher:
                 return result
             self.inflight[key] = asyncio.ensure_future(go())
         return dict(await self.inflight[key])
+
+
+@dataclass
+class FactChecker:
+    """Answers fact questions once per question across concurrent pairs, through the shared cache."""
+
+    client: search_mod.SearchClient
+    cache: search_mod.SearchCache
+    max_age_days: float
+    inflight: dict = field(default_factory=dict)
+    calls: int = 0
+
+    async def verify(self, divergence: dict, quotes: list[str], titles: tuple[str, str]) -> dict:
+        key = factcheck.question_key(divergence['fact_question'], divergence.get('window_end'))
+        if key not in self.inflight:
+            async def go():
+                result = await factcheck.verify(divergence, quotes, titles, self.client, self.cache, self.max_age_days)
+                if result.get('asked'):
+                    self.calls += 1
+                return result
+            self.inflight[key] = asyncio.ensure_future(go())
+        return dict(await self.inflight[key])
+
+
+async def _fact_check(match, decision: Decision, readings, pair: EventPair, sentence_index, policy,
+                      checker: 'FactChecker | None') -> tuple[Decision, list[dict]]:
+    """Re-decide a pair rejected only for ordinary divergences that each carry a fact question, if every answer is
+    did_not_happen. Any other blocking reason, a divergence without a question, or any other verdict: unchanged."""
+    if checker is None or not policy['fact_check']['enabled'] or decision.decision != 'rejected':
+        return decision, []
+    if any(r['tier'] == 'Blocking' and r['check'] != 'ordinary_divergence' for r in decision.reasons):
+        return decision, []
+    ordinary = [(i, d) for i, d in enumerate(match.divergences) if d.scope is Scope.ordinary]
+    if not ordinary or any(not (d.fact_question or '').strip() for _, d in ordinary):
+        return decision, []
+    titles = {m.market_uid: m.market_title or m.market_uid for m in (*pair.kalshi.markets, *pair.polyus.markets)}
+    legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
+    verdicts = await asyncio.gather(*(
+        checker.verify(d.model_dump(mode='json'), [sentence_index[s][1] for s in d.sentence_ids if s in sentence_index], legs)
+        for _, d in ordinary))
+    audit = [{'question': d.fact_question, 'window_end': d.window_end, 'verdict': v['verdict'],
+              'period_checked': v.get('period_checked'), 'sources': [x.get('url') for x in v.get('sources') or []],
+              'cache_hit': v.get('cache_hit')} for (_, d), v in zip(ordinary, verdicts)]
+    if all(v['verdict'] == factcheck.Verdict.did_not_happen for v in verdicts):
+        cleared = {i: f"fact check: did not happen ({v.get('period_checked') or d.window_end or 'period over'}): "
+                      f"{(v.get('reasoning') or '')[:300]}" for (i, d), v in zip(ordinary, verdicts)}
+        return decide(match, readings, sentence_index, policy, cleared), audit
+    return decision, audit
+
+
+async def _fact_check_all(decided: dict, readings, pair, sentence_index, policy, checker) -> list[dict]:
+    keys = list(decided)
+    results = await asyncio.gather(*(_fact_check(decided[k][0], decided[k][1], readings, pair, sentence_index, policy, checker)
+                                     for k in keys))
+    audit = []
+    for k, (decision, entries) in zip(keys, results):
+        decided[k] = (decided[k][0], decision)
+        audit.extend({'pair_id': k, **e} for e in entries)
+    return audit
 
 
 @dataclass
@@ -193,7 +253,7 @@ async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, 
 
 
 async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mod.ResponseCache, policy: dict,
-                      searcher: Searcher | None = None) -> Outcome:
+                      searcher: Searcher | None = None, checker: FactChecker | None = None) -> Outcome:
     """Review one event pair end to end."""
     outcome = Outcome(pair)
     k_sent, p_sent = number(pair.kalshi, 'K'), number(pair.polyus, 'P')
@@ -211,6 +271,9 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             return outcome
         readings = {r.market_uid: r for r in first.readings}
         decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings, sentence_index, policy)) for m in _pairs(first)}
+        facts = await _fact_check_all(decided, readings, pair, sentence_index, policy, checker)
+        if facts:
+            outcome.looks.append({'look': 'fact_check', 'calls': 0, 'cache_hit': False, 'facts': facts})
         if searcher is not None and policy['search']['enabled']:
             outcome.looks.append({'look': 'search', 'calls': 0, 'cache_hit': False,
                                   'searches': await _search_risks(decided, pair, sentence_index, policy, searcher)})
@@ -221,8 +284,10 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             second_decisions = {}
             if second is not None:
                 readings2 = {r.market_uid: r for r in second.readings}
-                second_decisions = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': decide(m, readings2, sentence_index, policy)
-                                    for m in _pairs(second)}
+                second_decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings2, sentence_index, policy))
+                                  for m in _pairs(second)}
+                await _fact_check_all(second_decided, readings2, pair, sentence_index, policy, checker)
+                second_decisions = {k: d for k, (_, d) in second_decided.items()}
     except (InvalidResponseError, ProposerCallError) as exc:
         outcome.error = f'{type(exc).__name__}: {exc}'
         return outcome
@@ -243,7 +308,8 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
 
 async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, out_root: Path,
               cache_path: Path | None, concurrency: int, run_id: str | None = None,
-              search_client: search_mod.SearchClient | None = None, folder: Path | None = None) -> dict:
+              search_client: search_mod.SearchClient | None = None, folder: Path | None = None,
+              fact_client: search_mod.SearchClient | None = None) -> dict:
     """Review every event pair and write the run folder. Returns the summary.
 
     folder: write into this existing directory (the judge pipeline's run folder, which already holds
@@ -259,11 +325,13 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
     folder.mkdir(parents=True, exist_ok=True)
     responses = cache_mod.ResponseCache(cache_path)
     searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
+    checker = (FactChecker(fact_client, search_mod.SearchCache(cache_path), policy['fact_check']['max_age_days'])
+               if fact_client is not None else None)
     gate = asyncio.Semaphore(concurrency)
 
     async def one(pair):
         async with gate:
-            return await review_pair(pair, client, responses, policy, searcher)
+            return await review_pair(pair, client, responses, policy, searcher, checker)
 
     outcomes = await asyncio.gather(*(one(p) for p in pairs))
 
@@ -287,7 +355,7 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         'client': client.name, 'event_pairs': len(outcomes), 'event_pairs_failed': sum(1 for o in outcomes if o.error),
         'llm_calls': sum(a['calls'] for o in outcomes for a in o.looks),
         'cache_hits': sum(1 for o in outcomes for a in o.looks if a['cache_hit']),
-        'search_calls': searcher.calls if searcher else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
+        'search_calls': searcher.calls if searcher else 0, 'fact_check_calls': checker.calls if checker else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
         'pairs': len(reviews), 'decisions': dict(Counter(r['decision'] for r in reviews.values())),
         'seconds': round(time.monotonic() - started, 1),
     }

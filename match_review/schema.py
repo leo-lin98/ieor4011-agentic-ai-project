@@ -93,6 +93,8 @@ class Divergence(ResponseModel):
     kalshi_yes_pays: Payout
     polyus_yes_pays: Payout
     sentence_ids: list[str]
+    fact_question: str | None          # ordinary only: yes/no question on whether the trigger already happened
+    window_end: str | None             # last date (YYYY-MM-DD) of the period the trigger can happen in, if known
 
 
 class MatchReview(ResponseModel):
