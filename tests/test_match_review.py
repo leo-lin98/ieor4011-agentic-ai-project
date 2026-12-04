@@ -305,3 +305,19 @@ def test_search_is_skipped_for_rejected_and_plain_approved_pairs(policy, tmp_pat
     _run_search(policy, tmp_path, search, client=FakeClient(answer([divergence(Scope.ordinary, 'different measure', '')])))
     _run_search(policy, tmp_path, search, run_id='s2', client=FakeClient(answer(k=reading(K_UID, '>=', '60000'))))
     assert search.calls == 0
+
+
+def test_event_pairs_run_concurrently(policy, tmp_path):
+    class Slow:
+        name, live, peak = 'slow', 0, 0
+
+        async def review(self, messages):
+            Slow.live += 1
+            Slow.peak = max(Slow.peak, Slow.live)
+            await asyncio.sleep(0.05)
+            Slow.live -= 1
+            return answer()
+
+    pairs = [EventPair(KALSHI, POLYUS, 1, 0.9)] * 8
+    asyncio.run(run(pairs, Slow(), policy, tmp_path, None, concurrency=4, run_id='c'))
+    assert Slow.peak == 4
