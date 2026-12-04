@@ -34,8 +34,8 @@ python -m match_review evaluate                                                 
 python -m nonsports.flag --run data/match_review_runs/run-<id> --dry-run                # what the adapter would activate
 ```
 
-Runs go to `data/match_review_runs/`, not `data/non_sports_runs/`, so the hourly adapter never picks one up by
-itself. Answers are cached in `data/match_review/responses.sqlite3` by a hash of the model, prompt version, schema
+A standalone `run` goes to `data/match_review_runs/`, not `data/non_sports_runs/`, so the hourly adapter never
+picks it up by itself; the daily pipeline run does go to `data/non_sports_runs/` (below). Answers are cached in `data/match_review/responses.sqlite3` by a hash of the model, prompt version, schema
 and input, so a rerun only calls for new or changed events.
 
 ## Reused, not changed
@@ -46,13 +46,15 @@ and input, so a rerun only calls for new or changed events.
   `judge/core.py`.
 - Ours: `judge.rules_checks.passages` (sentences), `judge.core.openai_client` (key loading).
 
-## For Stefan (not done here, his code)
+## In the daily pipeline (since 2026-12-04)
 
-- `arb/paper.py` reads one fixed cap. Approved-with-exceptional pairs carry `size_cap` (per pair) and `clause_keys`
-  plus `caps.per_trade_usd` / `caps.per_clause_usd` in reviews.json; the per-clause cap needs a running total per
-  key in the paper trader.
-- `judge/pipeline.py`: an `--engine combined` switch would call `python -m match_review run` instead of the
-  proposer + tier judge.
+- `python -m judge pipeline` runs this review by default (`--engine combined`): embeddings, then
+  `python -m match_review run --run-dir <run folder>`, so the run lands in `data/non_sports_runs/run-*` next to the
+  frozen catalog and shows on the dashboard's Runs tab. `--engine proposer` (or `NONSPORTS_ENGINE=proposer` in
+  `scripts/refresh_loop.sh`) runs the earlier proposer -> tier judge.
+- `nonsports.flag` writes `cap=<size_cap>` into the flag note of approved_with_exceptional pairs; `arb/paper.py` reads it
+  and holds that pair to the cap per leg, per trade and cumulative. Not enforced yet: `caps.per_trade_usd` (250) and
+  `caps.per_clause_usd` (a running total per clause key across pairs).
 
 ## Search agent (`search.py`)
 

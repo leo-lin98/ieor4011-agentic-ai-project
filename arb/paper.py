@@ -5,7 +5,9 @@ Rules (agreed 2026-11-25):
   confirm   an opportunity must still be there CONFIRM_MS after first detection (quote persisted) before it fires;
             the fire uses the books as they are at that moment
   size      joint depth walk (edge.walk), capped at CAP_PER_SIDE dollars of cost per leg per trade and
-            PAIR_CAP_PER_SIDE cumulative per pair per leg; never below $0 cash in either account
+            PAIR_CAP_PER_SIDE cumulative per pair per leg; never below $0 cash in either account. A flag whose note
+            carries cap=<dollars> (nonsports.flag writes it for eligible_capped pairs, e.g. match review's
+            approved_with_exceptional) is held to that amount per leg per trade and cumulative for the pair
   after     the consumed depth is removed from the in-memory books; the same combo cannot fire again until both
             books have changed and COOLDOWN_MS has passed
   accounts  START_CASH per platform; cash -= cost + fee per leg at fire; += $1 x qty on the paying leg at settlement
@@ -19,6 +21,7 @@ totals; rewritten every second), plus data/arb/live.json for the dashboard.
 import json
 import logging
 import os
+import re
 from collections import defaultdict
 
 from collector.config import DATA
@@ -53,14 +56,25 @@ def _write_json(path, obj):
     os.replace(tmp, path)
 
 
+CAP_NOTE = re.compile(r"(?:^|\s)cap=(\d+(?:\.\d+)?)(?=\s|$)")
+
+
+def note_cap(note):
+    """The per-pair dollar cap a flag note carries (cap=<dollars>), or None."""
+    m = CAP_NOTE.search(note or "")
+    return float(m.group(1)) if m else None
+
+
 class Pair:
-    __slots__ = ("pair_id", "direction", "kalshi_uid", "polyus_uid", "combos", "note", "fee_k", "fee_p", "spent_k", "spent_p")
+    __slots__ = ("pair_id", "direction", "kalshi_uid", "polyus_uid", "combos", "note", "fee_k", "fee_p", "spent_k", "spent_p",
+                 "size_cap")
 
     def __init__(self, flag, fee_k=None, fee_p=None, labels=None):
         self.pair_id = flag["pair_id"]
         self.direction = "same" if flag["relationship"] == "identical" else "opposite"
         self.kalshi_uid, self.polyus_uid = flag["kalshi_market_uid"], flag["polyus_market_uid"]
         self.note = flag.get("note") or ""
+        self.size_cap = note_cap(self.note)       # None: only the engine's caps apply
         labels = labels or {}
         self.combos = combos(self.pair_id, self.direction, self.kalshi_uid, self.polyus_uid,
                              kalshi_yes_label=labels.get("kalshi_yes") or "", polyus_yes_label=labels.get("polyus_yes") or "",
@@ -142,6 +156,9 @@ class Engine:
             pid = f["pair_id"]
             seen.add(pid)
             if pid in self.pairs:
+                old = self.pairs[pid]                       # a re-review can add, change or drop the cap
+                old.note = f.get("note") or ""
+                old.size_cap = note_cap(old.note)
                 continue
             p = Pair(f, fee_params.get(f["kalshi_market_uid"]), fee_params.get(f["polyus_market_uid"]), labels.get(pid))
             self.pairs[pid] = p
@@ -221,8 +238,9 @@ class Engine:
             lf = self.last_fire.get(key)
             if lf and (now - lf["ms"] < self.cooldown_ms or (lf["vk"] == bk.version and lf["vp"] == bp.version)):
                 continue   # cooling down, or neither book has changed since we consumed it
-            room_k = self.pair_cap - pair.spent_k
-            room_p = self.pair_cap - pair.spent_p
+            pair_cap = self.pair_cap if pair.size_cap is None else min(self.pair_cap, pair.size_cap)
+            room_k = pair_cap - pair.spent_k
+            room_p = pair_cap - pair.spent_p
             cap = min(self.cap, room_k, room_p, self.cash["KALSHI"], self.cash["POLYUS"])
             if cap <= 1.0:
                 self.counters["cap_blocked"] += 1
