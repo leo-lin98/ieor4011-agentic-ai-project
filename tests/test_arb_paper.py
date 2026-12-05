@@ -137,3 +137,18 @@ def test_cap_follows_a_changed_note(env):
     eng.set_pairs([{**_flag("pd", "identical", K, P), "note": "elig=eligible"}])
     assert eng.pairs["pd"].size_cap is None
 
+
+
+def test_risky_pair_fires_only_when_the_edge_beats_the_risk(env):
+    books, eng = env
+    K, P = "KALSHI:RISK", "POLYUS:11"
+    # sum 95 -> 5c before fees, 1.52c after
+    eng.set_pairs([{**_flag("pr", "identical", K, P), "note": "elig=eligible_capped cap=1000 risk=0.08"}])
+    assert eng.pairs["pr"].risk == 0.08
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={})
+    eng.on_book(K); eng.tick()
+    assert eng.counters["risk_blocked"] == 1 and not eng.trades
+    eng.set_pairs([{**_flag("pr", "identical", K, P), "note": "elig=eligible_capped cap=1000 risk=0.012"}])   # edge 1.52c after fees
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={}, t=2000)
+    eng.on_book(K); eng.tick()
+    assert len(eng.trades) == 1

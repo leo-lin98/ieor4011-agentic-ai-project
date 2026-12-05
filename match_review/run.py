@@ -15,7 +15,9 @@ so `python -m nonsports.flag --run <folder>` can activate approved pairs with no
 """
 import asyncio
 import json
+import re
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Iterable
@@ -29,11 +31,12 @@ from collector.schemas import MATCH_FLAGS
 from collector.util import now_ms
 from match_review import cache as cache_mod
 from match_review import config
+from match_review import factcheck
 from match_review import search as search_mod
 from match_review.decide import Decision, apply_estimates, decide, hold
 from match_review.llm import ReviewClient
 from match_review.prompt import build_messages, retry_messages
-from match_review.schema import ReviewResponse
+from match_review.schema import ReviewResponse, Scope
 from match_review.sentences import index, number
 from match_review.validate import find_failures
 from proposer.adapter import InvalidRecord
@@ -59,19 +62,101 @@ class Searcher:
 
     client: search_mod.SearchClient
     cache: search_mod.SearchCache
+    budget: int | None = None                  # policy search.max_calls_per_run
     inflight: dict = field(default_factory=dict)
     calls: int = 0
+    started: int = 0
+    refused: int = 0
+
+    def allow_call(self) -> bool:
+        if self.budget is not None and self.started >= self.budget:
+            self.refused += 1
+            return False
+        self.started += 1
+        return True
 
     async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
         key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
         if key not in self.inflight:
             async def go():
-                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days)
-                if not result.get('cache_hit'):
+                result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days,
+                                                   allow_call=self.allow_call)
+                if not result.get('cache_hit') and not result.get('budget_exhausted'):
                     self.calls += 1
                 return result
             self.inflight[key] = asyncio.ensure_future(go())
         return dict(await self.inflight[key])
+
+
+@dataclass
+class FactChecker:
+    """Answers fact questions once per question across concurrent pairs, through the shared cache."""
+
+    client: search_mod.SearchClient
+    cache: search_mod.SearchCache
+    max_age_days: float
+    domains: list[str] = field(default_factory=list)
+    budget: int | None = None                  # policy fact_check.max_calls_per_run
+    inflight: dict = field(default_factory=dict)
+    calls: int = 0
+    started: int = 0
+    refused: int = 0
+
+    def allow_call(self) -> bool:
+        if self.budget is not None and self.started >= self.budget:
+            self.refused += 1
+            return False
+        self.started += 1
+        return True
+
+    async def verify(self, divergence: dict, quotes: list[str], titles: tuple[str, str]) -> dict:
+        key = factcheck.question_key(divergence['fact_question'], divergence.get('window_end'), quotes)
+        if key not in self.inflight:
+            async def go():
+                result = await factcheck.verify(divergence, quotes, titles, self.client, self.cache, self.max_age_days,
+                                                domains=self.domains, allow_call=self.allow_call)
+                if result.get('asked'):
+                    self.calls += 1
+                return result
+            self.inflight[key] = asyncio.ensure_future(go())
+        return dict(await self.inflight[key])
+
+
+async def _fact_check(match, decision: Decision, readings, pair: EventPair, sentence_index, policy,
+                      checker: 'FactChecker | None') -> tuple[Decision, list[dict]]:
+    """Re-decide a pair rejected only for ordinary divergences that each carry a fact question, if every answer is
+    did_not_happen. Any other blocking reason, a divergence without a question, or any other verdict: unchanged."""
+    if checker is None or not policy['fact_check']['enabled'] or decision.decision != 'rejected':
+        return decision, []
+    if any(r['tier'] == 'Blocking' and r['check'] != 'ordinary_divergence' for r in decision.reasons):
+        return decision, []
+    ordinary = [(i, d) for i, d in enumerate(match.divergences) if d.scope is Scope.ordinary]
+    if not ordinary or any(not (d.fact_question or '').strip() for _, d in ordinary):
+        return decision, []
+    titles = {m.market_uid: m.market_title or m.market_uid for m in (*pair.kalshi.markets, *pair.polyus.markets)}
+    legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
+    verdicts = await asyncio.gather(*(
+        checker.verify(d.model_dump(mode='json'), [sentence_index[s][1] for s in d.sentence_ids if s in sentence_index], legs)
+        for _, d in ordinary))
+    audit = [{'question': d.fact_question, 'window_end': d.window_end, 'verdict': v['verdict'],
+              'period_checked': v.get('period_checked'), 'sources': [x.get('url') for x in v.get('sources') or []],
+              'cache_hit': v.get('cache_hit')} for (_, d), v in zip(ordinary, verdicts)]
+    if all(v['verdict'] == factcheck.Verdict.did_not_happen for v in verdicts):
+        cleared = {i: f"fact check: did not happen ({v.get('period_checked') or d.window_end or 'period over'}): "
+                      f"{(v.get('reasoning') or '')[:300]}" for (i, d), v in zip(ordinary, verdicts)}
+        return decide(match, readings, sentence_index, policy, cleared), audit
+    return decision, audit
+
+
+async def _fact_check_all(decided: dict, readings, pair, sentence_index, policy, checker) -> list[dict]:
+    keys = list(decided)
+    results = await asyncio.gather(*(_fact_check(decided[k][0], decided[k][1], readings, pair, sentence_index, policy, checker)
+                                     for k in keys))
+    audit = []
+    for k, (decision, entries) in zip(keys, results):
+        decided[k] = (decided[k][0], decision)
+        audit.extend({'pair_id': k, **e} for e in entries)
+    return audit
 
 
 @dataclass
@@ -83,15 +168,103 @@ class Outcome:
     error: str | None = None
 
 
-def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int) -> Iterable[EventPair]:
-    """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US."""
+def _chunks(event: Event, size: int) -> list[Event]:
+    """The event split into parts of at most `size` markets (one part when it is small enough)."""
+    if not size or len(event.markets) <= size:
+        return [event]
+    return [event.model_copy(update={'markets': event.markets[i:i + size]}) for i in range(0, len(event.markets), size)]
+
+
+NUMBER = re.compile(r'-?\d[\d,]*(?:\.\d+)?')
+STOP = {'will', 'the', 'and', 'with', 'win', 'wins', 'above', 'below', 'between', 'more', 'than', 'least', 'rank', 'price',
+        'range', 'market', 'yes', 'before', 'after', 'end', 'from'}
+
+
+def _label(market) -> str:
+    """What tells one market from its siblings; Polymarket US puts it in the last parentheses of the title."""
+    title = market.market_title or ''
+    if '(' in title and title.rstrip().endswith(')'):
+        return title[title.rindex('(') + 1:title.rstrip().rindex(')')]
+    return market.yes_means or title
+
+
+def _value(market) -> float | None:
+    found = NUMBER.search(_label(market))
+    return float(found.group().replace(',', '')) if found else None
+
+
+def _words(market) -> set[str]:
+    text = unicodedata.normalize('NFKD', _label(market)).encode('ascii', 'ignore').decode().lower()
+    return {w for w in re.findall(r'[a-z0-9]{4,}', text) if w not in STOP}
+
+
+def _sub(event: Event, markets) -> Event:
+    return event.model_copy(update={'markets': tuple(markets)})
+
+
+def _crossed(kalshi: Event, polyus: Event, size: int) -> list[tuple[Event, Event]]:
+    return [(k, p) for k in _chunks(kalshi, size) for p in _chunks(polyus, size)]
+
+
+def _parts(kalshi: Event, polyus: Event, size: int | None) -> list[tuple[Event, Event]]:
+    """The calls for one event pair, each with at most `size` markets per side.
+
+    One side large: its parts each go with the whole other side. Both large: crossing every part with every part made
+    100+ calls for one BTC ladder, so each part of the larger side goes only with the other side's markets that can be
+    its counterparts: strikes within the part's range plus one step for number ladders, a shared name word for lists of
+    people, songs or companies. When either side cannot be read that way, every part is crossed as before."""
+    if not size or len(kalshi.markets) <= size or len(polyus.markets) <= size:
+        return _crossed(kalshi, polyus, size)
+    swap = len(polyus.markets) > len(kalshi.markets)
+    a, b = (polyus, kalshi) if swap else (kalshi, polyus)
+    out = []
+    a_vals, b_vals = [_value(m) for m in a.markets], [_value(m) for m in b.markets]
+    if all(v is not None for v in a_vals + b_vals):
+        a_sorted = sorted(zip(a_vals, a.markets), key=lambda x: x[0])
+        b_sorted = sorted(zip(b_vals, b.markets), key=lambda x: x[0])
+        step = (a_sorted[-1][0] - a_sorted[0][0]) / max(len(a_sorted) - 1, 1)
+        for i in range(0, len(a_sorted), size):
+            part = a_sorted[i:i + size]
+            near = [m for v, m in b_sorted if part[0][0] - step <= v <= part[-1][0] + step]
+            out += [(_sub(a, [m for _, m in part]), _sub(b, near[j:j + size])) for j in range(0, len(near), size)]
+    else:
+        a_words, b_words = [_words(m) for m in a.markets], [_words(m) for m in b.markets]
+        if not all(a_words) or not all(b_words):
+            return _crossed(kalshi, polyus, size)
+        for i in range(0, len(a.markets), size):
+            words = set().union(*a_words[i:i + size])
+            near = [m for m, w in zip(b.markets, b_words) if w & words]
+            out += [(_sub(a, a.markets[i:i + size]), _sub(b, near[j:j + size])) for j in range(0, len(near), size)]
+    return [(p, k) for k, p in out] if swap else out
+
+
+def _open(event: Event, now: int) -> Event | None:
+    """The event with only the markets still open for trading (no close time counts as open); None if none are."""
+    markets = tuple(m for m in event.markets if m.close_time_ms is None or m.close_time_ms > now)
+    if not markets:
+        return None
+    return event if len(markets) == len(event.markets) else _sub(event, markets)
+
+
+def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int,
+                max_markets: int | None = config.MAX_MARKETS_PER_CALL, now: int | None = None) -> Iterable[EventPair]:
+    """Each query event with each of its first `per_query` candidates, oriented Kalshi / Polymarket US.
+
+    Large events are split so one call sees at most `max_markets` markets per side (_parts). Long lists made the
+    model invent market ids. Markets that have closed are dropped first: they can never be traded, and reviewing them
+    only invites "it is over, so it cannot happen" answers."""
+    now = now_ms() if now is None else now
     for result in results:
         if isinstance(result, InvalidRecord):
             continue
         for candidate in result.candidates[:per_query]:
             pair = (result.query_event, candidate.event)
             kalshi, polyus = pair if result.query_platform == 'KALSHI' else pair[::-1]
-            yield EventPair(kalshi, polyus, candidate.rank, candidate.score)
+            kalshi, polyus = _open(kalshi, now), _open(polyus, now)
+            if kalshi is None or polyus is None:
+                continue
+            for k_part, p_part in _parts(kalshi, polyus, max_markets):
+                yield EventPair(k_part, p_part, candidate.rank, candidate.score)
 
 
 async def _look(client: ReviewClient, responses: cache_mod.ResponseCache, messages, look: int, check) -> tuple[ReviewResponse | None, dict]:
@@ -122,7 +295,7 @@ def _pairs(answer: ReviewResponse) -> list:
 def _review_row(pair_id: str, match, decision: Decision, category, policy, second) -> dict:
     return {
         'pair_id': pair_id, 'category': category, 'relationship': match.relationship.value, 'status': 'reviewed',
-        'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap,
+        'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap, 'max_risk': decision.max_risk,
         'decision': decision.decision, 'decided_by': 'match_review', 'needs_human': decision.decision == 'unsure',
         'decision_reason': '; '.join(f"{r['check']}: {r['reason']}" for r in decision.reasons if r['tier'] in ('Blocking', 'Material'))[:2000] or None,
         'findings': decision.reasons, 'exceptional_risks': decision.exceptional, 'clause_keys': decision.clause_keys,
@@ -165,11 +338,12 @@ async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, 
             continue
         horizon = _horizon(pair.kalshi, pair.polyus, match)
         legs = (titles[match.kalshi_legs[0]], titles[match.polyus_legs[0]])
+        searched = [risk for risk in decision.exceptional if not risk.get('accepted')]   # policy 'accepted': no search
         estimates = await asyncio.gather(*(                       # a pair's risks are searched in parallel
             searcher.estimate(risk, [sentence_index[s][1] for s in risk['sentence_ids'] if s in sentence_index],
                               category, legs, horizon, policy['search']['max_age_days'])
-            for risk in decision.exceptional))
-        for risk, found in zip(decision.exceptional, estimates):
+            for risk in searched))
+        for risk, found in zip(searched, estimates):
             risk['estimate'] = found
             audit.append({'key': risk['key'], 'horizon': horizon, 'estimate': risk['estimate']['estimate'],
                           'probability_upper': risk['estimate'].get('probability_upper'),
@@ -179,7 +353,7 @@ async def _search_risks(decided: dict, pair: EventPair, sentence_index, policy, 
 
 
 async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mod.ResponseCache, policy: dict,
-                      searcher: Searcher | None = None) -> Outcome:
+                      searcher: Searcher | None = None, checker: FactChecker | None = None) -> Outcome:
     """Review one event pair end to end."""
     outcome = Outcome(pair)
     k_sent, p_sent = number(pair.kalshi, 'K'), number(pair.polyus, 'P')
@@ -197,6 +371,9 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             return outcome
         readings = {r.market_uid: r for r in first.readings}
         decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings, sentence_index, policy)) for m in _pairs(first)}
+        facts = await _fact_check_all(decided, readings, pair, sentence_index, policy, checker)
+        if facts:
+            outcome.looks.append({'look': 'fact_check', 'calls': 0, 'cache_hit': False, 'facts': facts})
         if searcher is not None and policy['search']['enabled']:
             outcome.looks.append({'look': 'search', 'calls': 0, 'cache_hit': False,
                                   'searches': await _search_risks(decided, pair, sentence_index, policy, searcher)})
@@ -207,8 +384,10 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             second_decisions = {}
             if second is not None:
                 readings2 = {r.market_uid: r for r in second.readings}
-                second_decisions = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': decide(m, readings2, sentence_index, policy)
-                                    for m in _pairs(second)}
+                second_decided = {f'{m.kalshi_legs[0]}__{m.polyus_legs[0]}': (m, decide(m, readings2, sentence_index, policy))
+                                  for m in _pairs(second)}
+                await _fact_check_all(second_decided, readings2, pair, sentence_index, policy, checker)
+                second_decisions = {k: d for k, (_, d) in second_decided.items()}
     except (InvalidResponseError, ProposerCallError) as exc:
         outcome.error = f'{type(exc).__name__}: {exc}'
         return outcome
@@ -220,8 +399,15 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
         if second_decisions is not None and decision.decision.startswith('approved'):
             other = second_decisions.get(pair_id)
             second = other.decision if other else 'missing'
-            if other is None or not other.decision.startswith('approved'):
-                hold(decision, policy, 'second_look', f'The second independent review returned {second}')
+            # The second look blocks only when it finds something that rejects the pair (an ordinary divergence the
+            # first look missed, a different strike or date). Unsure or not listing the pair is recorded, not a veto:
+            # the first look already passed every code check.
+            if other is not None and other.decision == 'rejected':
+                found = '; '.join(r['reason'] for r in other.reasons if r['tier'] == 'Blocking')[:500]
+                hold(decision, policy, 'second_look', f'The second independent review rejected it: {found}')
+            elif second != decision.decision:
+                decision.reasons.append({'check': 'second_look', 'reason': f'The second independent review returned {second}',
+                                         'key': None, 'tier': 'Equivalent'})
         outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second))
         outcome.flags.append(_flag_row(pair_id, match, decision, pair.kalshi, pair.polyus, ts))
     return outcome
@@ -229,7 +415,8 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
 
 async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, out_root: Path,
               cache_path: Path | None, concurrency: int, run_id: str | None = None,
-              search_client: search_mod.SearchClient | None = None, folder: Path | None = None) -> dict:
+              search_client: search_mod.SearchClient | None = None, folder: Path | None = None,
+              fact_client: search_mod.SearchClient | None = None) -> dict:
     """Review every event pair and write the run folder. Returns the summary.
 
     folder: write into this existing directory (the judge pipeline's run folder, which already holds
@@ -244,12 +431,16 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         folder = config.run_dir(out_root, run_id)
     folder.mkdir(parents=True, exist_ok=True)
     responses = cache_mod.ResponseCache(cache_path)
-    searcher = Searcher(search_client, search_mod.SearchCache(cache_path)) if search_client is not None else None
+    searcher = (Searcher(search_client, search_mod.SearchCache(cache_path), policy['search'].get('max_calls_per_run'))
+                if search_client is not None else None)
+    checker = (FactChecker(fact_client, search_mod.SearchCache(cache_path), policy['fact_check']['max_age_days'],
+                           policy['fact_check'].get('trusted_domains', []), policy['fact_check'].get('max_calls_per_run'))
+               if fact_client is not None else None)
     gate = asyncio.Semaphore(concurrency)
 
     async def one(pair):
         async with gate:
-            return await review_pair(pair, client, responses, policy, searcher)
+            return await review_pair(pair, client, responses, policy, searcher, checker)
 
     outcomes = await asyncio.gather(*(one(p) for p in pairs))
 
@@ -273,7 +464,8 @@ async def run(pairs: Iterable[EventPair], client: ReviewClient, policy: dict, ou
         'client': client.name, 'event_pairs': len(outcomes), 'event_pairs_failed': sum(1 for o in outcomes if o.error),
         'llm_calls': sum(a['calls'] for o in outcomes for a in o.looks),
         'cache_hits': sum(1 for o in outcomes for a in o.looks if a['cache_hit']),
-        'search_calls': searcher.calls if searcher else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
+        'search_calls': searcher.calls if searcher else 0, 'fact_check_calls': checker.calls if checker else 0,
+        'search_budget_refused': searcher.refused if searcher else 0, 'fact_check_budget_refused': checker.refused if checker else 0, 'search_enabled': searcher is not None and policy['search']['enabled'],
         'pairs': len(reviews), 'decisions': dict(Counter(r['decision'] for r in reviews.values())),
         'seconds': round(time.monotonic() - started, 1),
     }

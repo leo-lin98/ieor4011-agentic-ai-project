@@ -1,5 +1,6 @@
 """match_review: validation, decisions, the runner's run folder and the flag adapter reading it. No API calls."""
 import asyncio
+import unicodedata
 import json
 from pathlib import Path
 
@@ -57,9 +58,9 @@ def checklist(overrides=None):
 
 
 def divergence(scope=Scope.exceptional, situation='The average lands between 59999.99 and 59999.995 (rounding)',
-               why='the price must land in a half-cent window'):
+               why='the price must land in a half-cent window', question=None, window_end=None):
     return Divergence(situation=situation, scope=scope, why_rare=why, kalshi_yes_pays=Payout.one, polyus_yes_pays=Payout.zero,
-                      sentence_ids=['K1.1', 'P1.2'])
+                      sentence_ids=['K1.1', 'P1.2'], fact_question=question, window_end=window_end)
 
 
 def answer(divergences=(), k=None, p=None, relationship=Relationship.identical, check=None, labels=None):
@@ -140,13 +141,25 @@ def test_complementary_thresholds(policy):
 
 
 def test_unsure_cases(policy):
-    shutdown = divergence(situation='The CPI release is delayed by a government shutdown', why='a shutdown must happen')
-    assert _decide(answer([shutdown]), policy).decision == 'unsure'
-    assert _decide(answer(p=reading(P_UID, 'none')), policy).decision == 'unsure'
+    storm = divergence(situation='The game is postponed by a storm', why='a storm must hit on the day')
+    assert _decide(answer([storm]), policy).decision == 'unsure'                # watch list
+    assert _decide(answer(p=reading(P_UID, 'none'), check=checklist({Topic.threshold: Answer.not_stated})), policy).decision == 'unsure'
     assert _decide(answer(check=checklist({Topic.yes_side: Answer.not_stated})), policy).decision == 'unsure'
     unit = reading(P_UID, '>=', '60000')
     unit.unit = 'EUR'
     assert _decide(answer(p=unit), policy).decision == 'unsure'
+
+
+def test_percent_and_percentage_points_match_for_a_margin_but_not_for_a_change(policy):
+    k, p = reading(K_UID, '>=', '18'), reading(P_UID, '>=', '18')
+    k.unit, p.unit = 'percentage points', '%'
+    k.yes_condition = p.yes_condition = 'the Democratic candidate wins by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'approved'
+    k.yes_condition = p.yes_condition = 'the unemployment rate rises by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'unsure'
+    k.unit = 'bps'
+    k.yes_condition = p.yes_condition = 'the Democratic candidate wins by at least 18'
+    assert _decide(answer(k=k, p=p), policy).decision == 'unsure'
 
 
 class FakeClient:
@@ -264,14 +277,14 @@ from proposer.llm import ProposerCallError  # noqa: E402
 class FakeSearch:
     name = 'fake-search'
 
-    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False):
-        self.p, self.est, self.sources, self.fail, self.calls = p, estimate, sources, fail, 0
+    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False, settled=None):
+        self.p, self.est, self.sources, self.fail, self.calls, self.settled = p, estimate, sources, fail, 0, settled
 
     async def search(self, messages):
         self.calls += 1
         if self.fail:
             raise ProposerCallError('down')
-        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026',
+        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026', settled_outcome=self.settled,
                             probability_upper=self.p if self.est is Estimate.estimated else None, estimate=self.est,
                             reasoning='r', sources=[Source(title='Fed', url='https://www.federalreserve.gov/x')] if self.sources else [])
 
@@ -291,10 +304,29 @@ def test_rare_risk_stays_approved_and_records_the_estimate(policy, tmp_path):
     assert summary['search_calls'] == 1 and client.calls == 2            # first look + second look
 
 
-def test_risk_above_one_percent_holds_the_pair_without_a_second_look(policy, tmp_path):
+def test_risk_between_one_and_ten_percent_is_approved_with_its_risk_recorded(policy, tmp_path):
     summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.05'))
+    assert review['decision'] == 'approved_with_exceptional' and review['max_risk'] == 0.05
+    _, small, _ = _run_search(policy, tmp_path, FakeSearch('0.005'), run_id='small')
+    assert small['max_risk'] is None                                    # at or below 1%: no edge condition
+
+
+def test_risk_above_the_ceiling_holds_the_pair_without_a_second_look(policy, tmp_path):
+    summary, review, client = _run_search(policy, tmp_path, FakeSearch('0.2'))
     assert review['decision'] == 'unsure' and any(f['check'] == 'search_not_rare' for f in review['findings'])
-    assert client.calls == 1
+    assert review['max_risk'] is None and client.calls == 1
+
+
+def test_fact_check_needs_a_trusted_source_and_is_keyed_by_the_rule():
+    from match_review.factcheck import FactAnswer, Verdict, check, question_key, trusted
+
+    assert trusted('https://www.bls.gov/cpi', []) and trusted('https://gasprices.aaa.com/x', ['aaa.com'])
+    assert not trusted('https://someblog.com/aaa.com', ['aaa.com']) and not trusted('https://notaaa.com', ['aaa.com'])
+    blog = FactAnswer(question='q', period_checked=None, verdict=Verdict.did_not_happen, reasoning='r',
+                      sources=[Source(title='blog', url='https://someblog.com/gas')])
+    assert check(blog, ['aaa.com'])['verdict'] == 'unknown'
+    quotes = ['K1.1 rule text', 'P1.2 rule text']
+    assert question_key('Did X happen?', '2026-10-26', quotes) == question_key('Was X ever seen?', '2026-10-26', quotes[::-1])
 
 
 def test_cannot_estimate_follows_the_policy(policy, tmp_path):
@@ -342,3 +374,199 @@ def test_event_pairs_run_concurrently(policy, tmp_path):
     pairs = [EventPair(KALSHI, POLYUS, 1, 0.9)] * 8
     asyncio.run(run(pairs, Slow(), policy, tmp_path, None, concurrency=4, run_id='c'))
     assert Slow.peak == 4
+
+
+def test_date_on_one_side_is_a_note_a_hold_or_an_exceptional_risk(policy):
+    k = reading(K_UID, '>', '59999.99')
+    k.observation_date = None
+    assert _decide(answer(k=k), policy).decision == 'approved'                                  # timing same
+    held = _decide(answer(k=k, check=checklist({Topic.timing: Answer.different}), divergences=[divergence()]), policy)
+    assert held.decision == 'unsure' and 'date_one_side' in [r['check'] for r in held.reasons]
+    silent = _decide(answer(k=k, check=checklist({Topic.timing: Answer.not_stated})), policy)  # a venue is silent
+    assert silent.decision == 'approved_with_exceptional' and silent.size_cap == 1000
+    risk = silent.exceptional[0]
+    assert risk['source'] == 'date_one_side' and '2026-12-03' in risk['situation'] and risk['polyus_yes_pays'] == '0'
+
+
+def test_threshold_on_one_side_holds_only_when_the_threshold_is_not_the_same(policy):
+    p = reading(P_UID, 'none')
+    assert _decide(answer(p=p), policy).decision == 'approved'                                  # checklist: same
+    held = _decide(answer(p=p, check=checklist({Topic.threshold: Answer.not_stated})), policy)
+    assert held.decision == 'unsure' and 'threshold_one_side' in [r['check'] for r in held.reasons]
+
+
+def test_accepted_risk_is_approved_with_the_cap_and_not_searched(policy, tmp_path):
+    shutdown = divergence(situation='A government shutdown delays the CPI release past the deadline',
+                          why='shutdowns that delay the data are rare')
+    decision = _decide(answer([shutdown]), policy)
+    assert decision.decision == 'approved_with_exceptional' and decision.size_cap == 1000
+    assert decision.exceptional[0]['accepted'] == 'government_shutdown_data_delay'
+    search = FakeSearch(p='0.5')                               # would hold the pair if it were asked
+    pair = EventPair(KALSHI, POLYUS, 1, 0.9)
+    summary = asyncio.run(run([pair], FakeClient(answer([shutdown])), policy, tmp_path, None, concurrency=1,
+                              run_id='acc', search_client=search))
+    assert search.calls == 0 and summary['decisions'] == {'approved_with_exceptional': 1}
+
+
+def test_large_events_are_split_and_every_market_pair_is_still_covered():
+    from match_review.run import _chunks
+
+    big = KALSHI.model_copy(update={'markets': tuple(KALSHI.markets[0].model_copy(update={'market_uid': f'KALSHI:K-{i}'})
+                                                     for i in range(23))})
+    parts = _chunks(big, 10)
+    assert [len(p.markets) for p in parts] == [10, 10, 3]
+    assert [m.market_uid for p in parts for m in p.markets] == [m.market_uid for m in big.markets]
+    assert _chunks(big, 0) == [big] and _chunks(KALSHI, 10) == [KALSHI]
+
+
+class FakeFacts:
+    name = 'fake-facts'
+
+    def __init__(self, verdict='did_not_happen', sources=True):
+        from match_review.factcheck import Verdict
+        self.verdict, self.sources, self.calls = Verdict(verdict), sources, 0
+
+    async def search(self, messages):
+        from match_review.factcheck import FactAnswer
+        self.calls += 1
+        return FactAnswer(question='q', period_checked='2026-01-01 to 2026-10-26', verdict=self.verdict, reasoning='daily AAA history',
+                          sources=[Source(title='AAA', url='https://gasprices.aaa.com/x')] if self.sources else [])
+
+
+GAS = dict(scope=Scope.ordinary, situation='The price is above $4.20 before Oct 27 only', why='',
+           question='Did the AAA Texas average exceed $4.20 on any day from 2026-01-01 to 2026-10-26?', window_end='2026-10-26')
+
+
+def _run_facts(policy, tmp_path, facts, divergences, run_id='f'):
+    summary = asyncio.run(run([EventPair(KALSHI, POLYUS, 1, 0.9)], FakeClient(answer(divergences)), policy, tmp_path, None,
+                              concurrency=1, run_id=run_id, fact_client=facts))
+    return summary, json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+
+
+def test_fact_check_clears_a_past_only_divergence_and_caps_the_pair(policy, tmp_path):
+    facts = FakeFacts('did_not_happen')
+    summary, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS)])
+    assert review['decision'] == 'approved_with_exceptional' and review['size_cap'] == 1000
+    assert review['exceptional_risks'][0]['accepted'] == 'fact_checked_did_not_happen'
+    assert facts.calls == 1 and summary['fact_check_calls'] == 1          # second look reuses the answer
+
+
+@pytest.mark.parametrize('verdict, sources', [('happened', True), ('unknown', True), ('still_open', True), ('did_not_happen', False)])
+def test_fact_check_leaves_the_pair_rejected_otherwise(policy, tmp_path, verdict, sources):
+    _, review = _run_facts(policy, tmp_path, FakeFacts(verdict, sources), [divergence(**GAS)], run_id=f'{verdict}{sources}')
+    assert review['decision'] == 'rejected'
+
+
+def test_fact_check_is_not_asked_when_it_cannot_help(policy, tmp_path):
+    facts = FakeFacts('did_not_happen')
+    no_question = {**GAS, 'question': None, 'window_end': None}
+    _, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS), divergence(**no_question)], run_id='a')
+    assert review['decision'] == 'rejected'                               # one divergence cannot be checked
+    future = {**GAS, 'window_end': '2999-01-01'}
+    _, review = _run_facts(policy, tmp_path, facts, [divergence(**future)], run_id='b')
+    assert review['decision'] == 'rejected'                               # period not over: no call
+    assert facts.calls == 0
+
+
+def test_second_look_unsure_or_missing_is_recorded_not_a_veto(policy, tmp_path):
+    storm = divergence(situation='The game is postponed by a storm', why='a storm must hit on the day')   # watch list -> unsure
+    summary = _run(FakeClient(answer(), answer([storm])), policy, tmp_path, run_id='u')
+    review = json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+    assert review['decision'] == 'approved' and review['second_look'] == 'unsure'
+    assert any(f['check'] == 'second_look' and f['tier'] == 'Equivalent' for f in review['findings'])
+    empty = ReviewResponse(readings=[], matches=[], sentence_labels=[])
+    summary = _run(FakeClient(answer(), empty), policy, tmp_path, run_id='m')
+    review = json.loads((Path(summary['folder']) / 'reviews.json').read_text())[0]
+    assert review['decision'] == 'approved' and review['second_look'] == 'missing'
+
+
+
+def _event(uid, labels, platform='KALSHI'):
+    base = (KALSHI if platform == 'KALSHI' else POLYUS).markets[0]
+    markets = tuple(base.model_copy(update={'market_uid': f'{uid}-{i}', 'market_title': f'Thing ({label})' if platform == 'POLYUS' else 'Thing',
+                                            'yes_means': label}) for i, label in enumerate(labels))
+    return (KALSHI if platform == 'KALSHI' else POLYUS).model_copy(update={'event_uid': uid, 'markets': markets})
+
+
+def test_two_large_ladders_are_matched_by_strike_range_not_crossed():
+    from match_review.run import _crossed, _parts
+
+    k = _event('KALSHI:L', [f'${v:,} or above' for v in range(50_000, 70_000, 250)])          # 80 strikes
+    p = _event('POLYUS:9', [f'${v:,} to ${v + 99.99:,}' for v in range(66_000, 68_400, 100)], 'POLYUS')   # 24
+    parts = _parts(k, p, 10)
+    assert len(parts) < len(_crossed(k, p, 10)) / 3
+    assert all(len(a.markets) <= 10 and len(b.markets) <= 10 for a, b in parts)
+    covered = {(x.market_uid, y.market_uid) for a, b in parts for x in a.markets for y in b.markets}
+    near = {(x.market_uid, y.market_uid) for x in k.markets for y in p.markets
+            if abs(float(x.yes_means[1:].split()[0].replace(',', '')) - float(y.yes_means[1:].split()[0].replace(',', ''))) <= 250}
+    assert near <= covered                                                               # every nearby strike pair shares a call
+
+
+def test_two_large_name_lists_are_matched_by_name_and_accents_do_not_matter():
+    from match_review.run import _parts
+
+    names = ['Ana Brnabić', 'Aleksandar Vučić', 'Miloš Vučević', 'Siniša Mali', 'Dragan Đilas', 'Nebojša Zelenović',
+             'Zdravko Ponoš', 'Savo Manojlović', 'Branimir Nestorović', 'Miroslav Aleksić', 'Vladimir Đukanović', 'Ivica Dačić']
+    k = _event('KALSHI:N', names)
+    p = _event('POLYUS:7', [unicodedata.normalize('NFKD', n).encode('ascii', 'ignore').decode() for n in reversed(names)], 'POLYUS')
+    parts = _parts(k, p, 10)
+    covered = {(x.yes_means, unicodedata.normalize('NFKD', y.yes_means)) for a, b in parts for x in a.markets for y in b.markets}
+    for n in names:
+        assert any(x == n for x, _ in covered)
+    pairs = {(a_m.market_uid, b_m.market_uid) for a, b in parts for a_m in a.markets for b_m in b.markets}
+    by_name = {m.yes_means: m.market_uid for m in p.markets}
+    for m in k.markets:
+        plain = unicodedata.normalize('NFKD', m.yes_means).encode('ascii', 'ignore').decode()
+        assert (m.market_uid, by_name[plain]) in pairs
+
+
+def test_unreadable_large_events_fall_back_to_crossing_every_part():
+    from match_review.run import _crossed, _parts
+
+    k = _event('KALSHI:X', ['Yes'] * 12)
+    p = _event('POLYUS:8', ['42'] * 11, 'POLYUS')
+    assert len(_parts(k, p, 10)) == len(_crossed(k, p, 10)) == 4
+
+
+def test_search_budget_holds_the_pairs_it_cannot_cover(policy, tmp_path):
+    policy = {**policy, 'search': {**policy['search'], 'max_calls_per_run': 0}}
+    summary, review, _ = _run_search(policy, tmp_path, FakeSearch('0.005'), run_id='budget')
+    assert review['decision'] == 'unsure' and any(f['check'] == 'search_budget' for f in review['findings'])
+    assert summary['search_calls'] == 0 and summary['search_budget_refused'] == 1
+
+
+def test_fact_check_budget_leaves_the_pair_rejected(policy, tmp_path):
+    policy = {**policy, 'fact_check': {**policy['fact_check'], 'max_calls_per_run': 0}}
+    facts = FakeFacts('did_not_happen')
+    summary, review = _run_facts(policy, tmp_path, facts, [divergence(**GAS)], run_id='fbudget')
+    assert review['decision'] == 'rejected' and facts.calls == 0 and summary['fact_check_budget_refused'] == 1
+
+
+def test_zero_needs_the_settled_outcome(policy, tmp_path):
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0'), run_id='z0')
+    est = review['exceptional_risks'][0]['estimate']
+    assert est['estimate'] == 'cannot_estimate' and est['downgraded'] == 'zero without the settled outcome'
+    _, review, _ = _run_search(policy, tmp_path, FakeSearch('0', settled='CF Benchmarks settled at $61.42'), run_id='z1')
+    assert review['exceptional_risks'][0]['estimate']['probability_upper'] == '0'
+
+
+def test_the_ceiling_applies_to_the_total_risk(policy):
+    from match_review.decide import Decision, apply_estimates
+
+    d = Decision(decision='approved_with_exceptional', tier='Minor', eligibility='eligible_capped', reasons=[],
+                 exceptional=[{'situation': s, 'key': s, 'estimate': {'estimate': 'estimated', 'probability_upper': '0.06'}}
+                              for s in ('a', 'b')], size_cap=1000)
+    apply_estimates(d, policy)
+    assert d.decision == 'unsure' and any(r['check'] == 'risk_total' for r in d.reasons)
+
+
+def test_closed_markets_are_not_reviewed():
+    from match_review.run import _open
+
+    closes = KALSHI.markets[0].close_time_ms
+    assert _open(KALSHI, closes - 1) is KALSHI
+    assert _open(KALSHI, closes) is None
+    mixed = KALSHI.model_copy(update={'markets': (KALSHI.markets[0], KALSHI.markets[0].model_copy(
+        update={'market_uid': 'KALSHI:LATER', 'close_time_ms': closes + 10}))})
+    assert [m.market_uid for m in _open(mixed, closes).markets] == ['KALSHI:LATER']
+
