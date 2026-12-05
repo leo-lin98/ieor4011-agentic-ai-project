@@ -48,10 +48,15 @@
   tr.pair { cursor: pointer; } tr.pair:hover td { filter: brightness(1.15); }
   tr.pair.sel td.mid { color: var(--text); }
   /* detail drawer */
-  #drawer { position: fixed; right: 0; top: 0; bottom: 0; width: min(900px, 95vw); background: var(--panel); border-left: 1px solid var(--line); z-index: 10; transform: translateX(100%); transition: transform .15s; overflow: auto; }
-  #drawer.open { transform: none; }
-  #drawer .hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
-  #drawer .hd button { margin-left: auto; }
+  #drawer, #analyst { position: fixed; right: 0; top: 0; bottom: 0; width: min(900px, 95vw); background: var(--panel); border-left: 1px solid var(--line); z-index: 10; transform: translateX(100%); transition: transform .15s; overflow: auto; }
+  #drawer.open, #analyst.open { transform: none; }
+  #drawer .hd, #analyst .hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+  #drawer .hd button, #analyst .hd button { margin-left: auto; }
+  #analyst { left: 0; right: auto; width: min(640px, 95vw); border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
+  #an_q { flex: 1; min-height: 4em; background: #0b0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  #an_out { padding: 0 16px 16px; } #an_out pre { white-space: pre-wrap; margin: 4px 0; }
+  #an_banner { position: fixed; right: 16px; bottom: 16px; z-index: 11; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }  /* above both drawers */
+  #an_banner[hidden] { display: none; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
   .col { padding: 12px 16px; border-right: 1px solid var(--line); }
   .col h3 { margin: 0 0 6px; font-size: 13px; }
@@ -126,8 +131,10 @@
   <h1>Kalshi × Polymarket US</h1>
   <div class="lanes"><button id="lane_sports" class="on" onclick="setLane('sports')">Sports</button><button id="lane_nonsports" onclick="setLane('nonsports')">Non-sports</button></div>
   <div class="tabs" id="tabs"></div>
+  <div class="tabs"><button onclick="openAnalyst()">Analyst</button></div>
   <div class="counts" id="counts"></div>
 </header>
+<div class="bar" id="an_banner" hidden>View set by analyst <button onclick="backToMyView()">Back to my view</button></div>
 
 <section id="v1">
   <div class="bar">
@@ -283,6 +290,12 @@
     <div class="col P" id="d_p"></div>
     <div class="col K" id="d_k"></div>
   </div>
+</div>
+
+<div id="analyst">
+  <div class="hd"><strong>Analyst</strong><span class="muted">read-only · uses OpenAI credit</span><button onclick="closeAnalyst()">close</button></div>
+  <form id="an_form" class="bar"><textarea id="an_q" placeholder="Ask about trades, edges, costs or the pair pipeline"></textarea><button id="an_ask">Ask</button></form>
+  <div id="an_out" class="jd"></div>
 </div>
 
 <script>
@@ -449,7 +462,7 @@ async function toggleJudge(tr) {
 function resetJudge() { for (const id of ["j_source","j_league","j_verdict"]) $(id).value = ""; $("j_q").value = ""; loadJudge(); }
 for (const id of ["j_source","j_league","j_verdict"]) $(id).addEventListener("change", loadJudge);
 $("j_q").addEventListener("input", debounce(loadJudge, 250));
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); closeAnalyst(); } });
 
 // ------------------------------------------------------------ tab 4: live
 const tms = ms => ms == null ? "" : new Date(Number(ms)).toISOString().slice(11, 23);
@@ -741,6 +754,59 @@ async function loadNsFlags() {
     <td class="sub">${ts(f.flagged_ts)}</td><td class="sub">${ts(f.updated_ts)}</td></tr>`).join("")
     || `<tr><td colspan="7" class="muted">no lane flags yet (python -m nonsports.flag after a completed run)</td></tr>`;
 }
+
+// ------------------------------------------------------------ analyst drawer
+let analystPrev = null;  // the user's own view while an analyst view is shown
+function openAnalyst() { $("analyst").classList.add("open"); $("an_q").focus(); }
+function closeAnalyst() { $("analyst").classList.remove("open"); }
+function renderAnalyst(r) {
+  const f = r.finding;
+  const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.join("")}</ul>` : "";
+  return list("Plan", r.plan.map(s => `<li>${esc(s)}</li>`)) +
+    list(`Tool calls (${r.tool_calls.length})`, r.tool_calls.map(c => `<li><span class="mono">${esc(c.id)}</span> <b>${esc(c.name)}</b> <span class="mono">${esc(JSON.stringify(c.arguments))}</span>` +
+      `<details><summary class="sub">result</summary><pre class="mono">${esc(JSON.stringify(c.result, null, 2))}</pre></details></li>`)) +
+    `<p class="sub">Stopped: ${esc(r.stop_reason === "budget" ? "tool-call budget reached" : r.stop_reason)}</p>` +
+    `<h4>Summary</h4><div class="reason">${esc(f.summary)}</div>` +
+    list("Findings", f.findings.map(c => `<li>${esc(c.claim)} <span class="sub mono">[${c.tool_call_ids.map(esc).join(", ")}]</span></li>`)) +
+    list("Open questions", f.open_questions.map(q => `<li>${esc(q)}</li>`)) +
+    (r.view_error ? `<h4>View not applied</h4><p class="sub">${esc(r.view_error)}</p>` : "");
+}
+function showStateView(n) {
+  $("n_run").value = state.run;  // loadNsPairs reads the run picker, not state.run
+  history.replaceState(null, "", state.lane === "nonsports" ? "#nonsports" : location.pathname);
+  tab(n);
+}
+function applyAnalystView(v) {
+  if (!analystPrev) analystPrev = {...state};  // a second answer keeps the user's view, not the first answer's
+  Object.assign(state, {lane: v.lane, sel: v.sel, run: v.run ?? ""});
+  showStateView(v.tab);
+  $("an_banner").hidden = false;
+}
+function backToMyView() {
+  state = {...analystPrev}; analystPrev = null;
+  showStateView(state.tab);
+  $("an_banner").hidden = true;
+}
+$("an_form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const question = $("an_q").value.trim();
+  if (!question) return;
+  $("an_ask").disabled = true;
+  $("an_out").innerHTML = `<p class="muted">investigating…</p>`;
+  try {
+    const response = await fetch("/api/analyst", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question, view: {lane: state.lane, tab: state.tab, sel: state.sel, run: state.run || null}}),
+    });
+    const r = await response.json();
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${r.error || "request failed"}`);
+    $("an_out").innerHTML = renderAnalyst(r);
+    if (r.view_spec) applyAnalystView(r.view_spec);
+  } catch (error) {
+    $("an_out").innerHTML = `<p class="sub">${esc(error.message)}</p>`;
+  }
+  $("an_ask").disabled = false;
+});
 
 if (location.hash === "#nonsports") { state.lane = "nonsports"; state.tab = 8; }
 window.addEventListener("hashchange", () => setLane(location.hash === "#nonsports" ? "nonsports" : "sports"));
