@@ -39,16 +39,37 @@ second_look: true
 
 # Search agent (match_review/search.py): for each exceptional risk, an LLM with web search counts how often it has
 # happened and gives a cautious upper-bound probability over one market's horizon. Searched once per clause and
-# cached. Decision (Riddhi, 2026-12-02): rare_probability 1%; when it cannot be estimated, approve with the cap.
+# cached. Decisions (Riddhi): rare_probability 1%; cannot estimate -> approve with the cap (2026-12-02). Edge-aware
+# (2026-12-04): a risk above 1% and up to max_probability is approved with the cap and its size recorded as risk=<p>;
+# the paper trader fires such a pair only when its edge per contract is above that risk (a 3% risk needs > 3c).
 search:
   enabled: true
-  rare_probability: 0.01            # above this the pair is held (unsure)
+  rare_probability: 0.01            # at or below: no edge condition
+  max_probability: 0.10             # above: the pair is held (unsure)
   cannot_estimate: approve_capped   # approve_capped | hold
   max_age_days: 90                  # re-search a clause after this many days
+  max_calls_per_run: 1000           # budget; past it a risk is not searched and the pair is held (search_budget)
+
+# Ordinary divergences whose trigger could only happen in a period that is over: a web fact check asks whether it
+# happened. All of a pair's such divergences "did not happen" (with a source) -> approved with the cap; else rejected.
+fact_check:
+  enabled: true
+  max_age_days: 90
+  max_calls_per_run: 500            # budget; past it the question is not asked and the pair stays rejected
+  # A divergence is cleared only on evidence from one of these sites (or any .gov, .mil, .int, .edu site).
+  trusted_domains: [aaa.com, imf.org, who.int, lmarena.ai, livebench.ai, cfbenchmarks.com, coinbase.com, kalshi.com,
+                    polymarket.com, reuters.com, apnews.com, bloomberg.com, wsj.com, ft.com, nytimes.com, cnbc.com,
+                    bbc.com, bbc.co.uk, sec.gov, investor.tesla.com, take2games.com, billboard.com, goldenglobes.com,
+                    criticschoice.com, grammy.com]
+
+# Exceptional situations accepted as they are: approved with the cap, no search (decided by Riddhi 2026-12-04).
+accepted:
+  - name: government_shutdown_data_delay
+    pattern: "shut ?down|lapse in appropriations|funding lapse"
 
 # Exceptional situations that are not rare enough to accept: they hold the pair instead.
 watch_list:
-  - name: government_shutdown_data_delay
-    pattern: "shut ?down|lapse in appropriations|funding lapse"
   - name: weather_postponement
-    pattern: "weather|storm|hurricane|snow|rain(?:ed)? out"
+    # a postponement, delay or cancellation caused by weather, in either order; never the source name
+    # "The Weather Company" on its own (it held weather-market pairs whose risk was a data correction)
+    pattern: "(?:postpon|delay|cancel|suspend|rain(?:ed)? out)[^.]{0,80}\\b(?:weather(?! company)|\\w*storms?|hurricanes?|snow\\w*|rain)\\b|\\b(?:weather(?! company)|\\w*storms?|hurricanes?|snow\\w*|rain)\\b[^.]{0,80}(?:postpon|delay|cancel|suspend)"

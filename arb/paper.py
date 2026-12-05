@@ -7,7 +7,8 @@ Rules (agreed 2026-11-25):
   size      joint depth walk (edge.walk), capped at CAP_PER_SIDE dollars of cost per leg per trade and
             PAIR_CAP_PER_SIDE cumulative per pair per leg; never below $0 cash in either account. A flag whose note
             carries cap=<dollars> (nonsports.flag writes it for eligible_capped pairs, e.g. match review's
-            approved_with_exceptional) is held to that amount per leg per trade and cumulative for the pair
+            approved_with_exceptional) is held to that amount per leg per trade and cumulative for the pair;
+            one carrying risk=<p> (0-1) fires only when the edge per contract is above p dollars
   after     the consumed depth is removed from the in-memory books; the same combo cannot fire again until both
             books have changed and COOLDOWN_MS has passed
   accounts  START_CASH per platform; cash -= cost + fee per leg at fire; += $1 x qty on the paying leg at settlement
@@ -57,6 +58,7 @@ def _write_json(path, obj):
 
 
 CAP_NOTE = re.compile(r"(?:^|\s)cap=(\d+(?:\.\d+)?)(?=\s|$)")
+RISK_NOTE = re.compile(r"(?:^|\s)risk=(\d+(?:\.\d+)?)(?=\s|$)")
 
 
 def note_cap(note):
@@ -65,9 +67,15 @@ def note_cap(note):
     return float(m.group(1)) if m else None
 
 
+def note_risk(note):
+    """The chance (0-1) that the legs pay differently, from risk=<p> in the flag note, or None."""
+    m = RISK_NOTE.search(note or "")
+    return float(m.group(1)) if m else None
+
+
 class Pair:
     __slots__ = ("pair_id", "direction", "kalshi_uid", "polyus_uid", "combos", "note", "fee_k", "fee_p", "spent_k", "spent_p",
-                 "size_cap")
+                 "size_cap", "risk")
 
     def __init__(self, flag, fee_k=None, fee_p=None, labels=None):
         self.pair_id = flag["pair_id"]
@@ -75,6 +83,7 @@ class Pair:
         self.kalshi_uid, self.polyus_uid = flag["kalshi_market_uid"], flag["polyus_market_uid"]
         self.note = flag.get("note") or ""
         self.size_cap = note_cap(self.note)       # None: only the engine's caps apply
+        self.risk = note_risk(self.note)          # None: no edge condition
         labels = labels or {}
         self.combos = combos(self.pair_id, self.direction, self.kalshi_uid, self.polyus_uid,
                              kalshi_yes_label=labels.get("kalshi_yes") or "", polyus_yes_label=labels.get("polyus_yes") or "",
@@ -159,6 +168,7 @@ class Engine:
                 old = self.pairs[pid]                       # a re-review can add, change or drop the cap
                 old.note = f.get("note") or ""
                 old.size_cap = note_cap(old.note)
+                old.risk = note_risk(old.note)
                 continue
             p = Pair(f, fee_params.get(f["kalshi_market_uid"]), fee_params.get(f["polyus_market_uid"]), labels.get(pid))
             self.pairs[pid] = p
@@ -254,6 +264,9 @@ class Engine:
                 self._vanish(key, now, "at_confirm")
                 continue
             del self.pending[key]
+            if pair.risk is not None and opp.edge_c <= pair.risk * 100:
+                self.counters["risk_blocked"] += 1      # edge per contract does not cover the chance of losing $1
+                continue
             if opp.skew_ms > self.max_skew:
                 self.counters["skew_rejected"] += 1
                 continue
