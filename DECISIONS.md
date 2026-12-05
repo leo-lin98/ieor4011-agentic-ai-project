@@ -322,6 +322,22 @@ Plan and measurements: `candidates/sports/ONBOARDING_PLAN.md`. Agreed 2026-12-02
 
 ---
 
+## D13. Three paper books: execution realism without touching detection (added 2026-12-05)
+
+Research, audit of the first 1,679 paper trades and the full mechanics: `arb/REALISTIC_ARBITRAGE_SCENERIOS.md`. Agreed 2026-12-05:
+
+1. **The D11.9 book is an upper bound, not an estimate.** 99% of its trades were in play, fired when Kalshi repriced first and the Polymarket US quote lagged (stale-quote sniping). Every fill was assumed at the fire-time book with zero order latency; the same resting Polymarket order was "hit" repeatedly; the cumulative cap reset on every restart and was per pair although both winner markets of a game share one Polymarket market. The Kalshi account bled while the Polymarket account grew because the Kalshi leg was systematically the fresh (fair) price and the Polymarket leg the stale one.
+2. **Delay the order, not the feed.** Realism is modelled on the execution side, with the live books: every fire becomes two independent FOK legs, each arriving after its venue's order latency (plus any exchange hold), filled against the book as it is at arrival or missed. No noise is added to market data.
+3. **Three execution models run side by side on one detection stream** (`arb/execution.py`, `python -m arb --models instant,measured,hold3s`, default all three): `instant` (0 ms, the D11.9 book, `data/paper/`), `measured` (Kalshi 30 ms, Polymarket US 40 ms by default, drawn from `data/arb/latency.json` when `python -m arb latency` has written it; `data/paper/measured/`), `hold3s` (measured plus a 3,000 ms hold on the Polymarket leg, Polymarket global's documented in-play sports rule; `data/paper/hold3s/`). Each model has its own cash, caps, trades, `orders.jsonl` and state. Differences between the books are execution only.
+4. **A stranded leg is hedged, never ignored.** One leg filled and the other missed: the filled leg is bought back on its own venue (the opposite side of the same market, live book) the moment the miss is known; the loss is booked as a trade of kind `hedged`. What the book cannot absorb stays `naked` at its worst case until Kalshi's result settles it. Both legs missed: counted, nothing booked.
+5. **Liquidity is consumed once, per model, without mutating the shared books.** A model remembers what it took per (market, side, price) and subtracts it from later walks until the live level changes or 60 s pass. Detection uses the first model's view, so the same stale quote does not fire twice.
+6. **Caps follow the position:** the $10,000 per-leg cumulative cap is per game (Kalshi event ticker) in the sports lane, per pair in the nonsports lane, and is rebuilt from the trade log at start, so a restart no longer resets it.
+7. **Phase and quote survival are recorded.** Every trade carries `game_start_ms` / `phase` (pre_game, in_play) from the candidate set; every fire writes, per leg, how long the level it would hit kept quoting (`data/paper/survival.jsonl`, censored at 10 s). This is the calibration data for a fill-probability model.
+8. **Dashboard:** Paper and Metrics have an `instant | measured | hold3s` switch, a Fill column (filled / hedged / naked) with arrival times, a strip comparing the three books (locked P&L, fill rate per venue, hedge losses, naked positions, pre-game vs in-play) and, in the headline, trades whose confirm latency exceeded 100 ms (engine starved) are shown separately. `logging.getLogger("httpx")` is at WARNING (the status poll wrote ~250 MB of log a day).
+9. **Not modelled yet, in order:** order-acknowledgement latency from real (unfillable) orders; a live tiny FOK fill per venue to calibrate the fill rate; voids and refunds at settlement; orders in flight are lost on a restart (at most the 3 s hold window).
+
+---
+
 ## Open items (to verify before or during build)
 
 - [x] Polymarket US max page size: 500. The book has an exchange timestamp (`transactTime`). BBO path: `/v1/markets/{slug}/bbo`.

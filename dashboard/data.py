@@ -198,20 +198,21 @@ class Store:
         return d
 
     @staticmethod
-    def paper(limit=500, lane="sports"):
+    def paper(limit=500, lane="sports", model="instant"):
+        """One execution model's book (arb/execution.py): its state and trades, plus the lane's recent edges."""
         import json
 
-        from arb.lane import paper_dir
-        base = paper_dir(lane)
-        out = {"state": None, "trades": [], "edges_recent": []}
+        from arb.lane import MODELS, model_dir, paper_dir
+        base, lane_dir = model_dir(lane, model), paper_dir(lane)
+        out = {"state": None, "trades": [], "edges_recent": [], "model": model, "models": list(MODELS)}
         if (base / "state.json").exists():
             out["state"] = json.loads((base / "state.json").read_text())
         if (base / "trades.jsonl").exists():
             lines = (base / "trades.jsonl").read_text().splitlines()
             out["trades"] = [json.loads(l) for l in lines if l.strip()][::-1][:limit]
             out["trades_total"] = len(lines)
-        if (base / "edges.jsonl").exists():
-            lines = (base / "edges.jsonl").read_text().splitlines()[-2000:]
+        if (lane_dir / "edges.jsonl").exists():
+            lines = (lane_dir / "edges.jsonl").read_text().splitlines()[-2000:]
             out["edges_recent"] = [json.loads(l) for l in lines if l.strip()][::-1][:200]
             out["edges_total"] = len(lines)
         return out

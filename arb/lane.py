@@ -21,8 +21,16 @@ def lane_of(flag_or_source):
     return "nonsports" if str(source or "").startswith(NONSPORTS_SRC) else "sports"
 
 
+MODELS = ("instant", "measured", "hold3s")   # execution models (arb/execution.py); the first owns the lane's folder
+
+
 def paper_dir(lane):
     return LANES[lane]["paper"]
+
+
+def model_dir(lane, model="instant"):
+    """Where one execution model's trades/orders/state live: the lane folder for `instant`, a subfolder otherwise."""
+    return paper_dir(lane) if model == MODELS[0] else paper_dir(lane) / model
 
 
 def live_path(lane):
