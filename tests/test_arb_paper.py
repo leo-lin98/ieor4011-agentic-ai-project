@@ -37,7 +37,11 @@ def test_fire_and_settle_same_direction(env):
     assert t["sum_c"] == 95 and t["locked_pnl"] > 0
     assert eng.cash["KALSHI"] == pytest.approx(100_000 - t["cost_k"] - t["fee_k"])
     assert eng.cash["POLYUS"] == pytest.approx(100_000 - t["cost_p"] - t["fee_p"])
-    assert books.by_uid[K].asks("yes") == [] and books.by_uid[P].asks("no") == []     # depth consumed
+    # depth consumed in the model's view only; the shared live books are untouched (D13)
+    assert eng.ref.view(books.by_uid[K]).asks("yes") == [] and eng.ref.view(books.by_uid[P]).asks("no") == []
+    assert books.by_uid[K].asks("yes") == [(45, 50)] and books.by_uid[P].asks("no") == [(50, 50)]
+    eng.on_book(K); eng.tick()
+    assert len(eng.trades) == 1                                                        # the same quote does not fire twice
     # settle: Kalshi YES wins -> Kalshi leg pays, Polymarket NO leg does not
     eng.settle(K, "yes")
     assert t["status"] == "settled" and t["payout"] == 50 and t["settled_pnl"] == pytest.approx(t["locked_pnl"], abs=1e-6)
