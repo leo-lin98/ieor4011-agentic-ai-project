@@ -3,6 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Protocol
 
+from langfuse import Langfuse, propagate_attributes
 from openai import OpenAI
 from openai.types.shared_params import Reasoning
 from pydantic import ValidationError
@@ -87,15 +88,29 @@ class AnalystModel(Protocol):
 
 
 class OpenAIAnalystModel:
-    """Calls the Responses API with function tools and AnalystAnswer as the structured output. No temperature."""
+    """Calls the Responses API with function tools and AnalystAnswer as the structured output. No temperature.
+    Each call is traced as a Langfuse generation (input, output, model, usage); a rejected response is level ERROR."""
 
-    def __init__(self, client: OpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int):
+    def __init__(self, client: OpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int,
+                 langfuse: Langfuse):
         self._client = client
         self._model = model
         self._effort: ReasoningEffortName = reasoning_effort
         self._max_output_tokens = max_output_tokens
+        self._langfuse = langfuse
 
     def respond(self, input_items: list, tools: list[dict]) -> Turn:
+        with self._langfuse.start_as_current_observation(
+                as_type="generation", name="analyst-turn", model=self._model, input=input_items,
+                model_parameters={"reasoning_effort": self._effort, "max_output_tokens": self._max_output_tokens},
+                metadata={"tools_offered": [t["name"] for t in tools]}) as generation:
+            try:
+                return self._respond(input_items, tools, generation)
+            except InvalidResponseError as exc:
+                generation.update(level="ERROR", status_message=str(exc))
+                raise
+
+    def _respond(self, input_items: list, tools: list[dict], generation) -> Turn:
         try:
             response = self._client.responses.parse(
                 model=self._model,
@@ -107,6 +122,10 @@ class OpenAIAnalystModel:
             )
         except ValidationError as exc:
             raise InvalidResponseError(f"the response does not match the schema: {exc}") from exc
+        usage = response.usage
+        generation.update(output=response.output, usage_details={
+            "input": usage.input_tokens, "output": usage.output_tokens, "total": usage.total_tokens,
+            "output_reasoning": usage.output_tokens_details.reasoning_tokens})
         if response.status == "incomplete":
             reason = response.incomplete_details.reason if response.incomplete_details else None
             raise InvalidResponseError(f"the response is incomplete: {reason}")
@@ -121,8 +140,20 @@ class OpenAIAnalystModel:
         return Turn(calls=calls, answer=response.output_parsed, items=list(response.output))
 
 
-def investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int) -> dict:
-    """Let the model call tools until it answers; return its plan, the tool calls made, the finding and the view."""
+def investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int,
+                langfuse: Langfuse) -> dict:
+    """Let the model call tools until it answers; return its plan, the tool calls made, the finding and the view.
+    Traced as one Langfuse agent observation with a tool observation per call (skipped calls are level WARNING)."""
+    with langfuse.start_as_current_observation(as_type="agent", name="analyst-investigate",
+                                               input={"question": question, "current_view": view}) as root, \
+            propagate_attributes(trace_name="analyst-investigate", tags=["dashboard-analyst"]):
+        out = _investigate(question, view, model, store, max_tool_calls, langfuse)
+        root.update(output=out, metadata={"stop_reason": out["stop_reason"]})
+        return out
+
+
+def _investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int,
+                 langfuse: Langfuse) -> dict:
     items: list = [{"role": "developer", "content": INSTRUCTIONS},
                    {"role": "user", "content": json.dumps({"question": question, "current_view": view})}]
     tool_calls: list[dict] = []
@@ -134,11 +165,15 @@ def investigate(question: str, view: dict, model: AnalystModel, store: Store, ma
         items = items + turn.items
         for call in turn.calls:
             # Calls past the budget still need an output: the API rejects a function_call echoed without one.
-            output = SKIPPED
-            if len(tool_calls) < max_tool_calls:
-                arguments = json.loads(call.arguments)
-                output = run_tool(call.name, arguments, store)
-                tool_calls.append({"id": call.call_id, "name": call.name, "arguments": arguments, "result": output})
+            arguments = json.loads(call.arguments)
+            with langfuse.start_as_current_observation(as_type="tool", name=call.name, input=arguments,
+                                                       metadata={"call_id": call.call_id}) as tool:
+                output = SKIPPED
+                if len(tool_calls) < max_tool_calls:
+                    output = run_tool(call.name, arguments, store)
+                    tool_calls.append({"id": call.call_id, "name": call.name, "arguments": arguments, "result": output})
+                tool.update(output=output, **({"level": "WARNING", "status_message": SKIPPED["error"]}
+                                              if output is SKIPPED else {}))
             items.append({"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(output)})
         if len(tool_calls) >= max_tool_calls:
             items.append({"role": "user", "content": BUDGET_SPENT})

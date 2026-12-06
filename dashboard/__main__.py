@@ -17,6 +17,7 @@ from proposer.llm import InvalidResponseError
 from . import nonsports as NS
 from .analyst import config as analyst_config
 from .analyst.agent import OpenAIAnalystModel, investigate
+from .analyst.trace import langfuse_client
 from .data import Store, records
 from .pipeline import PipelineRuns
 
@@ -198,12 +199,15 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
 
 
 def _analyst(store: Store):
-    """analyst(question, view) for the handler; the OpenAI client is built per call so startup needs no key."""
+    """analyst(question, view) for the handler; the OpenAI client is built per call so startup needs no key.
+    Langfuse is built once here: without its keys it warns at startup and the analyst runs untraced."""
+    langfuse = langfuse_client()
+
     def analyst(question: str, view: dict) -> dict:
         client = openai_client().with_options(timeout=analyst_config.API_TIMEOUT_S)
         model = OpenAIAnalystModel(client, analyst_config.MODEL, analyst_config.REASONING_EFFORT,
-                                   analyst_config.MAX_OUTPUT_TOKENS)
-        return investigate(question, view, model, store, analyst_config.MAX_TOOL_CALLS)
+                                   analyst_config.MAX_OUTPUT_TOKENS, langfuse)
+        return investigate(question, view, model, store, analyst_config.MAX_TOOL_CALLS, langfuse)
     return analyst
 
 

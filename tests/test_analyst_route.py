@@ -177,6 +177,8 @@ def test_analyst_closure_builds_the_model_per_call_from_config(monkeypatch):
         raise SystemExit("no OpenAI key")
 
     monkeypatch.setattr(M, "openai_client", no_key)
+    langfuse = object()
+    monkeypatch.setattr(M, "langfuse_client", lambda: langfuse)
     store = object()
     analyst = M._analyst(store)  # building it must not need a key
     with pytest.raises(SystemExit):
@@ -204,9 +206,10 @@ def test_analyst_closure_builds_the_model_per_call_from_config(monkeypatch):
     monkeypatch.setattr(M, "investigate", fake_investigate)
     assert analyst("why?", VIEW) == {"ok": True}
     assert options == [{"timeout": config.API_TIMEOUT_S}]
-    assert built == [(client, config.MODEL, config.REASONING_EFFORT, config.MAX_OUTPUT_TOKENS)]
-    question, view, model, got_store, budget = ran[0]
+    assert built == [(client, config.MODEL, config.REASONING_EFFORT, config.MAX_OUTPUT_TOKENS, langfuse)]
+    question, view, model, got_store, budget, got_langfuse = ran[0]
     assert (question, view, type(model), got_store, budget) == ("why?", VIEW, FakeModel, store, config.MAX_TOOL_CALLS)
+    assert got_langfuse is langfuse  # one client, built once, traces both the model turns and the loop
 
 
 def test_render_analyst_shows_stop_reason():

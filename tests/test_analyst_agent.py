@@ -4,8 +4,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from langfuse import Langfuse
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 STORE = object()  # run_tool is faked, so the store is only passed through
+LF = Langfuse(tracing_enabled=False)  # tests that do not look at traces
 
 
 def _answer(lane, tab, sel, run):
@@ -99,7 +103,7 @@ def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatc
     t1, t2, t3 = _calls_turn(*calls1), _calls_turn(*calls2), _answer_turn(answer)
     model = ScriptedModel([t1, t2, t3])
 
-    out = investigate("why did T1 lose?", {"lane": "sports", "tab": 1}, model, STORE, 8)
+    out = investigate("why did T1 lose?", {"lane": "sports", "tab": 1}, model, STORE, 8, LF)
 
     assert log == [("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, STORE),
                    ("metrics", {"lane": "sports"}, STORE),
@@ -131,7 +135,7 @@ def test_budget_stops_tool_execution_and_forces_final_answer(monkeypatch):
     answer = _answer("sports", 2, None, None)
     model = LoopingModel(_answer_turn(answer))
 
-    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 3)
+    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 3, LF)
 
     assert len(log) == 3  # turn 2's second call is beyond the budget and is not executed
     assert [t["id"] for t in out["tool_calls"]] == ["c1", "c2", "c3"]
@@ -153,7 +157,7 @@ def test_final_turn_without_answer_raises(monkeypatch, final):
     bad = (_calls_turn(_call("x1", "metrics", {"lane": "sports"})) if final == "still_calls"
            else Turn(calls=[], answer=None, items=[]))
     with pytest.raises(InvalidResponseError):
-        investigate("q", {"lane": "sports", "tab": 1}, LoopingModel(bad), STORE, 2)
+        investigate("q", {"lane": "sports", "tab": 1}, LoopingModel(bad), STORE, 2, LF)
 
 
 @pytest.mark.parametrize("lane,tab,sel,run,ok", [
@@ -172,7 +176,7 @@ def test_view_spec_checked_against_tool_results(monkeypatch, lane, tab, sel, run
                            _calls_turn(_call("c2", "paper_trades", {"lane": lane, "pair_id": None, "status": None})),
                            _answer_turn(answer)])
 
-    out = investigate("q", {"lane": lane, "tab": tab}, model, STORE, 8)
+    out = investigate("q", {"lane": lane, "tab": tab}, model, STORE, 8, LF)
 
     assert _plain(out["finding"]) == answer.finding.model_dump()
     if ok:
@@ -205,7 +209,9 @@ def _fake_client(response):
 
 
 def _response(output, parsed, status, incomplete):
-    return SimpleNamespace(status=status, incomplete_details=incomplete, output=output, output_parsed=parsed)
+    usage = SimpleNamespace(input_tokens=11, output_tokens=7, total_tokens=18,
+                            output_tokens_details=SimpleNamespace(reasoning_tokens=5))
+    return SimpleNamespace(status=status, incomplete_details=incomplete, output=output, output_parsed=parsed, usage=usage)
 
 
 def _fc(call_id, name, arguments):
@@ -225,14 +231,14 @@ def test_openai_model_maps_calls_and_answer_and_sends_expected_params():
 
     client, sent = _fake_client(_response([_fc("c1", "metrics", '{"lane": "sports"}'),
                                            _fc("c2", "funnel", '{"lane": "nonsports", "run": null}')], None, "completed", None))
-    turn = OpenAIAnalystModel(client, "m-1", "low", 123).respond(items, tools)
+    turn = OpenAIAnalystModel(client, "m-1", "low", 123, LF).respond(items, tools)
     assert turn.calls == [ToolCall("c1", "metrics", '{"lane": "sports"}'),
                           ToolCall("c2", "funnel", '{"lane": "nonsports", "run": null}')]
     assert turn.answer is None
 
     answer = _answer("sports", 1, None, None)
     client2, sent2 = _fake_client(_response([_msg(SimpleNamespace(type="output_text", text="{}"))], answer, "completed", None))
-    turn2 = OpenAIAnalystModel(client2, "m-1", "low", 123).respond(items, [])
+    turn2 = OpenAIAnalystModel(client2, "m-1", "low", 123, LF).respond(items, [])
     assert turn2.calls == [] and turn2.answer == answer
 
     kw = sent[0]
@@ -255,7 +261,7 @@ def test_openai_model_rejects_unusable_response(case):
     }[case]
     client, _ = _fake_client(response)
     with pytest.raises(InvalidResponseError):
-        OpenAIAnalystModel(client, "m-1", "low", 123).respond([{"role": "user", "content": "q"}], [])
+        OpenAIAnalystModel(client, "m-1", "low", 123, LF).respond([{"role": "user", "content": "q"}], [])
 
 
 # --- developer tests (implementer-owned, T3b correction round 1) ---
@@ -271,7 +277,7 @@ def test_dev_openai_model_maps_schema_mismatch_to_invalid_response():
 
     client = SimpleNamespace(responses=SimpleNamespace(parse=parse))
     with pytest.raises(InvalidResponseError, match="schema") as info:
-        OpenAIAnalystModel(client, "m-1", "low", 123).respond([{"role": "user", "content": "q"}], [])
+        OpenAIAnalystModel(client, "m-1", "low", 123, LF).respond([{"role": "user", "content": "q"}], [])
     assert isinstance(info.value.__cause__, ValidationError)
 
 
@@ -282,7 +288,7 @@ def test_dev_tool_phase_turn_with_no_calls_and_no_answer_raises(monkeypatch):
     empty = Turn(calls=[], answer=None, items=[])
     model = ScriptedModel([empty, empty, _answer_turn(_answer("sports", 1, None, None))])
     with pytest.raises(InvalidResponseError):
-        investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 8)
+        investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 8, LF)
     assert len(model.received) == 1
 
 
@@ -293,7 +299,7 @@ def test_dev_over_budget_call_gets_skipped_output_and_is_not_listed(monkeypatch)
                                        _call("c2", "metrics", {"lane": "sports"})),
                            _answer_turn(_answer("sports", 1, None, None))])
 
-    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 1)
+    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 1, LF)
 
     assert len(log) == 1
     assert [t["id"] for t in out["tool_calls"]] == ["c1"]
@@ -325,7 +331,7 @@ def test_investigate_builds_charts_from_tool_results(monkeypatch):
     answer = _answer("sports", 5, None, None).model_copy(update={"charts": [good, bad]})
     model = ScriptedModel([_calls_turn(_call("c1", "vanished", {"lane": "sports", "pair_id": None})),
                            _answer_turn(answer)])
-    out = investigate("why do edges vanish?", {}, model, object(), 8)
+    out = investigate("why do edges vanish?", {}, model, object(), 8, LF)
     assert [c["title"] for c in out["charts"]] == ["By stage"]
     assert out["charts"][0]["categories"] == ["before_confirm", "at_confirm"]
     assert len(out["chart_errors"]) == 1 and "Bad" in out["chart_errors"][0]
@@ -335,3 +341,69 @@ def test_instructions_explain_charts():
     from dashboard.analyst.agent import INSTRUCTIONS
     text = INSTRUCTIONS.lower()
     assert "charts" in text and "tool_call_id" in text and "histogram" in text
+
+
+
+# --- Langfuse traces: the real SDK with an in-memory exporter, so nothing leaves the machine ---
+
+@pytest.fixture
+def traced():
+    """(Langfuse client, finished spans getter). A fresh public key per test: Langfuse is a singleton per key."""
+    import uuid
+    exporter = InMemorySpanExporter()
+    lf = Langfuse(public_key=f"pk-test-{uuid.uuid4()}", secret_key="sk-test", base_url="http://127.0.0.1:9",
+                  span_exporter=exporter, tracer_provider=TracerProvider())
+
+    def spans():
+        lf.flush()
+        return {s.name: s for s in exporter.get_finished_spans()}
+    return lf, spans
+
+
+def test_investigate_traces_an_agent_with_tool_children(monkeypatch, traced):
+    from dashboard.analyst.agent import investigate
+    lf, spans = traced
+    _fake_run_tool(monkeypatch, [{"rows": [{"trade_id": "T1"}], "total": 1}])
+    model = ScriptedModel([_calls_turn(_call("c1", "paper_trades", {"lane": "sports", "pair_id": None, "status": None}),
+                                       _call("c2", "metrics", {"lane": "sports"})),
+                           _answer_turn(_answer("sports", 5, "T1", None))])
+    investigate("why did T1 lose?", {"lane": "sports", "tab": 1}, model, STORE, 1, lf)
+    got = spans()
+    root, tool, skipped = got["analyst-investigate"], got["paper_trades"], got["metrics"]
+    assert root.attributes["langfuse.observation.type"] == "agent"
+    assert root.attributes["langfuse.trace.name"] == "analyst-investigate"
+    assert "dashboard-analyst" in root.attributes["langfuse.trace.tags"]
+    assert "why did T1 lose?" in root.attributes["langfuse.observation.input"]
+    assert "T1 lost to fees" in root.attributes["langfuse.observation.output"]
+    assert json.loads(root.attributes["langfuse.observation.metadata.stop_reason"]) == "budget"
+    assert tool.attributes["langfuse.observation.type"] == "tool" and tool.parent.span_id == root.context.span_id
+    assert json.loads(tool.attributes["langfuse.observation.input"]) == {"lane": "sports", "pair_id": None, "status": None}
+    assert json.loads(tool.attributes["langfuse.observation.output"]) == {"rows": [{"trade_id": "T1"}], "total": 1}
+    assert skipped.attributes["langfuse.observation.level"] == "WARNING"
+
+
+def test_openai_model_traces_a_generation_with_model_and_usage(traced):
+    from dashboard.analyst.agent import OpenAIAnalystModel
+    lf, spans = traced
+    client, _ = _fake_client(_response([_fc("c1", "metrics", '{"lane": "sports"}')], None, "completed", None))
+    OpenAIAnalystModel(client, "m-1", "low", 123, lf).respond([{"role": "user", "content": "q"}], [{"name": "metrics"}])
+    gen = spans()["analyst-turn"]
+    assert gen.attributes["langfuse.observation.type"] == "generation"
+    assert gen.attributes["langfuse.observation.model.name"] == "m-1"
+    assert json.loads(gen.attributes["langfuse.observation.usage_details"]) == {"input": 11, "output": 7, "total": 18,
+                                                                                "output_reasoning": 5}
+    assert json.loads(gen.attributes["langfuse.observation.model.parameters"]) == {"reasoning_effort": "low",
+                                                                                   "max_output_tokens": 123}
+    assert '"q"' in gen.attributes["langfuse.observation.input"] and "metrics" in gen.attributes["langfuse.observation.output"]
+
+
+def test_openai_model_marks_a_rejected_response_as_an_error(traced):
+    from dashboard.analyst.agent import OpenAIAnalystModel
+    from proposer.llm import InvalidResponseError
+    lf, spans = traced
+    client, _ = _fake_client(_response([], None, status="incomplete", incomplete=SimpleNamespace(reason="max_output_tokens")))
+    with pytest.raises(InvalidResponseError):
+        OpenAIAnalystModel(client, "m-1", "low", 123, lf).respond([{"role": "user", "content": "q"}], [])
+    gen = spans()["analyst-turn"]
+    assert gen.attributes["langfuse.observation.level"] == "ERROR"
+    assert "max_output_tokens" in gen.attributes["langfuse.observation.status_message"]
