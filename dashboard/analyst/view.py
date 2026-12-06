@@ -25,12 +25,26 @@ class Finding(BaseModel):
     open_questions: list[str]
 
 
+class ChartSpec(BaseModel):
+    """What to plot from one tool result. The server reads the numbers from that result; the model supplies none."""
+
+    mark: Literal["bar", "line", "scatter", "histogram"]
+    tool_call_id: str
+    x: str
+    y: str | None
+    aggregate: Literal["count", "sum", "mean"] | None
+    color: str | None
+    title: str
+    caption: str
+
+
 class AnalystAnswer(BaseModel):
-    """The responses.parse target: the plan followed, the finding, and where to point the dashboard."""
+    """The responses.parse target: the plan followed, the finding, where to point the dashboard, and any charts."""
 
     plan: list[str]
     finding: Finding
     view_spec: ViewSpec
+    charts: list[ChartSpec]
 
 
 class InvalidViewError(ValueError):

@@ -15,6 +15,7 @@ def _answer(lane, tab, sel, run):
         finding=Finding(summary="T1 lost to fees", findings=[Claim(claim="fees 3c", tool_call_ids=["c2"])],
                         open_questions=["resolution mismatch is not in the data"]),
         view_spec=ViewSpec(lane=lane, tab=tab, sel=sel, run=run),
+        charts=[],
     )
 
 
@@ -300,3 +301,37 @@ def test_dev_over_budget_call_gets_skipped_output_and_is_not_listed(monkeypatch)
     c2_outputs = [i for i in final_input if isinstance(i, dict) and i.get("type") == "function_call_output"
                   and i["call_id"] == "c2"]
     assert len(c2_outputs) == 1 and json.loads(c2_outputs[0]["output"]) == SKIPPED
+
+
+def test_instructions_cover_the_three_paper_books():
+    """D13 (arb/REALISTIC_ARBITRAGE_SCENERIOS.md): instant / measured / hold3s, and the tools read only instant."""
+    from dashboard.analyst.agent import INSTRUCTIONS
+    text = INSTRUCTIONS.lower()
+    for book in ("instant", "measured", "hold3s"):
+        assert book in text, book
+    assert "upper bound" in text          # instant is not an estimate of real P&L
+    assert "hedged" in text and "naked" in text
+    assert "only the instant book" in text  # tools cannot read measured/hold3s on this branch
+
+
+def test_investigate_builds_charts_from_tool_results(monkeypatch):
+    from dashboard.analyst.agent import investigate
+    from dashboard.analyst.view import ChartSpec
+    rows = {"rows": [{"stage": "before_confirm", "lived_ms": 12}, {"stage": "at_confirm", "lived_ms": 40}], "total": 2}
+    _fake_run_tool(monkeypatch, [rows])
+    good = ChartSpec(mark="bar", tool_call_id="c1", x="stage", y=None, aggregate="count", color=None,
+                     title="By stage", caption="c")
+    bad = good.model_copy(update={"x": "nope", "title": "Bad"})
+    answer = _answer("sports", 5, None, None).model_copy(update={"charts": [good, bad]})
+    model = ScriptedModel([_calls_turn(_call("c1", "vanished", {"lane": "sports", "pair_id": None})),
+                           _answer_turn(answer)])
+    out = investigate("why do edges vanish?", {}, model, object(), 8)
+    assert [c["title"] for c in out["charts"]] == ["By stage"]
+    assert out["charts"][0]["categories"] == ["before_confirm", "at_confirm"]
+    assert len(out["chart_errors"]) == 1 and "Bad" in out["chart_errors"][0]
+
+
+def test_instructions_explain_charts():
+    from dashboard.analyst.agent import INSTRUCTIONS
+    text = INSTRUCTIONS.lower()
+    assert "charts" in text and "tool_call_id" in text and "histogram" in text

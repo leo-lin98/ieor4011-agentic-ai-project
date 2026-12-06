@@ -53,6 +53,7 @@
   #drawer .hd, #analyst .hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
   #drawer .hd button, #analyst .hd button { margin-left: auto; }
   #analyst { left: 0; right: auto; width: min(640px, 95vw); border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
+  .anchart svg { width: 100%; height: auto; display: block; } .anchart text { fill: var(--muted); font-size: 11px; } .anchart .grid { stroke: var(--line); } .anchart .key { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; } .anchart .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
   #an_q { flex: 1; min-height: 4em; background: #0b0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
   #an_out { padding: 0 16px 16px; } #an_out pre { white-space: pre-wrap; margin: 4px 0; }
   #an_banner { position: fixed; right: 16px; bottom: 16px; z-index: 11; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }  /* above both drawers */
@@ -759,16 +760,59 @@ async function loadNsFlags() {
 let analystPrev = null;  // the user's own view while an analyst view is shown
 function openAnalyst() { $("analyst").classList.add("open"); $("an_q").focus(); }
 function closeAnalyst() { $("analyst").classList.remove("open"); }
+const AN_COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];  // validated on #161b22
+function anChart(c) {
+  const W = 600, H = 230, L = 52, R = 12, T = 10, B = 44, pw = W - L - R, ph = H - T - B;
+  const num = v => String(+(+v).toPrecision(3));
+  const ticks = (lo, hi) => [0, 1, 2, 3, 4].map(i => lo + (hi - lo) * i / 4);
+  let marks = "", xAxis = "", lo, hi;
+  if (c.categories) {
+    const vals = c.series.flatMap(s => s.values);
+    lo = Math.min(0, ...vals); hi = Math.max(0, ...vals); if (hi === lo) hi = lo + 1;
+    const sy = v => T + ph * (hi - v) / (hi - lo), n = c.categories.length, band = pw / n;
+    const bw = Math.min(40, Math.max(1, (band - 4) / c.series.length - 2)), pad = (band - c.series.length * (bw + 2)) / 2;
+    c.series.forEach((s, j) => s.values.forEach((v, i) => {
+      const x = L + i * band + pad + j * (bw + 2), y = sy(v), y0 = sy(0);
+      marks += `<rect x="${x}" y="${Math.min(y, y0)}" width="${bw}" height="${Math.max(Math.abs(y0 - y), 0.5)}" rx="2" fill="${AN_COLORS[j]}"><title>${esc(c.categories[i])} · ${esc(s.name)}: ${num(v)}</title></rect>`;
+    }));
+    const every = Math.ceil(n / 8);
+    c.categories.forEach((cat, i) => { if (i % every === 0) xAxis += `<text x="${L + i * band + band / 2}" y="${H - B + 14}" text-anchor="middle">${esc(String(cat).slice(0, 16))}</text>`; });
+  } else {
+    const pts = c.series.flatMap(s => s.points);
+    let xlo = Math.min(...pts.map(p => p[0])), xhi = Math.max(...pts.map(p => p[0])); if (xhi === xlo) xhi = xlo + 1;
+    lo = Math.min(...pts.map(p => p[1])); hi = Math.max(...pts.map(p => p[1])); if (hi === lo) hi = lo + 1;
+    const sx = v => L + pw * (v - xlo) / (xhi - xlo), sy = v => T + ph * (hi - v) / (hi - lo);
+    c.series.forEach((s, j) => {
+      if (c.mark === "line") marks += `<polyline fill="none" stroke="${AN_COLORS[j]}" stroke-width="2" points="${s.points.map(p => `${sx(p[0])},${sy(p[1])}`).join(" ")}"/>`;
+      marks += s.points.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="${c.mark === "line" ? 3 : 4}" fill="${AN_COLORS[j]}" stroke="var(--panel)" stroke-width="2"><title>${esc(s.name)}: ${esc(c.x)} ${num(p[0])}, ${esc(c.y)} ${num(p[1])}</title></circle>`).join("");
+    });
+    xAxis = ticks(xlo, xhi).map(v => `<text x="${sx(v)}" y="${H - B + 14}" text-anchor="middle">${num(v)}</text>`).join("");
+  }
+  const sy = v => T + ph * (hi - v) / (hi - lo);
+  const yAxis = ticks(lo, hi).map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${num(v)}</text>`).join("");
+  const yName = c.mark === "histogram" ? "count" : c.aggregate && c.aggregate !== "count" ? `${c.aggregate} of ${c.y}` : c.y || "count";
+  const legend = c.series.length > 1 ? `<div class="sub">${c.series.map((s, j) => `<span class="key"><span class="sw" style="background:${AN_COLORS[j]}"></span>${esc(s.name)}</span>`).join("")}</div>` : "";
+  const rows = c.categories ? c.categories.map((cat, i) => `<tr><td>${esc(cat)}</td>${c.series.map(s => `<td>${num(s.values[i])}</td>`).join("")}</tr>`)
+    : c.series.flatMap(s => s.points.map(p => `<tr><td>${esc(s.name)}</td><td>${num(p[0])}</td><td>${num(p[1])}</td></tr>`));
+  const head = c.categories ? `<th>${esc(c.x)}</th>${c.series.map(s => `<th>${esc(s.name)}</th>`).join("")}` : `<th>series</th><th>${esc(c.x)}</th><th>${esc(c.y)}</th>`;
+  return `<div class="anchart"><h4>${esc(c.title)} <span class="sub mono">[${esc(c.tool_call_id)}]</span></h4>${legend}` +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${yAxis}${marks}${xAxis}` +
+    `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.x)}</text><text transform="translate(12 ${T + ph / 2}) rotate(-90)" text-anchor="middle">${esc(yName)}</text></svg>` +
+    `<p class="sub">${esc(c.caption)}${c.note ? ` (${esc(c.note)})` : ""}</p>` +
+    `<details><summary class="sub">table</summary><table class="mono"><tr>${head}</tr>${rows.join("")}</table></details></div>`;
+}
 function renderAnalyst(r) {
   const f = r.finding;
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.join("")}</ul>` : "";
-  return list("Plan", r.plan.map(s => `<li>${esc(s)}</li>`)) +
+  return `<h4>Summary</h4><div class="reason">${esc(f.summary)}</div>` +
+    list("Findings", f.findings.map(c => `<li>${esc(c.claim)} <span class="sub mono">[${c.tool_call_ids.map(esc).join(", ")}]</span></li>`)) +
+    (r.charts || []).map(anChart).join("") +
+    list("Charts not drawn", (r.chart_errors || []).map(e => `<li>${esc(e)}</li>`)) +
+    list("Open questions", f.open_questions.map(q => `<li>${esc(q)}</li>`)) +
+    list("Plan", r.plan.map(s => `<li>${esc(s)}</li>`)) +
     list(`Tool calls (${r.tool_calls.length})`, r.tool_calls.map(c => `<li><span class="mono">${esc(c.id)}</span> <b>${esc(c.name)}</b> <span class="mono">${esc(JSON.stringify(c.arguments))}</span>` +
       `<details><summary class="sub">result</summary><pre class="mono">${esc(JSON.stringify(c.result, null, 2))}</pre></details></li>`)) +
     `<p class="sub">Stopped: ${esc(r.stop_reason === "budget" ? "tool-call budget reached" : r.stop_reason)}</p>` +
-    `<h4>Summary</h4><div class="reason">${esc(f.summary)}</div>` +
-    list("Findings", f.findings.map(c => `<li>${esc(c.claim)} <span class="sub mono">[${c.tool_call_ids.map(esc).join(", ")}]</span></li>`)) +
-    list("Open questions", f.open_questions.map(q => `<li>${esc(q)}</li>`)) +
     (r.view_error ? `<h4>View not applied</h4><p class="sub">${esc(r.view_error)}</p>` : "");
 }
 function showStateView(n) {

@@ -7,6 +7,7 @@ from openai import OpenAI
 from openai.types.shared_params import Reasoning
 from pydantic import ValidationError
 
+from dashboard.analyst.charts import build_charts
 from dashboard.analyst.tools import TOOL_SPECS, run_tool, seen_ids
 from dashboard.analyst.view import TABS, AnalystAnswer, InvalidViewError, ViewSpec, validate_view
 from dashboard.data import Store
@@ -29,10 +30,35 @@ What the data cannot answer. Do not guess; put each one that bears on the questi
 - Rules for old markets: the catalog drops markets not seen for 2 days, so pair_detail may report
   "rules no longer in catalog" for a settled trade.
 
+Three paper books (DECISIONS.md D13). One detection stream feeds three execution models that differ only in how
+orders fill, never in which edges are found:
+- instant: both legs fill at the fire-time book with zero latency. This is an upper bound, not an estimate of real
+  P&L: almost all of its trades are in play and snipe a stale Polymarket US quote right after Kalshi repriced.
+- measured: each leg is an FOK order arriving after a measured latency (about 30 ms Kalshi, 40 ms Polymarket US) and
+  fills against the book at arrival, or misses.
+- hold3s: as measured, plus a 3,000 ms hold on the Polymarket US leg (Polymarket global's in-play sports rule).
+  Expect little or nothing to survive.
+In measured and hold3s a trade is filled (both legs), hedged (one leg missed, the filled leg bought back at a loss)
+or naked (unhedged depth carried at its worst case). Break-even is about an 80% Polymarket fill rate.
+Your tools read only the instant book. When a question is about real or realistic P&L, fill rates, hedged or naked
+trades, or the measured or hold3s books, say that instant is an upper bound, that you cannot see the other two
+books, and point the user to the book switch on the Paper and Metrics tabs; put this in open_questions.
+
 view_spec points the dashboard at what supports your answer:
 - lane is "sports" or "nonsports"; tab must be one of that lane's tab ids: {TABS}.
 - sel is a pair_id or trade_id and run a non-sports run name, each exactly as it appeared in a tool result
   of this investigation; otherwise null.
+
+charts (0 to 3) are drawn in the drawer from your tool results; you never supply numbers. Add one only when the
+shape of the data matters to the answer (a distribution, a comparison across groups, a relationship, a sequence);
+otherwise leave charts empty. Each chart names a tool_call_id and fields of that call's rows (row tools: `rows`;
+funnel: `stages` with fields stage and pairs):
+- bar: x is a category field. aggregate "count" with y null counts rows; "sum" or "mean" needs a numeric y.
+- histogram: x is a numeric field binned into ranges; y and aggregate null.
+- scatter: numeric x and y, one dot per row; aggregate null.
+- line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
+color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
+Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
 """
 SKIPPED = {"error": "not executed: tool-call budget spent"}
 BUDGET_SPENT = ("The tool-call budget is spent; no more tools can be called. Answer now from the results above, "
@@ -124,7 +150,8 @@ def investigate(question: str, view: dict, model: AnalystModel, store: Store, ma
         turn = model.respond(items, TOOL_SPECS)
     answer = turn.answer
     return {"plan": answer.plan, "tool_calls": tool_calls, "finding": answer.finding.model_dump(),
-            "stop_reason": stop_reason, **_checked_view(answer.view_spec, tool_calls)}
+            "stop_reason": stop_reason, **_checked_view(answer.view_spec, tool_calls),
+            **build_charts(answer.charts, tool_calls)}
 
 
 def _checked_view(spec: ViewSpec, tool_calls: list[dict]) -> dict:
