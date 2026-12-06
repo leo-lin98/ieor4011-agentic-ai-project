@@ -156,3 +156,18 @@ def test_risky_pair_fires_only_when_the_edge_beats_the_risk(env):
     _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={}, t=2000)
     eng.on_book(K); eng.tick()
     assert len(eng.trades) == 1
+
+
+def test_edge_above_max_edge_is_skipped_and_logged(env):
+    books, eng = env
+    K, P = "KALSHI:SUSP", "POLYUS:12"
+    eng.set_pairs([{**_flag("ps", "identical", K, P), "note": "elig=eligible max_edge=1"}])   # edge 1.52c after fees
+    assert eng.pairs["ps"].max_edge == 1
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={})
+    eng.on_book(K); eng.tick()
+    assert eng.counters["edge_suspicious"] == 1 and not eng.trades
+    assert (eng.paper / "suspicious.jsonl").exists()
+    eng.set_pairs([{**_flag("ps", "identical", K, P), "note": "elig=eligible max_edge=5"}])
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={}, t=2000)
+    eng.on_book(K); eng.tick()
+    assert len(eng.trades) == 1

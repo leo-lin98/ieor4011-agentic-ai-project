@@ -43,6 +43,10 @@ RUNS = DATA / "non_sports_runs"
 REVIEWED_SOURCE = "rules_review_outcome_verifier"       # verification.outcome.SOURCE (not imported: that module pulls the judge)
 ACTIVE_STATUSES = ("eligible", "eligible_capped")
 MODES = ("strict", "accepted-risk")
+# An edge above this many cents per contract on a non-sports pair is more likely a rule difference the market prices
+# (Panama "above 200" vs "at least 200" at 9 cents, Fed ">25bps" vs "25bps" at 15 cents) than free money: the
+# trader skips it and logs it (arb/paper.py, edge_suspicious).
+MAX_EDGE_C = 5
 MAX_DAYS = 30
 DAY_MS = 86_400_000
 SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "max_risk", "decided_by",
@@ -160,7 +164,8 @@ def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict"):
         category = (k or {}).get("category") or (p or {}).get("category") or rev.get("category") or "?"
         accepted = sorted({f.get("check") for f in rev.get("findings") or [] if f.get("tier") == "Material"}) if mode != "strict" else []
         note = (f"nonsports {str(category).lower().replace(' ', '_')} tier={r.get('judge_verdict')} elig={r['rules_review_status']}"
-                + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" mode={mode} run={Path(run).name}"
+                + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" max_edge={MAX_EDGE_C}"
+                + f" mode={mode} run={Path(run).name}"
                 + (f" accepted_risk={','.join(accepted)}" if accepted else "")
                 + f" | {((k or {}).get('title') or '')[:80]} <> {((p or {}).get('title') or '')[:80]}")
         wanted[r["pair_id"]] = {
