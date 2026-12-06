@@ -1,0 +1,547 @@
+{
+  "version": 1,
+  "source_hashes": {
+    "inputs_sha256": "b1046461ff17cf9a1c846c669b72e9a0cbc8891d1f284077ae309a98b45573dc",
+    "labels_sha256": "a29034bd922ec5afa41f9fe25ac5a04ae86068ebfbf5e151ece63910c94e9622",
+    "predictions_sha256": "6a00cad02a2552d4f13940ff6a24cca2eb9260fce4b4ad5b2890b1a6810069c9"
+  },
+  "reviews": {
+    "KX1SONGJUSTINBIEBER-DEC2726": {
+      "decision": "rejected",
+      "ids": [
+        "588007"
+      ],
+      "notes": "4 day difference means the song could hit the #1 spot in these 4 days while the contract on Kalshi already experied",
+      "reviewed_at": "2026-12-05T02:12:47.215367+00:00"
+    },
+    "KXAFDPERCENT-25-17.45": {
+      "decision": "capped",
+      "ids": [
+        "515897"
+      ],
+      "notes": "While there is a slight gap between 19.9 and 20, the source for Kalshi seems to report the results in 0.1 increments",
+      "reviewed_at": "2026-12-05T02:20:29.142398+00:00"
+    },
+    "KXAIRDROPHYPE-26JAN01": {
+      "decision": "rejected",
+      "ids": [
+        "254468"
+      ],
+      "notes": "The timeframes do not line up and the event can happen at Polymarket after the Kalshi contract closes",
+      "reviewed_at": "2026-12-05T02:21:34.733278+00:00"
+    },
+    "KXAIRDROPMEGA-26FEB01": {
+      "decision": "rejected",
+      "ids": [
+        "556106",
+        "556107",
+        "556108"
+      ],
+      "notes": "The deadlines do not line up and the event can happen after the market on polymarket closes. Similarly the event can happen on kalshi before the June contract on Polymarket closes",
+      "reviewed_at": "2026-12-05T02:23:02.140049+00:00"
+    },
+    "KXALLVOTETG-25": {
+      "decision": "capped",
+      "ids": [
+        "518612"
+      ],
+      "notes": "Kalshi explicitly says a voice vote resolves Yes; Polymarket specifies the first roll-call vote. A voice vote without a roll-call is a potential divergent exceptional scenario",
+      "reviewed_at": "2026-12-05T02:23:29.131677+00:00"
+    },
+    "KXARGENTINAPARTY-LLA": {
+      "decision": "rejected",
+      "ids": [
+        "521932"
+      ],
+      "notes": "Both concern the most seats contested, but Kalshi says all resolve No on a tie and uses official caucus assignments at swearing-in; Polymarket uses alphabetical order and election results. A tie can produce different results. Also, the captured Polymarket market and event descriptions conflict on the no-election deadline and on seats won versus seats held.",
+      "reviewed_at": "2026-12-05T02:25:38.969496+00:00"
+    },
+    "KXBOLIVIARUNOFF-25-SMED": {
+      "decision": "capped",
+      "ids": [
+        "573305"
+      ],
+      "notes": "Both texts ask whether Samuel Doria Medina advances to the presidential runoff. Polymarket explicitly resolves No if the election result is unknown by December 31, 2025; the captured Kalshi text does not specify that fallback.",
+      "reviewed_at": "2026-12-05T02:26:46.276878+00:00"
+    },
+    "KXBOLIVIASENATE-25-LIBRE": {
+      "decision": "capped",
+      "ids": [
+        "567673"
+      ],
+      "notes": "Polymarket awards a tied lead alphabetically. If Libre ties for first and wins that alphabetical tie-break, Polymarket can resolve Yes while the quoted Kalshi condition is not met. Polymarket also has an explicit January 31, 2026 no-vote fallback; the captured Kalshi text does not explain its counterpart.",
+      "reviewed_at": "2026-12-05T02:27:35.525164+00:00"
+    },
+    "KXEOCOUNTDAY1-25JAN20-16": {
+      "decision": "rejected",
+      "ids": [
+        "517888",
+        "517889"
+      ],
+      "notes": "We are only looking for 1 to 1 contract matches. This would require multiple contracts to match",
+      "reviewed_at": "2026-12-05T02:29:23.952810+00:00"
+    },
+    "KXWL-25-CHLOE": {
+      "decision": "rejected",
+      "ids": [
+        "533189"
+      ],
+      "notes": "Kalshi asks whether Chloe dies in the season 3 finale; Polymarket asks whether she dies at any point in season 3. If she dies in an earlier episode, Polymarket can resolve Yes while Kalshi resolves No. Could be relevant once only the season finale is left",
+      "reviewed_at": "2026-12-05T02:30:29.112975+00:00"
+    },
+    "KXAIRDROPPUMPFUN-25DEC01": {
+      "decision": "rejected",
+      "ids": [
+        "549617",
+        "549618",
+        "561699",
+        "561700",
+        "567468",
+        "567469"
+      ],
+      "notes": "The timeframes do not line up",
+      "reviewed_at": "2026-12-05T02:37:22.270547+00:00"
+    },
+    "KXAOCENDORSE-25-JJON": {
+      "decision": "rejected",
+      "ids": [
+        "546086",
+        "546087",
+        "546088",
+        "546089",
+        "546090"
+      ],
+      "notes": "There is a timing difference",
+      "reviewed_at": "2026-12-05T02:42:05.646836+00:00"
+    },
+    "KXBOLIVIAFIRSTROUND-25-JQUI": {
+      "decision": "capped",
+      "ids": [
+        "563719"
+      ],
+      "notes": "The supplied rules are not fully identical: Polymarket specifies valid votes and has an explicit deadline outcome, while the Kalshi rules supplied here do not specify a valid-vote denominator or corresponding deadline. ",
+      "reviewed_at": "2026-12-05T02:46:58.244916+00:00"
+    },
+    "KXBTCMAX100INAUG-25-JAN19-99999.99": {
+      "decision": "capped",
+      "ids": [
+        "518182"
+      ],
+      "notes": "The candidate covers the same Bitcoin $100,000-before-inauguration event, but its YES condition is not identical to Kalshi's. Polymarket uses a Binance one-minute candle high; Kalshi uses a trimmed average of CF Benchmarks' index values over a sixty-second period. Those measures and sources can produce different YES outcomes, so the match is capped for this identified divergence.",
+      "reviewed_at": "2026-12-05T02:47:33.995394+00:00"
+    },
+    "KXBTCMAX150-25-DEC31-149999.99": {
+      "decision": "capped",
+      "ids": [
+        "573656"
+      ],
+      "notes": "Kalshi uses a CF Benchmarks index averaged over a trimmed 60-second period and a strict threshold; Polymarket uses the high of any Binance one-minute candle and an inclusive threshold. Those rule differences could produce different YES outcomes, so this is capped rather than an exact match.",
+      "reviewed_at": "2026-12-05T02:48:10.359203+00:00"
+    },
+    "KXBTCMENTIONVANCE-25MAY28-HAR": {
+      "decision": "rejected",
+      "ids": [
+        "544998",
+        "544999",
+        "545000",
+        "545001",
+        "545002",
+        "545003",
+        "545004",
+        "545005",
+        "545006",
+        "545007",
+        "545008",
+        "545009",
+        "545010",
+        "545011",
+        "545012",
+        "545013",
+        "545014",
+        "545015",
+        "545016"
+      ],
+      "notes": "Word checked 'Harris' does not match across Kalshi and Polymarket",
+      "reviewed_at": "2026-12-05T02:49:25.446865+00:00"
+    },
+    "KXCABOUT-29-SB": {
+      "decision": "rejected",
+      "ids": [
+        "564396"
+      ],
+      "notes": "If Bessent is first among Polymarket’s listed individuals during 2025, that candidate resolves Yes. But a departure outside 2025, or an earlier departure by someone included in only one market’s Cabinet definition, could produce different outcomes. The supplied rules do not establish whether any such scenario occurred.",
+      "reviewed_at": "2026-12-05T02:51:26.561332+00:00"
+    },
+    "KXCANADAPM-45-BQ": {
+      "decision": "rejected",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Multiple contracts needed to form equivalent contract",
+      "reviewed_at": "2026-12-05T02:52:52.609858+00:00"
+    },
+    "KXCANCONSEATS-25-109.5": {
+      "decision": "capped",
+      "ids": [
+        "528703"
+      ],
+      "notes": "If the election results are available in the ordinary course, YES corresponds to the same 100–119-seat range in both markets. If the Polymarket results-unknown-by-deadline condition applies, its fallback could differ from Kalshi’s resolution.",
+      "reviewed_at": "2026-12-05T02:53:42.110265+00:00"
+    },
+    "KXCANCONSEATS-25-144.5": {
+      "decision": "capped",
+      "ids": [
+        "528705"
+      ],
+      "notes": "If the results are known, both markets’ YES outcomes correspond to 140–149 Conservative seats. If results are not known by Polymarket’s deadline, that market resolves 50-50; the supplied Kalshi rules do not specify the corresponding outcome.",
+      "reviewed_at": "2026-12-05T02:53:59.176512+00:00"
+    },
+    "KXCANCONSEATS-25-154.5": {
+      "decision": "capped",
+      "ids": [
+        "528706"
+      ],
+      "notes": "If the results are known, both markets’ YES outcomes correspond to 150–159 Conservative seats. If results are not known by Polymarket’s deadline, that market resolves 50-50; the supplied Kalshi rules do not specify the corresponding outcome.",
+      "reviewed_at": "2026-12-05T02:54:32.190202+00:00"
+    },
+    "KXCANGREENSEATS-25-0.0": {
+      "decision": "capped",
+      "ids": [
+        "529258"
+      ],
+      "notes": "The same election yields zero Green Party seats and results are known in time: both markets’ YES conditions align. If results are still unknown at Polymarket’s stated deadline, its 50-50 fallback may differ from the Kalshi settlement.",
+      "reviewed_at": "2026-12-05T02:54:55.693977+00:00"
+    },
+    "KXAOCENDORSE-25-BLAN": {
+      "decision": "rejected",
+      "ids": [
+        "546087"
+      ],
+      "notes": "Different timelines allow for different outcomes",
+      "reviewed_at": "2026-12-05T23:09:34.111465+00:00"
+    },
+    "KXCABOUT-29-TG": {
+      "decision": "rejected",
+      "ids": [
+        "564412"
+      ],
+      "notes": "Different timings for the contracts can lead to different results",
+      "reviewed_at": "2026-12-05T23:16:25.884737+00:00"
+    },
+    "KXCANADAPM-45-L": {
+      "decision": "rejected",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Requires purchasing multiple contracts in order to create the same outcome",
+      "reviewed_at": "2026-12-05T23:17:33.118521+00:00"
+    },
+    "KXCANLIBSEATS-25-109.5": {
+      "decision": "capped",
+      "ids": [
+        "528921"
+      ],
+      "notes": "Outcome match but polymarket could resolve to 50/50 in case the result is not known by 31st December 2025",
+      "reviewed_at": "2026-12-05T23:18:54.735350+00:00"
+    },
+    "KXCANADAPM-45-P": {
+      "decision": "rejected",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Need to combine multiple in order to create a matching outcome",
+      "reviewed_at": "2026-12-05T23:22:45.947899+00:00"
+    },
+    "KXCANLIBSEATS-25-210": {
+      "decision": "capped",
+      "ids": [
+        "528929"
+      ],
+      "notes": "Polymarket specifies a 50-50 resolution if results are not known by December 31, 2025, while the supplied Kalshi rules provide no equivalent fallback.",
+      "reviewed_at": "2026-12-05T23:23:50.083518+00:00"
+    },
+    "KXCANNDPSEATS-25-12.5": {
+      "decision": "capped",
+      "ids": [
+        "529252"
+      ],
+      "notes": "If the NDP wins 10 to 15 seats and the results are known by the Polymarket deadline, YES corresponds on both markets. If results are still unknown by that deadline, Polymarket's stated 50-50 fallback may diverge from Kalshi's stated close-after-all-seats-called procedure.",
+      "reviewed_at": "2026-12-05T23:25:10.996365+00:00"
+    },
+    "KXNYCMAYOR2ND-25-ZMAM": {
+      "decision": "match",
+      "ids": [
+        "551980"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-05T23:26:23.731424+00:00"
+    },
+    "KXNEXTDEF-29-SFEI": {
+      "decision": "rejected",
+      "ids": [
+        "513091",
+        "513092",
+        "513093",
+        "513094",
+        "513095",
+        "513096",
+        "513097",
+        "513098",
+        "513099",
+        "513100",
+        "513102",
+        "513103"
+      ],
+      "notes": "None match the Kalshi contract",
+      "reviewed_at": "2026-12-05T23:27:19.400575+00:00"
+    },
+    "KXNEWPOPE-70-PPAR": {
+      "decision": "rejected",
+      "ids": [
+        "524996"
+      ],
+      "notes": "Were released at different times and concerned different elections. Because of their different deadlines, they could lead to different outcomes",
+      "reviewed_at": "2026-12-05T23:33:17.294707+00:00"
+    },
+    "KXNEWPOPE-70-MZUP": {
+      "decision": "rejected",
+      "ids": [
+        "524995",
+        "524996",
+        "524997",
+        "524998",
+        "524999",
+        "525000",
+        "525001",
+        "525002",
+        "525003",
+        "525004",
+        "525005",
+        "525006",
+        "525007",
+        "525008",
+        "525009",
+        "525010",
+        "525011",
+        "525012",
+        "525013",
+        "525014",
+        "525015",
+        "525016",
+        "525017",
+        "525018",
+        "525019",
+        "525023"
+      ],
+      "notes": "Their different deadlines can lead to different results. They were also released at different times and concerned different elections",
+      "reviewed_at": "2026-12-05T23:34:43.189370+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-64": {
+      "decision": "rejected",
+      "ids": [
+        "570092",
+        "570093",
+        "570094",
+        "570095",
+        "570096"
+      ],
+      "notes": "Multiple contracts needed to replicate outcomes",
+      "reviewed_at": "2026-12-05T23:35:51.654501+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-89": {
+      "decision": "capped",
+      "ids": [
+        "570096"
+      ],
+      "notes": "Different evaluation times could potentially lead to different results. The actual chance of this happening needs to be evaluated",
+      "reviewed_at": "2026-12-05T23:37:44.231565+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-94": {
+      "decision": "capped",
+      "ids": [
+        "570096"
+      ],
+      "notes": "Only work in one direction and the actual time the score is measured is different - need to evaluate how likely it is to change in these 2 hours",
+      "reviewed_at": "2026-12-05T23:45:03.182034+00:00"
+    },
+    "KXINAUG-25-CS": {
+      "decision": "rejected",
+      "ids": [
+        "510893",
+        "512226",
+        "512227",
+        "512228",
+        "512229",
+        "512230",
+        "512231",
+        "512235",
+        "512236",
+        "512237",
+        "515473",
+        "515489",
+        "515512",
+        "515513",
+        "515762",
+        "515763",
+        "515764",
+        "516951",
+        "516952",
+        "516953",
+        "517036",
+        "517694",
+        "518371",
+        "518939",
+        "518940",
+        "518947",
+        "518948",
+        "518949",
+        "518950",
+        "518951",
+        "519009"
+      ],
+      "notes": "None of them mention Chuck Schumer",
+      "reviewed_at": "2026-12-05T23:47:12.754087+00:00"
+    },
+    "KXINAUG-25-EM": {
+      "decision": "match",
+      "ids": [
+        "515763"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-05T23:48:18.477046+00:00"
+    },
+    "KXINAUG-25-MO": {
+      "decision": "match",
+      "ids": [
+        "512236"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-05T23:48:36.999003+00:00"
+    },
+    "KXINAUG-25-XJ": {
+      "decision": "match",
+      "ids": [
+        "515473"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-05T23:49:23.276318+00:00"
+    },
+    "KXCRITICSFOREIGN-25-EP": {
+      "decision": "capped",
+      "ids": [
+        "521864"
+      ],
+      "notes": "If there is a tie or no winner, Polymarket uses alphabetical order. Probably unlikely",
+      "reviewed_at": "2026-12-05T23:59:31.849559+00:00"
+    },
+    "KXCRITICSFOREIGN-25-F": {
+      "decision": "capped",
+      "ids": [
+        "521865"
+      ],
+      "notes": "Might diverge in case there is no winner or a tie",
+      "reviewed_at": "2026-12-06T00:00:04.859860+00:00"
+    },
+    "KXCRITICSFOREIGN-25-GT": {
+      "decision": "rejected",
+      "ids": [
+        "521863",
+        "521864",
+        "521865",
+        "521866",
+        "521867",
+        "521868"
+      ],
+      "notes": "No matching contract",
+      "reviewed_at": "2026-12-06T00:00:40.981871+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-32.0": {
+      "decision": "rejected",
+      "ids": [
+        "519254",
+        "519255",
+        "519256",
+        "519257"
+      ],
+      "notes": "Not equivalent",
+      "reviewed_at": "2026-12-06T00:09:01.861079+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-37.0": {
+      "decision": "rejected",
+      "ids": [
+        "519254",
+        "519255",
+        "519256",
+        "519257"
+      ],
+      "notes": "None match",
+      "reviewed_at": "2026-12-06T00:09:21.152489+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-47.0": {
+      "decision": "rejected",
+      "ids": [
+        "519254",
+        "519255",
+        "519256",
+        "519257"
+      ],
+      "notes": "None match",
+      "reviewed_at": "2026-12-06T00:09:38.925956+00:00"
+    },
+    "KXEOCOUNTDAY2-25JAN21-3.0": {
+      "decision": "rejected",
+      "ids": [
+        "519391",
+        "519392",
+        "519393",
+        "519394",
+        "519395"
+      ],
+      "notes": "Multiple contracts needed to find match",
+      "reviewed_at": "2026-12-06T00:10:07.645155+00:00"
+    },
+    "KXEOCOUNTDAY3-25JAN22-4.0": {
+      "decision": "rejected",
+      "ids": [
+        "519413",
+        "519414",
+        "519415",
+        "519416",
+        "519417"
+      ],
+      "notes": "Multiple contracts needed",
+      "reviewed_at": "2026-12-06T00:11:02.230827+00:00"
+    },
+    "KXESPYTENNIS-25-TIE": {
+      "decision": "rejected",
+      "ids": [
+        "563866",
+        "563867",
+        "563868",
+        "563869"
+      ],
+      "notes": "No matching contract",
+      "reviewed_at": "2026-12-06T00:11:48.877093+00:00"
+    },
+    "KXESPYSOCCER-25-LAM": {
+      "decision": "capped",
+      "ids": [
+        "563859"
+      ],
+      "notes": "Kalshi does not specify what happens if it is cancelled or postponed",
+      "reviewed_at": "2026-12-06T00:12:54.614850+00:00"
+    }
+  }
+}
