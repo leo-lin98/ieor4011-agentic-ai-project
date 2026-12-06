@@ -6,9 +6,45 @@ from unittest.mock import patch
 
 from evaluation.historical import __main__ as h
 from evaluation.historical.model import model_input
+from evaluation.historical.review_ui import ReviewStore
+from evaluation.historical.suggestions import validate
 
 
 class HistoricalEvaluationTests(unittest.TestCase):
+    def test_suggestion_quotes_and_candidate_validation(self):
+        case = {'kalshi_event': {'markets': [{'rules': 'Kalshi rule'}]},
+                'polymarket_candidate_set': {'markets': [{'market_uid': '1', 'rules': 'Poly rule'}]}}
+        obj = {'decision': 'capped', 'ids': ['1'], 'rationale': 'A difference', 'scenario': 'A tie',
+               'uncertainty': '', 'kalshi_excerpt': 'Kalshi rule',
+               'polymarket_excerpts': [{'id': '1', 'quote': 'Poly rule'}]}
+        self.assertEqual(validate(obj, case), obj)
+        for field, value in [('ids', ['2']), ('kalshi_excerpt', 'Invented'), ('scenario', '')]:
+            bad = dict(obj, **{field: value})
+            with self.assertRaises(ValueError): validate(bad, case)
+        bad = dict(obj, polymarket_excerpts=[{'id': '1', 'quote': 'Invented'}])
+        with self.assertRaises(ValueError): validate(bad, case)
+        self.assertEqual(validate(dict(obj, decision='no_match', ids=[]), case)['decision'], 'no_match')
+
+    def test_risk_review_preserves_original_and_validates_sets(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            case = {'ticker': 'T', 'input': {'polymarket_candidate_set': {'markets': [
+                {'market_uid': '1'}, {'market_uid': '2'}]}}}
+            for name, value in [('model-inputs.json', [case]), ('labels.json', {'T': ['1']}),
+                                ('predictions.json', {'predictions': []})]:
+                (root / name).write_text(json.dumps(value))
+            store = ReviewStore(root, root / 'predictions.json', root / 'reviews.json')
+            for decision in ('match', 'capped', 'rejected'):
+                with self.assertRaises(ValueError):
+                    store.save({'ticker': 'T', 'decision': decision, 'ids': [], 'notes': ''})
+            saved = store.save({'ticker': 'T', 'decision': 'capped', 'ids': ['1', '2'], 'notes': 'Boundary differs'})
+            self.assertEqual(saved['ids'], ['1', '2'])
+            with self.assertRaises(ValueError):
+                store.save({'ticker': 'T', 'decision': 'no_match', 'ids': ['1'], 'notes': ''})
+            store.save({'ticker': 'T', 'decision': 'unsure', 'ids': [], 'notes': 'Missing rules'})
+            self.assertEqual(json.loads((root / 'labels.json').read_text()), {'T': ['1']})
+            self.assertEqual(ReviewStore(root, root / 'predictions.json', root / 'reviews.json').reviews['T']['decision'], 'unsure')
+
     def test_exact_sets_empty_multileg_and_failure(self):
         cases = [{'ticker': 'a', 'candidates': [{'id': '1'}, {'id': '2'}]},
                  {'ticker': 'b', 'candidates': []}, {'ticker': 'c', 'candidates': []}]

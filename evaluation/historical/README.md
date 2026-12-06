@@ -46,6 +46,18 @@ Kalshi events are fetched by their returned event ticker; Polymarket parent even
 
 ## Predictions and scoring
 
+### Draft rule-risk suggestions
+
+The independent suggestion prompt assesses the supplied candidate set against the original label; it does not alter the existing matcher or original labels. It returns a draft decision, rationale, divergence scenario, uncertainty, and verbatim rule excerpts. Excerpts and candidate IDs are checked against the frozen input, but the reasoning and completeness still require human review. Failed or invalid results are saved as failures and retried on a later run. Inputs, labels, prompt, model, response IDs and token usage are recorded; a changed input or model requires a new output file. Captured rules may postdate the historical labels.
+
+With `OPENAI_API_KEY` in the environment, run a small pilot (this makes paid model calls):
+
+```bash
+python -m evaluation.historical.suggestions --model MODEL --limit 10
+```
+
+Omit `--limit` to continue through the remaining cases; successful drafts are reused. Use `--output PATH` for a separate run. The review interface automatically loads `work/risk-suggestions.json` and the manual pilot notes. Filter by **Cases with suggestions** to inspect them. They remain drafts; save your own decision separately. To use another suggestion file, start the interface with `--suggestions PATH`.
+
 ### Hand review labels
 
 Start the local review interface from the repository root (no model calls or extra packages):
@@ -54,9 +66,9 @@ Start the local review interface from the repository root (no model calls or ext
 python -m evaluation.historical.review_ui
 ```
 
-Open the address printed in the terminal (normally http://127.0.0.1:8765; if that port is busy, an available port is chosen). The default view shows disagreements and abstentions; use the filter to review all cases or sample agreements. Select a case, expand candidate rules, and record your decision, any relevant candidate IDs, and your reasoning or evidence. You can hide the model answer while reviewing. Saved decisions are written immediately to ignored `work/label-reviews.json`; the original labels and predictions are never changed. The review file records hashes of the input, label, and prediction files, and the interface refuses to reuse it if those sources change. Stop the server with Ctrl+C. Use one review server at a time so separate instances do not overwrite each other's changes.
+Open the address printed in the terminal (normally http://127.0.0.1:8765; if that port is busy, an available port is chosen). The default view shows disagreements and abstentions; use the filter to review all cases or sample agreements. Select a case, expand candidate rules, and record your decision, any relevant candidate IDs, and your reasoning or evidence. You can hide the model answer while reviewing. Saved decisions are written immediately to ignored `work/risk-label-reviews.json`; the original labels and predictions are never changed. The review file records hashes of the input, label, and prediction files, and the interface refuses to reuse it if those sources change. Stop the server with Ctrl+C. Use one review server at a time so separate instances do not overwrite each other's changes.
 
-The decision describes the relationship to the selected candidates: same YES outcome, opposite YES/NO, partial/approximate, no match, or uncertain. Multiple selected candidates may form a set; explain its interpretation in the notes. A saved review is a separate annotation and does not automatically modify the benchmark or its accuracy. Review against archived rules where possible: the API captures can postdate the original labels. To use another run or output file, pass `--predictions PATH` or `--output PATH`; `--port` changes the local port.
+The decision describes the selected candidate set: match (equivalent outcomes), capped (an exceptional rule difference), rejected (an ordinary-outcome difference), unsure (insufficient evidence), or no candidate found. Capped is a review category, not a trading authorization. Predictions suggest candidate IDs only; they are not risk classifications. Examine every supplied candidate before recording no candidate found. Describe the decisive rules and a concrete divergence scenario in the notes. Multiple selected candidates may form a set; explain its interpretation in the notes. A saved review is a separate annotation and does not automatically modify the benchmark or its accuracy. Review against archived rules where possible: the API captures can postdate the original labels. To use another run or output file, pass `--predictions PATH` or `--output PATH`; `--port` changes the local port.
 
 To inspect exactly the model inputs produced from the current frozen fixture, without labels or predictions:
 
