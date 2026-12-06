@@ -1,7 +1,8 @@
 """Code checks and the decision for one tradeable pair (one Kalshi leg, one Polymarket US leg).
 
 rejected  any ordinary divergence; thresholds or dates that differ (compared in code from the readings)
-unsure    the YES side is not stated; a threshold on one side only, or a date on one side only unless timing is the same; different units; a watch-listed
+unsure    a reading reports a text problem (title and rules disagree, or a garbled rule); the YES side is not stated;
+          a threshold on one side only, or a date on one side only unless timing is the same; different units; a watch-listed
           exceptional situation; a core checklist topic marked "different" with no divergence explaining it;
           a basket (not tradeable as a pair)
 approved  otherwise; with exceptional divergences it is approved_with_exceptional (capped), and each
@@ -66,6 +67,16 @@ def _yes_set(reading: MarketReading) -> tuple:
             Operator.eq: (v, True, v, True)}[reading.threshold_operator]
 
 
+def _whole(s: tuple) -> tuple:
+    """For whole-number counts, strict integer bounds become inclusive ones: "> 5" is ">= 6", "< 6" is "<= 5"."""
+    lo, lo_inc, hi, hi_inc = s
+    if lo is not None and not lo_inc and lo == lo.to_integral_value():
+        lo, lo_inc = lo + 1, True
+    if hi is not None and not hi_inc and hi == hi.to_integral_value():
+        hi, hi_inc = hi - 1, True
+    return (lo, lo_inc, hi, hi_inc)
+
+
 def _complement(s: tuple) -> tuple | None:
     lo, lo_inc, hi, hi_inc = s
     if hi is None:
@@ -83,6 +94,10 @@ def _compare_thresholds(k: MarketReading, p: MarketReading, relationship: Relati
         if ps is None:
             return 'different'
     if ks == ps:
+        return 'same'
+    # Whole-number counts only ever make two sets the same ("> 5" and ">= 6"); they never turn a boundary difference
+    # ("> 200" vs ">= 200", which differ at exactly 200) into a larger one.
+    if k.whole_numbers and p.whole_numbers and _whole(ks) == _whole(ps):
         return 'same'
     (klo, _, khi, _), (plo, _, phi, _) = ks, ps
     if (klo is None) != (plo is None) or (khi is None) != (phi is None):
@@ -117,6 +132,12 @@ def apply_estimates(decision: Decision, policy: dict) -> Decision:
             continue
         if found.get('budget_exhausted'):
             hold(decision, policy, 'search_budget', f"{risk['situation']} (not searched: the run's search budget is used up)", risk['key'])
+        elif found.get('mismatch'):
+            hold(decision, policy, 'search_mismatch', f"{risk['situation']} (the search estimated another situation: "
+                                                      f"{', '.join(found['mismatch'])} not in its question)", risk['key'])
+        elif found.get('period_underway'):
+            hold(decision, policy, 'search_period_underway', f"{risk['situation']} (the period has started and its data "
+                                                             f"so far was not found; searched again next run)", risk['key'])
         elif found['estimate'] == 'estimated':
             p = Decimal(found['probability_upper'])
             if p > rule['max_probability']:
@@ -180,6 +201,11 @@ def decide(match: MatchReview, readings: dict[str, MarketReading], sentence_inde
                                                               f'(marked different, but no divergence explains it)')
         if answer.topic.value == 'yes_side' and answer.answer is Answer.not_stated:
             reason(holding, 'yes_side_not_stated', 'The rules do not state which outcome pays YES on both venues')
+
+    for uid in (*match.kalshi_legs, *match.polyus_legs):
+        problem = readings[uid].text_problem if uid in readings else None
+        if problem:
+            reason(holding, 'text_problem', f'{uid}: {problem}')
 
     k = readings.get(match.kalshi_legs[0]) if len(match.kalshi_legs) == 1 else None
     p = readings.get(match.polyus_legs[0]) if len(match.polyus_legs) == 1 else None

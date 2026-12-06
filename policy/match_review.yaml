@@ -48,7 +48,7 @@ search:
   max_probability: 0.10             # above: the pair is held (unsure)
   cannot_estimate: approve_capped   # approve_capped | hold
   max_age_days: 90                  # re-search a clause after this many days
-  max_calls_per_run: 1000           # budget; past it a risk is not searched and the pair is held (search_budget)
+  max_calls_per_run: 2500           # budget (per strike since 2026-12-06); past it a risk is not searched and the pair is held (search_budget)
 
 # Ordinary divergences whose trigger could only happen in a period that is over: a web fact check asks whether it
 # happened. All of a pair's such divergences "did not happen" (with a source) -> approved with the cap; else rejected.

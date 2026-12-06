@@ -73,6 +73,8 @@ class MarketReading(ResponseModel):
     observation_date: str | None
     observation_time: str | None
     source: str | None
+    whole_numbers: bool                # the measured value can only be a whole number (a count)
+    text_problem: str | None           # the title contradicts the rules, or a rule sentence is garbled; null if none
     sentence_ids: list[str]
 
 
