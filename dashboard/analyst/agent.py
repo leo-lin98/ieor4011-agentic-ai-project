@@ -19,6 +19,8 @@ question about paper trades, edges, costs and the pair pipeline by calling the t
 
 Evidence:
 - Every number you state must come from a tool result. Each claim lists the tool_call_ids that support it.
+- Each tool result arrives as {{"tool_call_id": "t1", "result": ...}}. Cite and chart with that id exactly (t1, t2,
+  ...); never invent an id or use the API's call ids.
 - Row tools return rows newest first, capped, with `total` = the uncut row count. When `total` exceeds the rows
   returned, say that rows were cut and that your claim covers only the returned rows.
 - Write `plan` as the steps you actually followed.
@@ -60,6 +62,8 @@ funnel: `stages` with fields stage and pairs):
 - line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
 color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
 Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
+metrics returns totals only, with no rows to chart. For questions about trading performance, also call paper_trades
+and chart from its rows: for example locked_pnl summed by pair_id, or locked_pnl over fired_ms as a line.
 """
 SKIPPED = {"error": "not executed: tool-call budget spent"}
 BUDGET_SPENT = ("The tool-call budget is spent; no more tools can be called. Answer now from the results above, "
@@ -165,13 +169,16 @@ def _investigate(question: str, view: dict, model: AnalystModel, store: Store, m
         items = items + turn.items
         for call in turn.calls:
             # Calls past the budget still need an output: the API rejects a function_call echoed without one.
+            # Models do not copy the API's long call ids back reliably, so results carry a short id to cite.
             arguments = json.loads(call.arguments)
+            tool_id = f"t{len(tool_calls) + 1}"
             with langfuse.start_as_current_observation(as_type="tool", name=call.name, input=arguments,
                                                        metadata={"call_id": call.call_id}) as tool:
                 output = SKIPPED
                 if len(tool_calls) < max_tool_calls:
-                    output = run_tool(call.name, arguments, store)
-                    tool_calls.append({"id": call.call_id, "name": call.name, "arguments": arguments, "result": output})
+                    result = run_tool(call.name, arguments, store)
+                    tool_calls.append({"id": tool_id, "name": call.name, "arguments": arguments, "result": result})
+                    output = {"tool_call_id": tool_id, "result": result}
                 tool.update(output=output, **({"level": "WARNING", "status_message": SKIPPED["error"]}
                                               if output is SKIPPED else {}))
             items.append({"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(output)})

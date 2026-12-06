@@ -118,7 +118,7 @@ def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatc
         outputs = [i for i in inp if isinstance(i, dict) and i.get("type") == "function_call_output"]
         by_id = {o["call_id"]: o["output"] for o in outputs}
         for c, r in zip(calls, res):
-            assert _args(by_id[c.call_id]) == r
+            assert _args(by_id[c.call_id])["result"] == r
     assert out["stop_reason"] == "answer"
     assert out["plan"] == answer.plan
     assert _plain(out["finding"]) == answer.finding.model_dump()
@@ -126,7 +126,7 @@ def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatc
     assert "view_error" not in out
     all_calls = calls1 + calls2
     assert [(t["id"], t["name"], _args(t["arguments"]), t["result"]) for t in out["tool_calls"]] == \
-        [(c.call_id, c.name, json.loads(c.arguments), r) for c, r in zip(all_calls, results)]
+        [(f"t{i}", c.name, json.loads(c.arguments), r) for i, (c, r) in enumerate(zip(all_calls, results), 1)]
 
 
 def test_budget_stops_tool_execution_and_forces_final_answer(monkeypatch):
@@ -138,7 +138,7 @@ def test_budget_stops_tool_execution_and_forces_final_answer(monkeypatch):
     out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 3, LF)
 
     assert len(log) == 3  # turn 2's second call is beyond the budget and is not executed
-    assert [t["id"] for t in out["tool_calls"]] == ["c1", "c2", "c3"]
+    assert [t["id"] for t in out["tool_calls"]] == ["t1", "t2", "t3"]
     assert [tools for _, tools in model.received][-1] == []
     assert all(tools for _, tools in model.received[:-1])
     final_input, prev_input = model.received[-1][0], model.received[-2][0]
@@ -302,7 +302,7 @@ def test_dev_over_budget_call_gets_skipped_output_and_is_not_listed(monkeypatch)
     out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 1, LF)
 
     assert len(log) == 1
-    assert [t["id"] for t in out["tool_calls"]] == ["c1"]
+    assert [t["id"] for t in out["tool_calls"]] == ["t1"]
     final_input = model.received[-1][0]
     c2_outputs = [i for i in final_input if isinstance(i, dict) and i.get("type") == "function_call_output"
                   and i["call_id"] == "c2"]
@@ -325,7 +325,7 @@ def test_investigate_builds_charts_from_tool_results(monkeypatch):
     from dashboard.analyst.view import ChartSpec
     rows = {"rows": [{"stage": "before_confirm", "lived_ms": 12}, {"stage": "at_confirm", "lived_ms": 40}], "total": 2}
     _fake_run_tool(monkeypatch, [rows])
-    good = ChartSpec(mark="bar", tool_call_id="c1", x="stage", y=None, aggregate="count", color=None,
+    good = ChartSpec(mark="bar", tool_call_id="t1", x="stage", y=None, aggregate="count", color=None,
                      title="By stage", caption="c")
     bad = good.model_copy(update={"x": "nope", "title": "Bad"})
     answer = _answer("sports", 5, None, None).model_copy(update={"charts": [good, bad]})
@@ -378,7 +378,7 @@ def test_investigate_traces_an_agent_with_tool_children(monkeypatch, traced):
     assert json.loads(root.attributes["langfuse.observation.metadata.stop_reason"]) == "budget"
     assert tool.attributes["langfuse.observation.type"] == "tool" and tool.parent.span_id == root.context.span_id
     assert json.loads(tool.attributes["langfuse.observation.input"]) == {"lane": "sports", "pair_id": None, "status": None}
-    assert json.loads(tool.attributes["langfuse.observation.output"]) == {"rows": [{"trade_id": "T1"}], "total": 1}
+    assert json.loads(tool.attributes["langfuse.observation.output"])["result"] == {"rows": [{"trade_id": "T1"}], "total": 1}
     assert skipped.attributes["langfuse.observation.level"] == "WARNING"
 
 
@@ -407,3 +407,29 @@ def test_openai_model_marks_a_rejected_response_as_an_error(traced):
     gen = spans()["analyst-turn"]
     assert gen.attributes["langfuse.observation.level"] == "ERROR"
     assert "max_output_tokens" in gen.attributes["langfuse.observation.status_message"]
+
+
+def test_tool_calls_get_short_server_ids_the_model_can_cite(monkeypatch):
+    """Real models do not copy OpenAI's long call ids back; the server numbers calls t1, t2, ... and says so."""
+    from dashboard.analyst.agent import investigate
+    from dashboard.analyst.view import ChartSpec
+    rows = {"rows": [{"edge_c": 0.4}, {"edge_c": 1.2}], "total": 2}
+    _fake_run_tool(monkeypatch, [rows, {"totals": {}}])
+    chart = ChartSpec(mark="histogram", tool_call_id="t1", x="edge_c", y=None, aggregate=None, color=None,
+                      title="Edges", caption="c")
+    answer = _answer("sports", 5, None, None).model_copy(update={"charts": [chart]})
+    model = ScriptedModel([_calls_turn(_call("call_01fc1455f24d", "edges", {"lane": "sports"}),
+                                       _call("call_99ab", "metrics", {"lane": "sports"})),
+                           _answer_turn(answer)])
+    out = investigate("distribution of edge sizes?", {}, model, STORE, 8, LF)
+    assert [t["id"] for t in out["tool_calls"]] == ["t1", "t2"]
+    assert [c["title"] for c in out["charts"]] == ["Edges"] and out["chart_errors"] == []
+    outputs = [i for i in model.received[-1][0] if isinstance(i, dict) and i.get("type") == "function_call_output"]
+    assert [o["call_id"] for o in outputs] == ["call_01fc1455f24d", "call_99ab"]  # the API still gets its own ids
+    assert json.loads(outputs[0]["output"]) == {"tool_call_id": "t1", "result": rows}
+
+
+def test_instructions_name_short_ids_and_chart_performance_from_trades():
+    from dashboard.analyst.agent import INSTRUCTIONS
+    assert '"tool_call_id": "t1"' in INSTRUCTIONS
+    assert "paper_trades" in INSTRUCTIONS.split("charts (0 to 3)")[1]  # metrics has no rows; chart from trades
