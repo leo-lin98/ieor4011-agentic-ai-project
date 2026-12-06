@@ -542,6 +542,350 @@
       ],
       "notes": "Kalshi does not specify what happens if it is cancelled or postponed",
       "reviewed_at": "2026-12-06T00:12:54.614850+00:00"
+    },
+    "KXEUROVISION-25-AZE": {
+      "decision": "capped",
+      "ids": [
+        "521572"
+      ],
+      "notes": "Kalshi does not specify what happens if the announcement is delayed",
+      "reviewed_at": "2026-12-06T00:17:07.406455+00:00"
+    },
+    "KXEUROVISION-25-FRA": {
+      "decision": "capped",
+      "ids": [
+        "521580"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:17:55.412742+00:00"
+    },
+    "KXEUROVISION-25-GRE": {
+      "decision": "capped",
+      "ids": [
+        "521583"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:18:05.632683+00:00"
+    },
+    "KXEUROVISION-25-MAL": {
+      "decision": "capped",
+      "ids": [
+        "521591"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:18:16.795232+00:00"
+    },
+    "KXEUROVISION-25-NOR": {
+      "decision": "capped",
+      "ids": [
+        "521594"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:19:02.076428+00:00"
+    },
+    "KXEUROVISION-25-SLO": {
+      "decision": "capped",
+      "ids": [
+        "521599"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:19:11.664548+00:00"
+    },
+    "KXEUROVISION-25-SWE": {
+      "decision": "capped",
+      "ids": [
+        "521601"
+      ],
+      "notes": "Kalshi rules do not specify what happens in case of a tie and in case the winner announcement is delayed",
+      "reviewed_at": "2026-12-06T00:19:25.159756+00:00"
+    },
+    "KXEUROVISIONJURY-25-ICE": {
+      "decision": "rejected",
+      "ids": [
+        "537586",
+        "537587",
+        "537588",
+        "537589",
+        "537590",
+        "537591",
+        "537592",
+        "537593",
+        "537594",
+        "537595",
+        "537596",
+        "537597",
+        "537598",
+        "537599",
+        "537600"
+      ],
+      "notes": "No matching contract",
+      "reviewed_at": "2026-12-06T00:20:27.677686+00:00"
+    },
+    "KXCANNDPSEATS-25-23.0": {
+      "decision": "capped",
+      "ids": [
+        "529254"
+      ],
+      "notes": "The rules may diverge if results are not known by Polymarket's deadline. Polymarket then splits 50-50",
+      "reviewed_at": "2026-12-06T00:21:19.497356+00:00"
+    },
+    "KXCANNDPSEATS-25-28.0": {
+      "decision": "capped",
+      "ids": [
+        "529255"
+      ],
+      "notes": "The rules may diverge if results are not known by Polymarket's deadline. Polymarket resolves 50-50 then",
+      "reviewed_at": "2026-12-06T00:28:03.516174+00:00"
+    },
+    "KXCHOPSTICKS-25": {
+      "decision": "capped",
+      "ids": [
+        "513191"
+      ],
+      "notes": "The rocket could not lift off and delay the lunch past the Dec 31st polymarket deadline",
+      "reviewed_at": "2026-12-06T00:29:51.301127+00:00"
+    },
+    "KXNEWROLEX-26JAN-JDOR": {
+      "decision": "capped",
+      "ids": [
+        "561593"
+      ],
+      "notes": "An announcement is enough for the market to resolve for Polymarket which could lead to a situation where the person is announced but then not actually takes the job",
+      "reviewed_at": "2026-12-06T00:31:07.006500+00:00"
+    },
+    "KXNEWROLEX-26JAN-NBIE": {
+      "decision": "capped",
+      "ids": [
+        "561602"
+      ],
+      "notes": "Kalshi requires confirmation as CEO, while Polymarket resolves YES on an official announcement as permanent successor even if the announced person never becomes CEO.",
+      "reviewed_at": "2026-12-06T00:31:29.803754+00:00"
+    },
+    "KXNEWROLEX-26JAN-SSAN": {
+      "decision": "capped",
+      "ids": [
+        "561598"
+      ],
+      "notes": "Kalshi requires confirmation as CEO, while Polymarket resolves YES on an official announcement as permanent successor even if the announced person never becomes CEO.",
+      "reviewed_at": "2026-12-06T00:34:17.291490+00:00"
+    },
+    "KXSUPERBOWLHEADLINE-26-CHA": {
+      "decision": "rejected",
+      "ids": [
+        "555782"
+      ],
+      "notes": "Kalshi requires the person to headline the event while Polymarket only needs them to perform",
+      "reviewed_at": "2026-12-06T00:37:20.631760+00:00"
+    },
+    "KXSUPERBOWLHEADLINE-26-HAR": {
+      "decision": "rejected",
+      "ids": [
+        "555807"
+      ],
+      "notes": "Kalshi requires the person to headline the event while Polymarket only needs them to perform",
+      "reviewed_at": "2026-12-06T00:37:47.927352+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-1": {
+      "decision": "rejected",
+      "ids": [
+        "575507",
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Requires multiple contracts to match outcome",
+      "reviewed_at": "2026-12-06T00:40:34.076577+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-4": {
+      "decision": "rejected",
+      "ids": [
+        "575507",
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Requires multiple contracts to match outcome",
+      "reviewed_at": "2026-12-06T00:41:14.939409+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-7": {
+      "decision": "rejected",
+      "ids": [
+        "575507",
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Requires multiple contracts to match outcome",
+      "reviewed_at": "2026-12-06T00:41:46.023370+00:00"
+    },
+    "KXOSCARINTLFILM-25-TSOTSF": {
+      "decision": "capped",
+      "ids": [
+        "524205"
+      ],
+      "notes": "Tie or delays could lead to different outcome on Polymarket",
+      "reviewed_at": "2026-12-06T00:42:39.315932+00:00"
+    },
+    "KXOSCARNOMBCASTING-26-ROB": {
+      "decision": "capped",
+      "ids": [
+        "615024"
+      ],
+      "notes": "The Kalshi YES condition is that Robin D. Cook is nominated, while the Polymarket rule resolves YES on Frankenstein being nominated",
+      "reviewed_at": "2026-12-06T00:43:34.127414+00:00"
+    },
+    "KXVOTEPERCENTCUOMO-25NOV04-27": {
+      "decision": "match",
+      "ids": [
+        "589093"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-06T00:45:43.142624+00:00"
+    },
+    "KXVOTEPERCENTPIRATES-25OCT04": {
+      "decision": "capped",
+      "ids": [
+        "580918"
+      ],
+      "notes": "Kalshi resolves No if the election is postponed beyond its expiration, while Polymarket allows voting to occur through August 31, 2026",
+      "reviewed_at": "2026-12-06T00:46:09.725767+00:00"
+    },
+    "KXRTSMURFS-30": {
+      "decision": "rejected",
+      "ids": [
+        "551891",
+        "551892",
+        "551893",
+        "551894",
+        "551895",
+        "551896"
+      ],
+      "notes": "Multiple contracts required to match",
+      "reviewed_at": "2026-12-06T00:46:32.708514+00:00"
+    },
+    "KXRTSUPERMAN-80": {
+      "decision": "rejected",
+      "ids": [
+        "551885",
+        "551886",
+        "551887",
+        "551888",
+        "551889",
+        "551890"
+      ],
+      "notes": "Multiple contracts required",
+      "reviewed_at": "2026-12-06T00:46:50.691857+00:00"
+    },
+    "KXMCMETALGEARSOLIDDELTASNAKEEATER-69": {
+      "decision": "rejected",
+      "ids": [
+        "570082",
+        "570083",
+        "570084",
+        "570085",
+        "570086"
+      ],
+      "notes": "Multiple contracts required to match outcomes",
+      "reviewed_at": "2026-12-06T00:48:47.301571+00:00"
+    },
+    "KXMCMETALGEARSOLIDDELTASNAKEEATER-89": {
+      "decision": "capped",
+      "ids": [
+        "570086"
+      ],
+      "notes": "the markets determine the score at different times on the seventh day after release: Kalshi at 10:00 AM ET and Polymarket at 11:59 PM ET",
+      "reviewed_at": "2026-12-06T00:49:03.283389+00:00"
+    },
+    "KXFEDCHAIRNOM-29-DMAL": {
+      "decision": "capped",
+      "ids": [
+        "572474"
+      ],
+      "notes": "Kalshi can resolve Yes for David Malpass through January 20, 2029, while Polymarket's stated deadline is December 31, 2026. Thus, a Malpass nomination in 2027 or 2028 would produce Kalshi Yes and Polymarket No",
+      "reviewed_at": "2026-12-06T00:50:23.017900+00:00"
+    },
+    "KXFEDCHAIRNOM-29-LK": {
+      "decision": "capped",
+      "ids": [
+        "572477"
+      ],
+      "notes": "Kalshi can resolve Yes for David Malpass through January 20, 2029, while Polymarket's stated deadline is December 31, 2026. Thus, a Malpass nomination in 2027 or 2028 would produce Kalshi Yes and Polymarket No",
+      "reviewed_at": "2026-12-06T00:50:32.937813+00:00"
+    },
+    "KXFEDCHAIRNOM-29-PJEF": {
+      "decision": "capped",
+      "ids": [
+        "572488"
+      ],
+      "notes": "Kalshi can resolve Yes for David Malpass through January 20, 2029, while Polymarket's stated deadline is December 31, 2026. Thus, a Malpass nomination in 2027 or 2028 would produce Kalshi Yes and Polymarket No",
+      "reviewed_at": "2026-12-06T00:50:42.955096+00:00"
+    },
+    "KXFEDCHAIRNOM-29-SBES": {
+      "decision": "capped",
+      "ids": [
+        "572481"
+      ],
+      "notes": "Kalshi can resolve Yes for David Malpass through January 20, 2029, while Polymarket's stated deadline is December 31, 2026. Thus, a Malpass nomination in 2027 or 2028 would produce Kalshi Yes and Polymarket No",
+      "reviewed_at": "2026-12-06T00:50:52.803840+00:00"
+    },
+    "KXGABBARDCOUNT-25-B53": {
+      "decision": "capped",
+      "ids": [
+        "518141"
+      ],
+      "notes": "Vote on Kalshi needs to occur before Aug 1. 2025 while Polymarket goes until 31st Dec 2025",
+      "reviewed_at": "2026-12-06T00:52:06.269493+00:00"
     }
   }
 }
