@@ -76,7 +76,7 @@ class Searcher:
         return True
 
     async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
-        key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
+        key = search_mod.risk_key(risk, horizon, self.client.name)   # one call per clause and strike
         if key not in self.inflight:
             async def go():
                 result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days,

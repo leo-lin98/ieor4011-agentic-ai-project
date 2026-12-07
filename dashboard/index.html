@@ -262,6 +262,8 @@
     <select id="n_tier"><option value="">Any tier</option></select>
     <select id="n_cat"><option value="">All categories</option></select>
     <select id="n_rel"><option value="">Any relationship</option></select>
+    <select id="n_human" title="Held pairs wait for a person; a person's decision applies while both venues' rules are unchanged">
+      <option value="">Any human status</option><option value="needs">Needs a person</option><option value="decided">Decided by a person</option></select>
     <input type="text" id="n_q" placeholder="search titles / pair id / reason">
     <button onclick="resetNsPairs()">Clear</button>
     <span class="n" id="n_n"></span>
@@ -726,6 +728,9 @@ function renderNsPairs() {
   let rows = d.rows || [];
   const f = (id, key) => { const v = $(id).value; if (v) rows = rows.filter(r => String(r[key]) === v); };
   f("n_elig", "eligibility"); f("n_tier", "tier"); f("n_cat", "category"); f("n_rel", "relationship");
+  const hv = $("n_human").value, decided = r => r.human && r.human.current;
+  if (hv === "needs") rows = rows.filter(r => r.eligibility === "hold" && !decided(r));
+  if (hv === "decided") rows = rows.filter(decided);
   const q = $("n_q").value.trim().toLowerCase();
   if (q) rows = rows.filter(r => [r.kalshi_title, r.kalshi_market, r.polyus_title, r.polyus_market, r.pair_id, r.worst_finding, r.proposer_summary, r.decision_reason].join(" ").toLowerCase().includes(q));
   $("n_n").textContent = `${rows.length} of ${d.total} pairs · run ${d.run || "—"} · ${rows.filter(r => r.flag_active).length} active flags`;
@@ -736,6 +741,8 @@ function renderNsPairs() {
       <div class="sub">${esc(r.category || "")}${r.close_ms ? " · closes " + ts(r.close_ms) : ""}</div>
       <div class="sub">${r.numeric_checks_passed === true ? "numbers ✓" : r.numeric_checks_passed === false ? "numbers ✗" : "numbers —"}${r.n_findings ? ` · ${r.n_findings} finding(s)` : ""}${r.decided_by ? " · by " + esc(r.decided_by) : ""}</div>
       ${r.flag_active ? '<span class="pill eligible"><span class="dot on"></span>streaming</span>' : ""}
+      ${r.human ? `<span class="pill ${r.human.current ? (r.human.decision === "reject" ? "excluded" : "eligible") : "none"}" title="${esc(r.human.note || "")}">person: ${esc(r.human.decision)} · ${esc(r.human.reviewer)}${r.human.current ? "" : " (rules changed)"}</span>`
+        : r.eligibility === "hold" ? '<span class="pill hold">needs a person</span>' : ""}
       ${r.worst_finding ? `<div class="sub" style="margin-top:4px">${esc(r.worst_finding)}</div>` : r.decision_reason ? `<div class="sub" style="margin-top:4px">${esc(r.decision_reason)}</div>` : ""}</td>
     <td class="side K"><div>${esc(r.kalshi_title)}</div><div class="sub">${esc(r.kalshi_market)}${r.kalshi_yes ? ` · YES = <b>${esc(r.kalshi_yes)}</b>` : ""}</div><div class="mono muted">${esc(r.kalshi_market_uid)}</div></td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">no pairs</td></tr>`;
@@ -756,6 +763,7 @@ async function toggleNsReview(tr) {
   const det = document.createElement("tr"); det.className = "jdetail";
   det.innerHTML = `<td colspan="3"><div class="jd">
     <h4>Decision</h4><div>${tpill(rv.tier)} → ${tpill(rv.eligibility)} &nbsp; <span class="muted">status ${esc(rv.status || "—")} · decided by ${esc(rv.decided_by || "—")}${rv.size_cap ? " · cap $" + rv.size_cap : ""}${rv.policy_version ? " · policy " + esc(rv.policy_version) : ""}</span>${rv.decision_reason ? `<div class="reason">${esc(rv.decision_reason)}</div>` : ""}</div>
+    ${humanBox(d)}
     <h4>1 · Proposer (gpt-6-luna): same event?</h4><div class="reason">${esc(ex.summary || "(no explanation)")}</div>
     <div class="sub" style="margin-top:4px"><b>YES conditions</b> ${list((ex.yes_conditions || []).map(c => `${c.market_uid}: ${c.yes_condition}`))}</div>
     <div class="sub"><b>Assumptions</b> ${list(ex.assumptions)}</div><div class="sub"><b>Rule differences noticed</b> ${list(ex.rule_differences)}</div>
@@ -768,9 +776,44 @@ async function toggleNsReview(tr) {
     <h4>Rulebooks the judge saw</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_rules || "(none)")}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_rules || "(none)")}</div></div>
   </div></td>`;
   tr.after(det);
+  const form = det.querySelector("form.human");
+  if (form) form.addEventListener("submit", e => saveHuman(e, form, d.run, d.pair_id));
 }
-function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
-for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).addEventListener("change", renderNsPairs);
+// A person's decision (nonsports/human.py). Applies while both venues' rules are the ones read; the hourly flag
+// step picks it up. Only people decide here.
+function humanBox(d) {
+  const h = d.human;
+  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
+  const now = h ? `<div>${h.current ? "" : '<b>Rules changed since:</b> '}<b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}</div>`
+                : '<div class="muted">No person has decided this pair yet.</div>';
+  return `<h4>Human review</h4>${now}
+    <form class="human bar" style="flex-wrap:wrap;gap:8px;margin-top:6px">
+      <select name="decision" required><option value="">Your decision…</option>
+        <option value="approve">Approve (same payout, no cap)</option><option value="approve_capped">Approve with cap ($1,000)</option>
+        <option value="reject">Reject (pays differently)</option></select>
+      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required>
+      <input name="note" type="text" maxlength="500" placeholder="What you checked (required to approve or reject)" style="flex:1 1 20em">
+      <button type="submit">Save decision</button><span class="sub human-msg" role="status"></span>
+    </form>
+    <div class="sub">Read both rulebooks below first. Applies until either venue changes its rules; trading picks it up within the hour.</div>`;
+}
+async function saveHuman(e, form, run, pairId) {
+  e.preventDefault();
+  const msg = form.querySelector(".human-msg"), body = Object.fromEntries(new FormData(form));
+  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/nonsports/human", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                     body: JSON.stringify({ ...body, run, pair_id: pairId }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || "Could not save.");
+    msg.textContent = `Saved: ${out.decision.decision} by ${out.decision.reviewer}.`;
+    const row = (nsPairsCache.rows || []).find(x => x.pair_id === pairId);
+    if (row) row.human = { ...out.decision, current: true };
+  } catch (err) { msg.textContent = err.message; }
+}
+function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
+for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).addEventListener("change", renderNsPairs);
 $("n_run").addEventListener("change", () => { state.run = $("n_run").value; loadNsPairs(); });
 $("n_q").addEventListener("input", debounce(renderNsPairs, 200));
 async function loadNsFlags() {

@@ -149,12 +149,25 @@ def make_handler(store: Store, runs: PipelineRuns):
             self._json({"error": "not found"}, 404)
 
         def do_POST(self):
-            if urlparse(self.path).path != "/api/non-sports":
+            path = urlparse(self.path).path
+            if path not in ("/api/non-sports", "/api/nonsports/human"):
                 return self._json({"error": "not found"}, 404)
             if not self._local_request():
                 return self._json({"error": "Use the local dashboard."}, 403)
             if self.headers.get_content_type() != "application/json":
                 return self._json({"error": "Expected application/json."}, 415)
+            if path == "/api/nonsports/human":        # a person's approve / reject on a pair (nonsports/human.py)
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 4096:
+                        raise ValueError("Expected a request body of at most 4096 bytes.")
+                    body = json.loads(self.rfile.read(size))
+                    if not isinstance(body, dict):
+                        raise ValueError("Expected a JSON object.")
+                    row = NS.record_human(body.get("run"), body.get("pair_id"), body)
+                except (ValueError, UnicodeError) as error:
+                    return self._json({"error": str(error)}, 400)
+                return self._json({"ok": True, "decision": row}, 201)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 4096:

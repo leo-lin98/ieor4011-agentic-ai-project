@@ -8,6 +8,7 @@ import pyarrow.parquet as pq
 
 from arb.lane import NONSPORTS_SRC
 from collector import flags as F
+from nonsports import human as HUMAN
 from nonsports.flag import completed_runs, read_run
 
 TIERS = ("Equivalent", "Minor", "Material", "Blocking")
@@ -102,8 +103,10 @@ def pairs(run_name=None):
     uids = {r["kalshi_market_uid"] for r in rows} | {r["polyus_market_uid"] for r in rows}
     titles = _titles(run, uids)
     active = {f["pair_id"]: f for f in F.load_flags() if str(f.get("source") or "").startswith(NONSPORTS_SRC)}
+    decisions = HUMAN.latest()
     out = []
     for r in rows:
+        h = decisions.get(r["pair_id"])
         rev = reviews.get(r["pair_id"], {})
         k, p = titles.get(r["kalshi_market_uid"], {}), titles.get(r["polyus_market_uid"], {})
         findings = rev.get("findings") or []
@@ -125,6 +128,7 @@ def pairs(run_name=None):
             if findings else None,
             "proposer_summary": ex.get("summary"),
             "flag_active": bool(flag and flag.get("is_active")), "flag_note": (flag or {}).get("note"),
+            "human": _human(h, r),
         })
     order = {"eligible": 0, "eligible_capped": 1, "hold": 2, "excluded": 3, None: 4}
     out.sort(key=lambda r: (order.get(r["eligibility"], 4), r["pair_id"]))
@@ -145,6 +149,7 @@ def review(run_name, pair_id):
     rev = reviews.get(pair_id, {})
     markets = rev.get("markets") or {}
     out = {"pair_id": pair_id, "run": run.name, "flag": row, "explanation": _explanation(row.get("proposer_explanation")),
+           "human": _human(HUMAN.latest().get(pair_id), row),
            "review": {k: v for k, v in rev.items() if k not in ("markets",)},
            "kalshi_rules": _rules_text(markets.get("kalshi")), "polyus_rules": _rules_text(markets.get("polymarket"))}
     if not out["kalshi_rules"] or not out["polyus_rules"]:
@@ -152,6 +157,26 @@ def review(run_name, pair_id):
         out["kalshi_rules"] = out["kalshi_rules"] or rules_for(row["kalshi_market_uid"])
         out["polyus_rules"] = out["polyus_rules"] or rules_for(row["polyus_market_uid"])
     return out
+
+
+def _human(decision, row):
+    """A pair's latest human decision for display, with whether it still applies to these rules."""
+    if not decision:
+        return None
+    return {**decision, "current": HUMAN.applies(decision, row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"))}
+
+
+def record_human(run_name, pair_id, body):
+    """Record a person's decision on a pair of a run. The rules hashes come from the run, not from the browser."""
+    run = _run_dir(str(run_name or ""))
+    if run is None:
+        raise ValueError("unknown run")
+    rows, _ = read_run(run)
+    row = next((r for r in rows if r["pair_id"] == pair_id), None)
+    if row is None:
+        raise ValueError("unknown pair")
+    return HUMAN.record(pair_id, body.get("decision"), body.get("reviewer"), body.get("note"),
+                        row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"))
 
 
 def _rules_text(market):
