@@ -638,3 +638,18 @@ def test_whole_numbers_keep_a_boundary_difference_a_boundary(policy):
     d = decide(a.matches[0], {r.market_uid: r for r in a.readings}, SENT, policy)
     assert d.decision == 'approved_with_exceptional'
     assert any(r['check'] == 'threshold_boundary' for r in d.reasons)
+
+
+def test_kalshi_contract_terms_are_added_as_their_own_sentence():
+    from match_review.run import contract_terms, with_terms
+    assert contract_terms('custom', None, None, '{"Hike": ">25"}') == 'Hike >25'
+    assert contract_terms('between', 61000.0, 61999.99, None) == 'strike type between, strike 61000 to 61999.99'
+    assert contract_terms('greater', 200.0, float('nan'), None) == 'strike type greater, strike 200'
+    assert contract_terms('custom', None, None, 'not json') is None and contract_terms(None, None, None, None) is None
+    k = event('KALSHI:KXFED', 'KALSHI:KXFED-H26', 'If the Federal Reserve does a Hike of   25bps on December 08, 2027, then the market resolves to Yes.')
+    p = event('POLYUS:9', 'POLYUS:1', 'Resolves Yes on a hike of 50 bps or more.')
+    [pair] = with_terms([EventPair(k, p, 1, 1.0)], {'KALSHI:KXFED-H26': 'Hike >25'})
+    sentences = [t for _, t in number(pair.kalshi, 'K')['KALSHI:KXFED-H26']]
+    assert sentences[0].startswith("Contract terms (Kalshi's structured data for this market): Hike >25")
+    assert len(sentences) == 2 and pair.polyus == p                       # the rule sentence is kept as is; Polymarket untouched
+    assert with_terms([EventPair(k, p, 1, 1.0)], {})[0].kalshi == k
