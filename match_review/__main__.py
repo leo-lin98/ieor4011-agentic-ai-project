@@ -37,12 +37,13 @@ def _clients(model, effort, max_tokens, search_model, search_effort, use_search,
 
 def _pairs(args):
     from proposer.adapter import iter_retrieval_results
-    from match_review.run import event_pairs
+    from match_review.run import event_pairs, kalshi_terms, with_terms
 
     results = iter_retrieval_results(Path(args.candidates))
     if args.max_queries:
         results = itertools.islice(results, args.max_queries)
-    return list(event_pairs(results, args.candidates_per_query, args.max_markets))
+    pairs = list(event_pairs(results, args.candidates_per_query, args.max_markets))
+    return with_terms(pairs, kalshi_terms({m.market_uid for p in pairs for m in p.kalshi.markets}))
 
 
 def main(argv=None):

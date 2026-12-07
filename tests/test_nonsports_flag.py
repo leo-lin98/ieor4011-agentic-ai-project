@@ -84,6 +84,21 @@ def test_rerun_is_idempotent_and_deactivates_dropped_pairs(env):
     assert a["is_active"] is False and "deactivated" in a["note"]
 
 
+def test_a_note_change_alone_updates_the_flag(env):
+    _write_run(env / "runs", "run-one", [_row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1")], [])
+    assert NF.run()["added"] == 1
+    old = F.load_flags()
+    F.save_flags([{**f, "note": f["note"].replace(" max_edge=5", "")} for f in old])   # a flag written by older code
+    r = NF.run()
+    assert r["updated"] == 1 and r["unchanged"] == 0
+    [f] = F.active_flags()
+    assert " max_edge=5 " in f["note"] and f["flagged_ts"] == old[0]["flagged_ts"]
+    # a person's approval on an already-eligible pair changes only the note: it must reach the trader too
+    HUMAN.record("KALSHI:A__POLYUS:1", "approve", "Ann", "same rules", "kh", "ph")
+    assert NF.run()["updated"] == 1 and "human=approve by=Ann" in F.active_flags()[0]["note"]
+    assert NF.run()["unchanged"] == 1
+
+
 def test_sports_flags_untouched_and_max_days_zero_disables_filter(env):
     F.save_flags([{**_row("KALSHI:S__POLYUS:s", "KALSHI:S", "POLYUS:s"), "source": "candidates:sports/football/nfl",
                    "is_active": True, "note": "nfl x"}])
