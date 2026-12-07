@@ -217,7 +217,8 @@ def run(run_dir=None, max_days=MAX_DAYS, write=True, mode="strict"):
             skipped["owned_by_other_source"] += 1      # a manual / sports flag on the same pair wins
         elif not prev.get("is_active") or prev.get("kalshi_rules_hash") != row["kalshi_rules_hash"] \
                 or prev.get("polyus_rules_hash") != row["polyus_rules_hash"] or prev.get("judge_verdict") != row["judge_verdict"] \
-                or prev.get("rules_review_status") != row["rules_review_status"]:
+                or prev.get("rules_review_status") != row["rules_review_status"] or prev.get("note") != row["note"] \
+                or prev.get("human_review_status") != row["human_review_status"]:      # the note carries cap, risk, max_edge, human
             row["flagged_ts"] = prev.get("flagged_ts") or now
             by_id[pid] = row
             updated += 1
