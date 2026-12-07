@@ -9,7 +9,8 @@ Rules (agreed 2026-11-25, execution models added 2026-12-05):
             (nonsports lane); never below $0 cash in either account. A flag whose note carries cap=<dollars>
             (nonsports.flag writes it for eligible_capped pairs, e.g. match review's approved_with_exceptional) is
             held to that amount per leg per trade and cumulative; one carrying risk=<p> (0-1) fires only when the
-            edge per contract is above p dollars
+            edge per contract is above p dollars; one carrying max_edge=<cents> does not fire above that edge per
+            contract (counted edge_suspicious, logged once per combo per minute to suspicious.jsonl)
   execute   every fire goes to every execution model (arb/execution.py): `instant` fills at the fire-time book
             (the D11.9 book), `measured` delays each leg by the venue's order latency and fills against the live
             book at arrival (FOK), `hold3s` adds Polymarket's 3 s in-play hold. One leg filled alone is hedged on
@@ -68,11 +69,18 @@ def _write_json(path, obj):
 
 CAP_NOTE = re.compile(r"(?:^|\s)cap=(\d+(?:\.\d+)?)(?=\s|$)")
 RISK_NOTE = re.compile(r"(?:^|\s)risk=(\d+(?:\.\d+)?)(?=\s|$)")
+MAX_EDGE_NOTE = re.compile(r"(?:^|\s)max_edge=(\d+(?:\.\d+)?)(?=\s|$)")
 
 
 def note_cap(note):
     """The per-pair dollar cap a flag note carries (cap=<dollars>), or None."""
     m = CAP_NOTE.search(note or "")
+    return float(m.group(1)) if m else None
+
+
+def note_max_edge(note):
+    """The largest edge per contract (cents) a flag note trusts (max_edge=<cents>), or None."""
+    m = MAX_EDGE_NOTE.search(note or "")
     return float(m.group(1)) if m else None
 
 
@@ -83,7 +91,7 @@ def note_risk(note):
 
 
 class Pair:
-    __slots__ = ("pair_id", "direction", "kalshi_uid", "polyus_uid", "combos", "note", "fee_k", "fee_p", "size_cap", "risk", "event_time_ms")
+    __slots__ = ("pair_id", "direction", "kalshi_uid", "polyus_uid", "combos", "note", "fee_k", "fee_p", "size_cap", "risk", "max_edge", "event_time_ms")
 
     def __init__(self, flag, fee_k=None, fee_p=None, labels=None):
         self.pair_id = flag["pair_id"]
@@ -92,6 +100,7 @@ class Pair:
         self.note = flag.get("note") or ""
         self.size_cap = note_cap(self.note)       # None: only the engine's caps apply
         self.risk = note_risk(self.note)          # None: no edge condition
+        self.max_edge = note_max_edge(self.note)  # None: no ceiling
         labels = labels or {}
         self.event_time_ms = labels.get("event_time_ms")   # game start (candidate set); None when unknown
         self.combos = combos(self.pair_id, self.direction, self.kalshi_uid, self.polyus_uid,
@@ -114,6 +123,7 @@ class Engine:
         self.pending = {}                     # combo_key -> dict(opp, detected_ms, pair, combo)
         self.last_fire = {}                   # combo_key -> dict(ms, vk, vp)
         self.last_edge_log = {}               # combo_key -> second bucket
+        self.last_suspicious_log = {}         # combo_key -> minute bucket
         self.start_cash = start_cash
         self.counters = defaultdict(int)      # detection counters (fired = fire signals, shared by every model)
         self.stream_stats = {}
@@ -189,6 +199,7 @@ class Engine:
                 old.note = f.get("note") or ""
                 old.size_cap = note_cap(old.note)
                 old.risk = note_risk(old.note)
+                old.max_edge = note_max_edge(old.note)
                 if old.event_time_ms is None:
                     old.event_time_ms = (labels.get(pid) or {}).get("event_time_ms")
                 continue
@@ -251,6 +262,14 @@ class Engine:
                                                 "stage": stage, "edge_c": o.edge_c, "qty": o.qty, "locked_pnl": o.locked_pnl,
                                                 "vwap_k_c": o.vwap_k_c, "vwap_p_c": o.vwap_p_c, "skew_ms": o.skew_ms})
 
+    def _log_suspicious(self, pair, opp, now):
+        minute = now // 60_000
+        if self.last_suspicious_log.get(opp.combo_key) == minute:
+            return
+        self.last_suspicious_log[opp.combo_key] = minute
+        _append(self.paper / "suspicious.jsonl", {"ts_ms": now, "pair_id": pair.pair_id, "max_edge_c": pair.max_edge,
+                                                  "risk": pair.risk, **opp.to_dict()})
+
     def _log_edge(self, opp, now):
         bucket = now // 1000
         if self.last_edge_log.get(opp.combo_key) == bucket:
@@ -289,6 +308,10 @@ class Engine:
             del self.pending[key]
             if pair.risk is not None and opp.edge_c <= pair.risk * 100:
                 self.counters["risk_blocked"] += 1      # edge per contract does not cover the chance of losing $1
+                continue
+            if pair.max_edge is not None and opp.edge_c > pair.max_edge:
+                self.counters["edge_suspicious"] += 1   # too good: likely a rule difference the market is pricing
+                self._log_suspicious(pair, opp, now)
                 continue
             if opp.skew_ms > self.max_skew:
                 self.counters["skew_rejected"] += 1

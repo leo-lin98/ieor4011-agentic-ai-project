@@ -1,8 +1,15 @@
 """Search agent: how likely is an exceptional situation? One LLM call with the web-search tool per clause.
 
-An exceptional divergence carries a clause key shared by every pair with the same rule (decide.clause_key), so the
-answer is cached per (clause key, time horizon bucket) and reused across pairs, ladders and meetings until it is
-older than policy.search.max_age_days or the clause text changes (a new text gives a new key).
+An exceptional divergence carries a clause key shared by every pair with the same rule (decide.clause_key). The
+answer is cached per (clause key, the situation's own numbers, time horizon bucket): strikes of one ladder get their
+own answer (an "exactly 200" risk is never answered with "exactly 180"), and it is reused until it is older than
+policy.search.max_age_days or the clause text changes.
+
+Two checks on every new answer:
+- its question must name the situation's numbers (situation_numbers); one retry, then the risk is held (mismatch).
+- for a total or average over a period that has already started (period_start <= today), a history of past periods
+  is not enough: the answer must use this period's values so far (current_period_data). Without them the risk is held
+  (period_underway) and searched again next run; with them the answer is cached for one day only.
 
 The agent must count: how many times it happened, out of how many instances, over what period, with sources. Code
 then decides: probability_upper <= policy.search.rare_probability keeps the pair approved (capped); above it holds
@@ -12,10 +19,11 @@ policy.search.cannot_estimate. A failed search is treated as cannot_estimate and
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from pathlib import Path
@@ -32,7 +40,8 @@ from proposer.response import ResponseModel
 
 logger = logging.getLogger(__name__)
 
-SEARCH_VERSION = 'match-review-search-3'
+SEARCH_VERSION = 'match-review-search-4'
+CURRENT_MAX_AGE_DAYS = 1         # answers built on this period's data so far
 HORIZONS = ((7, '<=7d'), (30, '<=30d'), (90, '<=90d'), (365, '<=1y'))
 
 SYSTEM_PROMPT = """You estimate how likely an unusual situation is, using web search. The situation can make two \
@@ -57,6 +66,13 @@ not the point estimate, and round up.
 estimate from the size of the window relative to the asset's typical movement over the horizon instead of a count.
 4. Answer cannot_estimate when the situation depends on someone's discretion (e.g. "the exchange may decide"), has \
 no usable history, or you found no source. Never guess a number without a basis.
+5. period_start: only when the situation is about a total, count or average accumulated over a period (a weekly \
+transit count, a monthly average price), the first date of this instance's period as YYYY-MM-DD; null otherwise. If \
+that date is today or earlier, part of the period is already known: search for the values published so far in this \
+period and put them, with what they imply, in current_period_data (e.g. "1,212 calls counted Nov 30 to Dec 4; \
+reaching exactly 1,400 needs 188 in the last two days, about the usual pace"). Base the estimate on them, not on \
+past periods alone. If you cannot find them, set current_period_data null and answer cannot_estimate.
+Your question must be about exactly the situation given, with its numbers, dates and strike.
 Give probability_upper as a plain decimal between 0 and 1, and list every source you relied on with its URL."""
 
 
@@ -80,6 +96,8 @@ class SearchAnswer(ResponseModel):
     probability_upper: str | None
     estimate: Estimate
     settled_outcome: str | None        # the actual published outcome of this instance, when found
+    period_start: str | None           # first date of the period a total or average is measured over
+    current_period_data: str | None    # this period's values so far, when the period has started
     reasoning: str
     sources: list[Source]
 
@@ -123,6 +141,41 @@ class OpenAISearchClient:
         return response.output_parsed
 
 
+NUMBER = re.compile(r'\d[\d,]*(?:\.\d+)?')
+
+
+def _numbers(text: str) -> set[str]:
+    out = set()
+    for raw in NUMBER.findall(text or ''):
+        try:
+            out.add(format(Decimal(raw.replace(',', '')).normalize(), 'f'))
+        except InvalidOperation:
+            pass
+    return out
+
+
+def situation_numbers(text: str) -> list[str]:
+    """The numbers that identify a situation (strikes, levels, bands): every number in it except day and month numbers
+    (0-31) and years (1900-2100), which are written too many ways ("Dec 6", "2026-12-06") to compare."""
+    def keep(n):
+        v = Decimal(n)
+        return not ((v == v.to_integral_value() and 0 <= v <= 31) or (v == v.to_integral_value() and 1900 <= v <= 2100))
+    return sorted(n for n in _numbers(text) if keep(n))
+
+
+def question_mismatch(situation: str, question: str) -> list[str]:
+    """The situation's numbers the question does not name ([] means it matches)."""
+    asked = _numbers(question)
+    return [n for n in situation_numbers(situation) if n not in asked]
+
+
+def period_started(period_start: str | None, today: str) -> bool:
+    try:
+        return period_start is not None and date.fromisoformat(period_start) <= date.fromisoformat(today)
+    except ValueError:
+        return False
+
+
 def horizon_bucket(days: float | None) -> str:
     if days is None:
         return 'unknown'
@@ -142,10 +195,17 @@ def build_messages(risk: dict, quotes: list[str], category: str | None, titles: 
     return [Message(role='system', content=SYSTEM_PROMPT), Message(role='user', content=json.dumps(document, ensure_ascii=False))]
 
 
-def check(answer: SearchAnswer) -> dict:
-    """Normalise the answer to {estimate, probability_upper (Decimal|None), ...}; an unusable estimate becomes cannot_estimate."""
+def check(answer: SearchAnswer, today: str | None = None) -> dict:
+    """Normalise the answer to {estimate, probability_upper (Decimal|None), ...}; an unusable estimate becomes cannot_estimate.
+    A period that has started without this period's data marks the answer period_underway (the risk is held)."""
+    today = today or datetime.now(timezone.utc).date().isoformat()
     out = answer.model_dump(mode='json')
     p = None
+    if period_started(answer.period_start, today) and not (answer.current_period_data or '').strip():
+        out['estimate'], out['probability_upper'] = Estimate.cannot_estimate.value, None
+        out['period_underway'] = True
+        out['downgraded'] = "the period has started and this period's data so far was not found"
+        return out
     if answer.estimate is Estimate.estimated:
         try:
             p = Decimal(answer.probability_upper or '')
@@ -177,8 +237,8 @@ class SearchCache:
             self._db.commit()
 
     @staticmethod
-    def key(clause_key: str, horizon: str, client_name: str) -> str:
-        return hashlib.sha256(json.dumps([clause_key, horizon, client_name, SEARCH_VERSION]).encode()).hexdigest()
+    def key(clause_key: str, horizon: str, client_name: str, numbers: list[str] | None = None) -> str:
+        return hashlib.sha256(json.dumps([clause_key, numbers or [], horizon, client_name, SEARCH_VERSION]).encode()).hexdigest()
 
     def get(self, key: str, max_age_days: float) -> dict | None:
         if self._db is None:
@@ -197,23 +257,50 @@ class SearchCache:
             self._db.commit()
 
 
+def risk_key(risk: dict, horizon: str, client_name: str) -> str:
+    return SearchCache.key(risk['key'], horizon, client_name, situation_numbers(risk['situation']))
+
+
+def _usable(cached: dict, today: str) -> bool:
+    """A cached answer still holds unless its period has started since (or it was built on data that is a day old)."""
+    if cached.get('current_period_data'):
+        return False                                   # checked by age below
+    return not period_started(cached.get('period_start'), today)
+
+
+MISMATCH_PROMPT = """Your question does not name the numbers of the situation ({missing} missing). Estimate exactly \
+this situation, with its own numbers: {situation}"""
+
+
 async def estimate(risk: dict, quotes: list[str], category, titles, horizon: str, client: SearchClient,
-                   cache: SearchCache, max_age_days: float, allow_call=None) -> dict:
-    """The checked estimate for one exceptional risk, from the cache or one search call.
+                   cache: SearchCache, max_age_days: float, allow_call=None, today: str | None = None) -> dict:
+    """The checked estimate for one exceptional risk, from the cache or one search call (plus one retry when the
+    answer's question names other numbers than the situation).
 
     allow_call: asked right before a call (the run's budget); False -> no call, budget_exhausted."""
-    key = SearchCache.key(risk['key'], horizon, client.name)
+    today = today or datetime.now(timezone.utc).date().isoformat()
+    key = risk_key(risk, horizon, client.name)
     cached = cache.get(key, max_age_days)
-    if cached is not None:
+    if cached is not None and (_usable(cached, today) or (cached.get('current_period_data')
+                                                          and cache.get(key, CURRENT_MAX_AGE_DAYS) is not None)):
         return {**cached, 'cache_hit': True}
-    if allow_call is not None and not allow_call():
-        return {'estimate': Estimate.cannot_estimate.value, 'probability_upper': None, 'budget_exhausted': True,
-                'sources': [], 'cache_hit': False}
-    try:
-        answer = check(await client.search(build_messages(risk, quotes, category, titles, horizon)))
-    except (InvalidResponseError, ProposerCallError) as exc:
-        logger.warning('search failed', extra={'clause': risk['key'], 'error': str(exc)})
-        return {'estimate': Estimate.cannot_estimate.value, 'probability_upper': None, 'search_failed': str(exc),
-                'sources': [], 'cache_hit': False}
-    cache.put(key, answer)
-    return {**answer, 'cache_hit': False}
+    messages = build_messages(risk, quotes, category, titles, horizon, today)
+    for attempt in (1, 2):
+        if allow_call is not None and not allow_call():
+            return {'estimate': Estimate.cannot_estimate.value, 'probability_upper': None, 'budget_exhausted': True,
+                    'sources': [], 'cache_hit': False}
+        try:
+            raw = await client.search(messages)
+        except (InvalidResponseError, ProposerCallError) as exc:
+            logger.warning('search failed', extra={'clause': risk['key'], 'error': str(exc)})
+            return {'estimate': Estimate.cannot_estimate.value, 'probability_upper': None, 'search_failed': str(exc),
+                    'sources': [], 'cache_hit': False}
+        missing = question_mismatch(risk['situation'], raw.question)
+        if not missing:
+            answer = check(raw, today)
+            cache.put(key, answer)
+            return {**answer, 'cache_hit': False, 'attempts': attempt}
+        messages = [*messages, Message(role='assistant', content=raw.model_dump_json()),
+                    Message(role='user', content=MISMATCH_PROMPT.format(missing=', '.join(missing), situation=risk['situation']))]
+    return {**check(raw, today), 'estimate': Estimate.cannot_estimate.value, 'probability_upper': None,
+            'mismatch': missing, 'cache_hit': False, 'attempts': 2}

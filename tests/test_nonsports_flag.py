@@ -63,7 +63,7 @@ def test_only_eligible_open_fresh_near_pairs_become_active(env):
     assert r["skipped"] == {"not_eligible:hold": 1, "closes_after_30d": 1, "kalshi_rules_changed": 1, "closed": 1, "not_reviewed": 1}
     [f] = F.active_flags()
     assert f["pair_id"] == "KALSHI:A__POLYUS:1" and f["source"] == "nonsports:tier" and f["relationship"] == "identical"
-    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible mode=strict run=run-one")
+    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible max_edge=5 mode=strict run=run-one")
     assert lane.lane_of(f) == "nonsports" and lane.active_flags("sports") == [] and lane.active_flags("nonsports") == [f]
 
 

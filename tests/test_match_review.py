@@ -44,10 +44,10 @@ def policy():
     return load_policy()
 
 
-def reading(uid, op='>=', value='60000', day='2026-12-03', sids=None):
+def reading(uid, op='>=', value='60000', day='2026-12-03', sids=None, whole=False, problem=None):
     return MarketReading(market_uid=uid, yes_condition='price at or above', subject='BTC', threshold_operator=Operator(op),
                          threshold_value=None if op == 'none' else value, unit='USD', observation_date=day,
-                         observation_time='5 PM ET', source='CF Benchmarks BRTI',
+                         observation_time='5 PM ET', source='CF Benchmarks BRTI', whole_numbers=whole, text_problem=problem,
                          sentence_ids=sids if sids is not None else (['K1.1'] if uid.startswith('KALSHI') else ['P1.1']))
 
 
@@ -277,14 +277,19 @@ from proposer.llm import ProposerCallError  # noqa: E402
 class FakeSearch:
     name = 'fake-search'
 
-    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False, settled=None):
+    def __init__(self, p='0.005', estimate=Estimate.estimated, sources=True, fail=False, settled=None, questions=None,
+                 period_start=None, current=None):
         self.p, self.est, self.sources, self.fail, self.calls, self.settled = p, estimate, sources, fail, 0, settled
+        self.questions, self.period_start, self.current = list(questions or []), period_start, current
 
     async def search(self, messages):
         self.calls += 1
         if self.fail:
             raise ProposerCallError('down')
-        return SearchAnswer(question='q', occurrences='2', out_of='380 meetings', period='1978-2026', settled_outcome=self.settled,
+        # By default the agent asks about exactly the situation it was given; `questions` scripts other answers.
+        question = self.questions.pop(0) if self.questions else json.loads(messages[1]['content'])['situation']
+        return SearchAnswer(question=question, occurrences='2', out_of='380 meetings', period='1978-2026', settled_outcome=self.settled,
+                            period_start=self.period_start, current_period_data=self.current,
                             probability_upper=self.p if self.est is Estimate.estimated else None, estimate=self.est,
                             reasoning='r', sources=[Source(title='Fed', url='https://www.federalreserve.gov/x')] if self.sources else [])
 
@@ -570,3 +575,66 @@ def test_closed_markets_are_not_reviewed():
         update={'market_uid': 'KALSHI:LATER', 'close_time_ms': closes + 10}))})
     assert [m.market_uid for m in _open(mixed, closes).markets] == ['KALSHI:LATER']
 
+
+
+# ---------------------------------------------------------------- 2026-12-06 fixes: text problems, whole numbers,
+# search question check, periods underway
+
+def test_a_text_problem_holds_the_pair(policy):
+    bad = reading(K_UID, '>', '59999.99', problem='The title says ">25bps" but the rule says "25bps"')
+    d = decide(answer(k=bad).matches[0], {r.market_uid: r for r in answer(k=bad).readings}, SENT, policy)
+    assert d.decision == 'unsure' and any(r['check'] == 'text_problem' for r in d.reasons)
+
+
+def test_whole_numbers_make_more_than_5_and_at_least_6_the_same(policy):
+    def run_case(whole, relationship=Relationship.identical, p_op='>=', p_value='6'):
+        a = answer(k=reading(K_UID, '>', '5', whole=whole), p=reading(P_UID, p_op, p_value, whole=whole), relationship=relationship)
+        return decide(a.matches[0], {r.market_uid: r for r in a.readings}, SENT, policy)
+    assert run_case(True).decision == 'approved'
+    assert run_case(False).decision == 'rejected'                       # prices: 5.5 pays on Kalshi only
+    assert run_case(True, Relationship.complementary, '<', '6').decision == 'approved'   # NO of "< 6" is ">= 6"
+    assert run_case(True, p_value='7').decision == 'rejected'
+
+
+def test_search_question_with_other_numbers_is_asked_again_then_held(policy, tmp_path):
+    wrong = 'Will the average land between 59999.98 and 59999.985?'
+    search = FakeSearch('0.005', questions=[wrong, wrong])
+    _, review, _ = _run_search(policy, tmp_path, search)
+    assert search.calls == 2 and review['decision'] == 'unsure'
+    assert any(f['check'] == 'search_mismatch' for f in review['findings'])
+    fixed = FakeSearch('0.005', questions=[wrong])                     # the retry names the right numbers
+    _, review, _ = _run_search(policy, tmp_path, fixed, run_id='s2')
+    assert fixed.calls == 2 and review['decision'] == 'approved_with_exceptional'
+
+
+def test_each_strike_gets_its_own_search():
+    from match_review.search import risk_key, situation_numbers
+    a = {'key': 'clause|x', 'situation': 'The total is exactly 200 transit calls for Nov 30-Dec 6, 2026.'}
+    b = {**a, 'situation': 'The total is exactly 180 transit calls for Nov 30-Dec 6, 2026.'}
+    assert situation_numbers(a['situation']) == ['200']                 # days and years are not compared
+    assert risk_key(a, '<=7d', 'c') != risk_key(b, '<=7d', 'c')
+    assert risk_key(a, '<=7d', 'c') == risk_key(dict(a), '<=7d', 'c')
+
+
+def test_a_period_underway_needs_its_data_so_far(policy, tmp_path):
+    from match_review import search as search_mod
+    started = FakeSearch('0.005', period_start='2020-01-01')
+    _, review, _ = _run_search(policy, tmp_path, started)
+    assert review['decision'] == 'unsure' and any(f['check'] == 'search_period_underway' for f in review['findings'])
+    with_data = FakeSearch('0.002', period_start='2020-01-01', current='140 counted with one day left: 200 is out of reach')
+    _, review, _ = _run_search(policy, tmp_path, with_data, run_id='s2')
+    assert review['decision'] == 'approved_with_exceptional'
+    later = FakeSearch('0.005', period_start='2999-01-01')             # not started: past periods are enough
+    _, review, _ = _run_search(policy, tmp_path, later, run_id='s3')
+    assert review['decision'] == 'approved_with_exceptional'
+    # A cached answer from before its period started is not reused once the period is underway.
+    assert search_mod._usable({'period_start': '2999-01-01'}, '2026-12-06')
+    assert not search_mod._usable({'period_start': '2026-12-01'}, '2026-12-06')
+
+
+def test_whole_numbers_keep_a_boundary_difference_a_boundary(policy):
+    a = answer(k=reading(K_UID, '>', '200', whole=True), p=reading(P_UID, '>=', '200', whole=True),
+               divergences=[divergence(situation='The total is exactly 200')])
+    d = decide(a.matches[0], {r.market_uid: r for r in a.readings}, SENT, policy)
+    assert d.decision == 'approved_with_exceptional'
+    assert any(r['check'] == 'threshold_boundary' for r in d.reasons)

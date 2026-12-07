@@ -87,7 +87,16 @@ subject (person, team, asset, rate); the threshold as an operator (>, >=, <, <=,
 number) and a plain decimal value without separators, with its unit (USD, %, bps, a count...); the observation \
 date as YYYY-MM-DD (for a single observation its date; for a deadline the last date that still counts, so "before \
 Jan 1, 2027" is 2026-12-31); the time and time zone as written; and the source. Use null for anything the \
-sentences do not state. Cite the sentence ids you used.
+sentences do not state. whole_numbers: true when the measured value can only be a whole number (a count of \
+ships, seats, cuts, people), false for prices, rates, percentages and indexes; for whole numbers "more than 5" \
+and "at least 6" are the same set, so the threshold is "same" and there is no divergence. text_problem: only when \
+this market's own YES rule and its market_title or yes_means describe different outcomes (the title says "Hike \
+>25bps" and the rule says "a Hike of 25bps": a 25 bps hike pays one way by the title and the other by the rule), \
+or the YES rule itself is garbled so that you cannot tell which outcomes pay (e.g. a double space where the \
+operator should be). Describe it in one sentence; otherwise null. Not a text problem: a difference of one price \
+tick or a rounding step ("$62,000 or above" against "above $61,999.99": handle it under tie_or_boundary), or a \
+garbled example or boilerplate sentence when the YES rule itself is clear. Never silently pick one reading of a \
+contradictory YES rule. Cite the sentence ids you used.
 
 2. matches: for each pair you include, give the legs, then:
    checklist: answer every topic exactly once (source, timing, threshold, yes_side, postponement, cancellation, \
