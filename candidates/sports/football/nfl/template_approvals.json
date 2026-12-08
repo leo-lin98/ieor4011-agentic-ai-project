@@ -9773,5 +9773,770 @@
   "reviewed_by": "llm:gpt-6-luna",
   "prompt_version": "2026-11-25.4+sports.1",
   "date": "2026-12-02"
+ },
+ "8272603646d7766f": {
+  "status": "unsure",
+  "opposite_side_ok": null,
+  "verdict": "unsure",
+  "confidence": 0.87,
+  "reasoning": "The thresholds, team statistic, game period, direction, and treatment of overtime appear aligned. The unresolved issue is whether Kalshi and PolyUS use the same statistic if an official correction is made after settlement: PolyUS expressly excludes such corrections, while Kalshi is silent. The rules therefore leave a potentially payout-changing, in-scope case unclear. Postponement, suspension, and other cancellation-related differences are accepted risks and do not affect this verdict.",
+  "human_review_question": "For Kalshi, does settlement use Tennessee’s official field-goal count as of settlement and exclude later stat corrections, as PolyUS expressly does? Also confirm Kalshi’s field-goal count is sourced from the official league statistic.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Tennessee records 1+ field goals during the specified Washington–Tennessee game.",
+    "polyus": "YES if Tennessee records over 0.5 field goals made in the specified game.",
+    "same": "yes",
+    "note": "Both express the same threshold: at least one Tennessee field goal."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "The stated YES condition is Tennessee recording at least one field goal.",
+    "polyus": "The stated YES condition is Tennessee recording over 0.5 field goals.",
+    "same": "yes",
+    "note": "This is a same-direction pair, and YES=YES under the stated conditions."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a game tie; the condition is Tennessee’s field-goal count.",
+    "polyus": "Silent on a game tie; the condition is Tennessee’s field-goal count.",
+    "same": "yes",
+    "note": "A tie does not change whether Tennessee made at least one field goal."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Says field goals recorded during the game; does not expressly mention overtime or define game completion.",
+    "polyus": "“Overtime is included if played”; settles based on the official box score at the conclusion of the game.",
+    "same": "yes",
+    "note": "Under the governing instruction that an official final result includes overtime unless the text excludes it, the Kalshi wording does not exclude overtime."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Counts Tennessee field goals during the specified game; no narrower period or separate scoring definition is stated.",
+    "polyus": "Counts Tennessee field goals made in the game, with overtime included if played.",
+    "same": "yes",
+    "note": "Both are full-game team field-goal counts with the same 1+ threshold."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the Washington–Tennessee game originally scheduled for December 6, 2026.",
+    "polyus": "Identifies the Washington–Tennessee game scheduled for December 6, 2026 at 1:00 PM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "The supplied code verification establishes that these refer to the same scheduled game; no differing date or time condition is apparent."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Silent on a specific resolution source.",
+    "polyus": "Uses the official box score at the conclusion of the game; outcome is sourced from the relevant governing body.",
+    "same": "unsure",
+    "note": "The PolyUS source is explicit, while Kalshi’s rules do not identify its source. Human review should confirm Kalshi uses the official league field-goal statistic."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but begun within 48 hours of the originally scheduled start, remains open and resolves on the official final result; if not started within 48 hours, resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time outside 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+    "same": "yes",
+    "note": "These are accepted risks under desk policy. Both specify a 48-hour window and fair-price treatment outside it; this dimension does not drive the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, shortening, and forfeits; gives the 48-hour postponement treatment described above.",
+    "polyus": "Mentions suspension in its 48-hour rescheduling provision; silent on cancellation, shortening, and forfeits.",
+    "same": "unsure",
+    "note": "Accepted risk under desk policy; differences or silence here do not drive the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "Silent on stat corrections after settlement.",
+    "polyus": "“Stat corrections enforced after settlement will not count.”",
+    "same": "unsure",
+    "note": "The rules do not establish whether Kalshi would use the same as-of-settlement statistic or account for a later correction. If a post-settlement correction changes Tennessee’s count across the 1-field-goal threshold, the payouts could differ."
+   }
+  ],
+  "map_key": "nfl_full_game_team_field_goals",
+  "n_pairs": 42,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "de49f2d191d96028": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.99,
+  "reasoning": "For a game played to an official result, both contracts pay YES on Neither Team if no team reaches 21 points, and otherwise identify the team that reaches 21 first. Both include overtime. Thus the same-direction mapping holds even if an NFL game ends tied: if neither team reached 21, both settle to Neither Team; if a team reached 21, both use that race outcome. Postponement, suspension, cancellation, and shortening differences are accepted risks and do not drive the verdict.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if neither team is first to score 21 points in the full game, including overtime; specifically, if neither team scores 21 points, the Neither Team market resolves YES.",
+    "polyus": "The market settles to the team that records 21 points first; if neither team records 21 points, it settles to Neither Team.",
+    "same": "yes",
+    "note": "Both define YES for Neither Team as the outcome when no team reaches 21 points."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "YES pays on Neither Team.",
+    "polyus": "The listed outcome is Race to 21 Points: Neither Team, and the rules say it settles to Neither Team if neither team records 21 points.",
+    "same": "yes",
+    "note": "The supplied direction is same, and YES corresponds to Neither Team on both."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "No separate tie rule; the rules say the market covers the full game, including overtime, and resolves to Neither Team if neither team scores 21 points.",
+    "polyus": "No separate tie rule; overtime is included if played, and the market settles to Neither Team if neither team records 21 points.",
+    "same": "yes",
+    "note": "In an official tied game, the race outcome still turns on whether either team reached 21. Both rules settle to Neither Team if neither did."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "The full game includes overtime; the outcome is based on the official final result.",
+    "polyus": "Overtime is included if played; outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both include overtime and use the result of the game."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Full game; first to score 21 points, or Neither Team if neither reaches 21.",
+    "polyus": "Game-level race to 21 points; first team to record 21, or Neither Team if neither does.",
+    "same": "yes",
+    "note": "Same full-game period and points threshold."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the Washington vs Tennessee game originally scheduled for December 6, 2026; no scheduled start time is stated.",
+    "polyus": "Identifies the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "The supplied claim establishes these are the same scheduled game; no conflicting timing condition appears in the rules."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Refers to the official final result; its generic disclaimer says it is not affiliated with the governing league.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both point to the official league result for this purpose."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but started within 48 hours of the originally scheduled start, it remains open and resolves on the official final result; if not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time outside 48 hours of the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "yes",
+    "note": "Both use a 48-hour window; any platform-specific fair-price handling is an accepted risk."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, or a shortened game, apart from its postponement rule.",
+    "polyus": "Mentions suspension in its 48-hour rescheduling clause; silent on cancellation and shortened games as such.",
+    "same": "unsure",
+    "note": "Accepted risk: these exceptional cases may be handled differently and do not affect the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No other payout condition relevant to a game played to an official result is stated.",
+    "polyus": "No other payout condition relevant to a game played to an official result is stated.",
+    "same": "yes",
+    "note": "No additional in-scope discrepancy identified."
+   }
+  ],
+  "map_key": "nfl_full_game_race_to_21",
+  "n_pairs": 28,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "dcf8cf6a162a8384": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.98,
+  "reasoning": "For a game played to an official result, both contracts settle the same first-to-28 proposition, include overtime, and assign the outcome to Neither Team if neither team reaches 28. Thus Tennessee YES pays under both exactly when Tennessee is first to reach 28; the same mapping holds for the other team's outcome. Differences or silence concerning suspension, shortening, and related contingencies are accepted risks under desk policy.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Tennessee is the first team to score 28 points in the full game. If neither team scores 28, the Neither Team market resolves YES.",
+    "polyus": "Settles to the team that records 28 points first. If neither team records 28, it settles to Neither Team.",
+    "same": "yes",
+    "note": "Both team YES outcomes require that team to be the first to reach 28; neither team reaching 28 is a separate Neither Team outcome."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "YES pays when Tennessee is first to score 28.",
+    "polyus": "YES pays when Tennessee is first to record 28.",
+    "same": "yes",
+    "note": "The stated direction is same. The team YES outcomes match in every played-game outcome, including a game where neither team reaches 28."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "No special final-score tie rule stated; the market is based on which team scores 28 first, or Neither Team if neither does.",
+    "polyus": "No special final-score tie rule stated; the market is based on which team records 28 first, or Neither Team if neither does.",
+    "same": "yes",
+    "note": "A final tie does not change the first-to-28 test. If a team reached 28 first, that team's YES pays; if neither did, Neither Team pays."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "The full game includes overtime.",
+    "polyus": "Overtime is included if played.",
+    "same": "yes",
+    "note": "Both include overtime in determining whether and when a team reaches 28."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Full game; the threshold is 28 points.",
+    "polyus": "The professional football game; the threshold is 28 points.",
+    "same": "yes",
+    "note": "Both use the full game, including overtime, and the same points threshold."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the Washington vs Tennessee game originally scheduled for December 6, 2026.",
+    "polyus": "Identifies the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET.",
+    "same": "yes",
+    "note": "The rules identify the same scheduled game; the supplied code verification also confirms the pairing."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Names no specific resolution source; it refers to the result and official final result.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Kalshi is silent on a named source, but both rules concern the official game result. The source wording does not create an in-scope payout difference."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed and started within 48 hours of the originally scheduled start, the market remains open and resolves on the official final result; if not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled beyond 48 hours from the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "yes",
+    "note": "Both state a 48-hour window for a postponed game. Any differences concerning suspension or other rescheduling are accepted risks and do not affect this verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, shortening, and forfeits, apart from its rule for a postponed game not starting within 48 hours.",
+    "polyus": "Says a suspended or otherwise rescheduled game beyond the 48-hour window settles to the last fair market price; silent on shortening and forfeits.",
+    "same": "no",
+    "note": "The rulebooks differ or are silent on these contingencies. This is an accepted risk and does not drive the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No additional in-scope settlement condition stated.",
+    "polyus": "No additional in-scope settlement condition stated.",
+    "same": "yes",
+    "note": "No other payout difference identified for a game played to an official result."
+   }
+  ],
+  "map_key": "nfl_full_game_race_to_28",
+  "n_pairs": 56,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "4f4ffac72dcdb520": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.99,
+  "reasoning": "For a game played to an official result, both contracts pay YES exactly when either team records at least one defensive or special teams touchdown, and both count overtime. They therefore pay the same way for every in-scope outcome, including a tied game. Differences concerning postponement, suspension, or other nonstandard completion are accepted risks under desk policy and do not affect the verdict.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if either team records at least one defensive or special teams touchdown in the game.",
+    "polyus": "YES if either team records at least one defensive or special teams touchdown in the game.",
+    "same": "yes",
+    "note": "The qualifying event and threshold match."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "The listed direction is same: YES pays on a D/ST touchdown.",
+    "polyus": "YES pays on at least one defensive or special teams touchdown.",
+    "same": "yes",
+    "note": "YES corresponds to YES for the same touchdown outcome."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on ties or draws.",
+    "polyus": "Silent on ties or draws.",
+    "same": "yes",
+    "note": "A tie does not change either contract's touchdown-based definition."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Defensive or special teams touchdowns recorded in overtime count.",
+    "polyus": "Overtime is included if played.",
+    "same": "yes",
+    "note": "Both include overtime."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "The game; resolves based on whether either team records the qualifying touchdown.",
+    "polyus": "The game; settles on at least one defensive or special teams touchdown.",
+    "same": "yes",
+    "note": "Both use the full game and the same touchdown event; there is no line difference."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Refers to the Washington vs Tennessee game originally scheduled for Dec 6, 2026.",
+    "polyus": "Refers to the Washington Commanders vs Tennessee Titans game scheduled for Dec 6, 2026 at 1:00 PM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "The supplied claim establishes these are the same scheduled game; the rules’ scheduled-date descriptions do not conflict."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Says the market resolves based on whether either team records the touchdown; names no source.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Kalshi is silent on a named source, but its event definition does not specify a conflicting source."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but begun within 48 hours of the originally scheduled start, it remains open and resolves on the official final result; if not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time outside 48 hours of the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk. Both state a 48-hour window, but their trigger wording is not identical."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, or a shortened game.",
+    "polyus": "Says a game suspended or otherwise rescheduled outside the 48-hour window settles to the last fair market price; silent on a shortened game and cancellation as such.",
+    "same": "no",
+    "note": "Accepted risk only; these contingencies do not drive the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No other relevant settlement condition stated.",
+    "polyus": "No other relevant settlement condition stated.",
+    "same": "yes",
+    "note": "The affiliation disclaimer does not change the touchdown settlement definition."
+   }
+  ],
+  "map_key": "nfl_full_game_dst_touchdown",
+  "n_pairs": 7,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "4074cb368e58af34": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.99,
+  "reasoning": "For a game played to an official result, both YES contracts pay if and only if either team records at least one safety. Both include overtime. No in-scope outcome creates a payout difference, and the stated direction is same. The postponement and other exceptional-case differences are accepted risks and do not drive the verdict.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Washington or Tennessee records a safety in the game.",
+    "polyus": "YES if either team records at least one safety in the game; the title also describes this as Over 0.5.",
+    "same": "yes",
+    "note": "Both pay YES when at least one safety is recorded by either team."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "The stated direction is same; YES pays when a safety is recorded.",
+    "polyus": "The stated direction is same; YES pays when a safety is recorded.",
+    "same": "yes",
+    "note": "For every played-game outcome, YES=YES."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on ties or draws.",
+    "polyus": "Silent on ties or draws.",
+    "same": "yes",
+    "note": "A tie does not alter whether either team recorded a safety; neither rulebook makes tie status relevant to this proposition."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Safeties recorded in overtime count; the market resolves based on the official final result.",
+    "polyus": "Overtime is included if played.",
+    "same": "yes",
+    "note": "Both include overtime safety scoring."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Refers to a safety in the game; no separate period or scoring threshold is specified.",
+    "polyus": "Refers to at least one safety in the game, described as Over 0.5.",
+    "same": "yes",
+    "note": "Both cover the full game and the same event: at least one safety."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the Washington vs Tennessee game originally scheduled for December 6, 2026.",
+    "polyus": "Identifies the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET, as of the listing of the event's first instrument.",
+    "same": "yes",
+    "note": "The scheduled game is the same; the code-verified timing and game identity are not re-evaluated."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Says it resolves based on the official final result.",
+    "polyus": "Says the outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both plainly refer to the official league result."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but the game begins within 48 hours of its originally scheduled start, it remains open and resolves on the official final result; if not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within 48 hours of the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk: both specify a 48-hour window, but their wording and covered circumstances differ. This does not affect the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, or a shortened game, apart from the stated postponement rule.",
+    "polyus": "Mentions suspension in its 48-hour rescheduling condition; silent on cancellation or a shortened game as separate cases.",
+    "same": "unsure",
+    "note": "Accepted risk: the rulebooks do not fully specify matching treatment for these cases. This does not affect the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "Includes a general disclaimer that Kalshi is not affiliated with the governing league.",
+    "polyus": "No comparable disclaimer in the supplied rules.",
+    "same": "yes",
+    "note": "The disclaimer does not change the payout condition."
+   }
+  ],
+  "map_key": "nfl_full_game_safety",
+  "n_pairs": 7,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "a2fa7343cf3e6eea": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.98,
+  "reasoning": "For a game played to an official result, both YES selections pay exactly when neither team scores a touchdown. Both include overtime, and neither states a scoring-type exclusion that would create a different result. The pair is same-direction, so YES=YES throughout the in-scope outcomes. Postponement and suspension differences are accepted risks and do not drive the verdict.",
+  "human_review_question": "None for in-scope outcomes.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES pays if neither team scores a touchdown in the full game, including overtime. It says all touchdowns count, including offensive, defensive, and special-teams touchdowns.",
+    "polyus": "YES for “Neither Team TD” if neither team scores a touchdown; otherwise the market settles to the team that records the first touchdown.",
+    "same": "yes",
+    "note": "Both define the no-touchdown outcome as neither team scoring a touchdown. PolyUS does not enumerate touchdown types, but does not exclude any type."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "For this same-direction pair, YES pays when neither team scores a touchdown.",
+    "polyus": "YES for Neither Team TD when neither team scores a touchdown.",
+    "same": "yes",
+    "note": "YES=YES for every in-scope outcome."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "If neither team scores a touchdown in the full game, including overtime, “No team scores a TD” resolves YES.",
+    "polyus": "If neither team scores a touchdown, the market settles to Neither Team TD; overtime is included if played.",
+    "same": "yes",
+    "note": "A tied NFL final does not create a difference: if no touchdown was scored, both pay YES on this selection; if one was scored, both use the first touchdown."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "A first touchdown recorded in overtime counts; the no-touchdown selection wins only if neither team scores in the full game, including overtime.",
+    "polyus": "“Overtime is included if played.”",
+    "same": "yes",
+    "note": "Both include overtime in determining whether and by whom a touchdown was scored."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Full game, including overtime; counts touchdowns, including offensive, defensive, and special-teams touchdowns.",
+    "polyus": "The game’s first touchdown; overtime is included if played. It does not specify touchdown types separately.",
+    "same": "yes",
+    "note": "Both use touchdowns over the full game, including overtime. PolyUS gives no narrower scoring definition."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Refers to the Washington vs Tennessee game originally scheduled for December 6, 2026.",
+    "polyus": "Refers to the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET, as of the listing of the event’s first instrument.",
+    "same": "yes",
+    "note": "The supplied code verification confirms these are the same scheduled game; Kalshi’s rules state the date but not a start time."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Does not specify a resolution source for the touchdown result.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Kalshi is silent on the source, but its rule describes touchdowns in the game; no conflicting in-scope result standard is stated."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed and it begins within 48 hours of the originally scheduled start, it remains open and resolves on the official final result; if it does not start within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time outside 48 hours of the original schedule, it settles to the last fair market price.",
+    "same": "no",
+    "note": "Accepted risk: the rules describe the window and fair-price settlement somewhat differently. This does not affect the verdict for a game played to an official result."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, or a shortened game in these rules.",
+    "polyus": "Mentions suspension and says a game delayed, postponed, suspended, or otherwise rescheduled outside the 48-hour window settles to the last fair market price; silent on cancellation or a shortened game specifically.",
+    "same": "unsure",
+    "note": "Accepted risk; any difference or silence here does not affect the verdict for a game played to an official result."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No additional in-scope payout condition stated.",
+    "polyus": "No additional in-scope payout condition stated.",
+    "same": "yes",
+    "note": "No other payout difference identified."
+   }
+  ],
+  "map_key": "nfl_full_game_first_td_team",
+  "n_pairs": 7,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "36756fe83be03084": {
+  "status": "approved",
+  "opposite_side_ok": null,
+  "verdict": "identical",
+  "confidence": 0.99,
+  "reasoning": "For a game played to an official result, both contracts pay YES on Tennessee if Tennessee scores the first touchdown. Both include touchdowns scored in overtime, and both identify a no-touchdown outcome that does not pay YES on Tennessee. A game ending in an NFL tie does not change the first-touchdown outcome. Differences or silence concerning postponement, suspension, cancellation, or other exceptional game handling are accepted risks under desk policy and do not affect the verdict.",
+  "human_review_question": "None.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Tennessee scores the first touchdown in the specified Washington–Tennessee game. All touchdowns count, including offensive, defensive, and special-teams touchdowns. If neither team scores a touchdown, a separate “No team scores a TD” market resolves YES.",
+    "polyus": "Settles to the team that records the first touchdown in the specified Washington–Tennessee game. If neither team scores a touchdown, it settles to “Neither Team TD.”",
+    "same": "yes",
+    "note": "Tennessee YES means Tennessee records the first touchdown on both platforms. If no touchdown is scored, Tennessee is not the winning outcome on either."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "YES pays if Tennessee scores the first touchdown.",
+    "polyus": "YES pays if Tennessee records the first touchdown.",
+    "same": "yes",
+    "note": "This is a same-direction pair: YES=YES for every played-game outcome, including a game with no touchdowns."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a tied game. The rule specifies the first touchdown, or a separate outcome if neither team scores a touchdown.",
+    "polyus": "Silent on a tied game. The rule specifies the team recording the first touchdown, or “Neither Team TD” if neither scores.",
+    "same": "yes",
+    "note": "A game tie does not alter which team scored the first touchdown. If no touchdown is scored, neither contract pays YES on Tennessee."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "A touchdown first recorded in overtime counts. The no-touchdown outcome applies if neither team scores in the full game, including overtime.",
+    "polyus": "Overtime is included if played.",
+    "same": "yes",
+    "note": "Both include overtime in determining the first touchdown."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "First touchdown in the full game, including overtime; offensive, defensive, and special-teams touchdowns count.",
+    "polyus": "First touchdown in the game; overtime is included if played. Silent on which types of touchdowns count.",
+    "same": "yes",
+    "note": "Both use the first touchdown of the full game. PolyUS does not separately enumerate touchdown types, but does not state an exclusion that conflicts with Kalshi."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Refers to the Washington vs Tennessee game originally scheduled for December 6, 2026.",
+    "polyus": "Refers to the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET, as of the listing of the event’s first instrument.",
+    "same": "yes",
+    "note": "The rule text identifies the same scheduled game and date; code has verified the game pairing."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Says a game starting within 48 hours resolves based on the official final result; otherwise silent on a named source.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both plainly point to the official league/game result; the difference in source wording does not affect the in-scope payout."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but started within 48 hours of the original start time, the market remains open and resolves based on the official final result. If not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within 48 hours of the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "unsure",
+    "note": "These are accepted risks and do not affect the verdict. The text uses slightly different threshold wording and PolyUS includes suspended games; no human review is needed for the played-to-official-result scope."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, shortened games, and forfeits, apart from its rule for a game not starting within 48 hours.",
+    "polyus": "Mentions suspension in its 48-hour rescheduling provision; silent on cancellation, shortened games, and forfeits.",
+    "same": "unsure",
+    "note": "Accepted risk under desk policy; any difference in these scenarios does not drive the verdict or opposite-side status."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No other payout condition stated that changes the first-touchdown outcome for a game played to an official result.",
+    "polyus": "No other payout condition stated that changes the first-touchdown outcome for a game played to an official result.",
+    "same": "yes",
+    "note": "No additional in-scope discrepancy identified."
+   }
+  ],
+  "map_key": "nfl_full_game_first_td_team",
+  "n_pairs": 14,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "755253a1f0f43f05": {
+  "status": "rejected",
+  "opposite_side_ok": null,
+  "verdict": "not_identical",
+  "confidence": 0.99,
+  "reasoning": "The contracts describe the same full-game rushing-yard threshold and both include overtime. However, Kalshi's protected-player rule can apply during a game that is played to an official result: first-half participation followed by no participation after halftime triggers settlement at the pre-kickoff fair price unless the player reaches the threshold. Polymarket US instead settles a player who participated in the game based on the official box score. If the player falls short of 20 yards in that scenario, the payouts can differ. This is an in-scope mismatch, not an accepted postponement or cancellation risk.",
+  "human_review_question": "None needed to identify the mismatch. If reviewing the source dimension separately, confirm which statistics source and correction timing Kalshi uses.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Audric Estime records 20 or more rushing yards in the specified Green Bay–New Orleans game.",
+    "polyus": "YES if Audric Estimé records 20 or more rushing yards in the specified Green Bay–New Orleans game.",
+    "same": "yes",
+    "note": "The rushing-yard threshold and player match."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "The YES condition is 20 or more rushing yards, but the protected-player rule can instead settle the contract to the fair price before kickoff.",
+    "polyus": "YES settles on 20 or more rushing yards; a participating player who falls short settles based on the official box score.",
+    "same": "no",
+    "note": "The threshold conditions align, but the protected-player provision can make payouts differ. For example, if Estime plays in the first half, does not play afterward, and finishes below 20 yards, Kalshi settles to the pre-kickoff fair price while Polymarket US settles based on the actual statistics."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a tied game.",
+    "polyus": "Silent on a tied game.",
+    "same": "yes",
+    "note": "A game tie does not itself determine this player-stat outcome; the rules state no differing tie treatment."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Says this is a full-game rushing-yards contract including overtime.",
+    "polyus": "Says overtime is included if played.",
+    "same": "yes",
+    "note": "Both include overtime statistics."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "At least 20 full-game rushing yards, including overtime.",
+    "polyus": "20 or more rushing yards in the game; overtime is included if played.",
+    "same": "yes",
+    "note": "Both use full-game rushing yards and the same line."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the Green Bay vs New Orleans game originally scheduled for December 6, 2026.",
+    "polyus": "Identifies the Green Bay Packers vs New Orleans Saints game scheduled for December 6, 2026 at 1:00 PM ET, as of the listing of the event's first instrument.",
+    "same": "yes",
+    "note": "The scheduled game and date match."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Says the contract settles based on actual statistics; it does not name a specific source in the supplied rules.",
+    "polyus": "Says settlement is based on the official box score at game conclusion and the outcome is sourced from the relevant governing body; post-settlement stat corrections do not count.",
+    "same": "unsure",
+    "note": "The supplied Kalshi text does not specify the statistics source or correction timing. This is not needed to establish the protected-player mismatch."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "Silent in the supplied contract text.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time outside 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+    "same": "no",
+    "note": "Accepted risk; this does not drive the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Silent on cancellation, suspension, or shortening in the supplied text. The protected-player rule separately addresses a player who participates in the first half but not afterward.",
+    "polyus": "Says a suspended game settles to the last fair market price if it is rescheduled outside the stated 48-hour window. Silent on other cancellation or shortening outcomes in the supplied text.",
+    "same": "no",
+    "note": "Accepted risk; these contingencies do not drive the verdict. The Kalshi protected-player provision is a separate, in-scope difference for a game that reaches an official result."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "For this protected contract, if the player participates in at least one first-half play but none after halftime, including overtime, the contract settles to the pre-kickoff fair price unless he records the required yards. A play nullified by penalty counts as participation.",
+    "polyus": "If the player takes no snap on offense, defense, or special teams, the market settles to the last fair market price. A snap nullified by penalty counts. If he participates, the market settles based on actual statistics.",
+    "same": "no",
+    "note": "This creates an in-scope divergence when the player participates in the first half, does not participate after halftime, and finishes below 20 rushing yards: Kalshi uses the pre-kickoff fair price, while Polymarket US uses the actual-stat outcome."
+   }
+  ],
+  "map_key": "nfl_full_game_player_rushing_yards",
+  "n_pairs": 3,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-04"
+ },
+ "b9249b7b8eb73132": {
+  "status": "unsure",
+  "opposite_side_ok": null,
+  "verdict": "unsure",
+  "confidence": 0.78,
+  "reasoning": "For a player who participates and whose rushing-yard total is settled from the same official statistics, the YES threshold and direction match. But the rules do not establish identical settlement for every played-game outcome: Poly explicitly uses fair-price settlement if the player takes no snap, while Kalshi only states that exception for an active player who does not appear and is silent about an inactive player. The rules also differ in stated stat-source and correction policy. These are not the accepted game-postponement or cancellation risks; the text leaves material in-scope settlement details unresolved.",
+  "human_review_question": "For a played game in which the player is inactive and takes no snap, does Kalshi settle at fair market price or resolve based on the rushing-yard threshold? Also confirm whether Kalshi uses the same official box-score cutoff as PolyUS and whether post-settlement stat corrections can change Kalshi settlement.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if Audric Estime records 20+ rushing yards in the specified Green Bay–New Orleans game.",
+    "polyus": "YES if Audric Estimé records 20 or more rushing yards in the specified Green Bay–New Orleans game.",
+    "same": "yes",
+    "note": "The player and 20-yard threshold match."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "The listed threshold is the YES condition.",
+    "polyus": "The listed threshold is the YES condition.",
+    "same": "yes",
+    "note": "The stated direction is same, and both define YES as the player reaching the threshold."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a game tie.",
+    "polyus": "Silent on a game tie.",
+    "same": "yes",
+    "note": "Neither rule makes the player-yard threshold depend on which team wins; the game can still produce player rushing yards if tied."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Silent on overtime.",
+    "polyus": "“Overtime is included if played”; uses the official box score at the conclusion of the game.",
+    "same": "yes",
+    "note": "Under the applicable default, Kalshi’s game result includes overtime unless its text says otherwise. Poly states this explicitly."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Rushing yards in the specified professional football game; no separate period or scoring-source detail stated.",
+    "polyus": "Rushing yards in the specified professional football game; official box score at game conclusion, with post-settlement stat corrections excluded.",
+    "same": "unsure",
+    "note": "The period and stat threshold match, but Kalshi does not state the source or whether later stat corrections can change settlement. Check Kalshi’s stat source and correction/freeze policy."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Refers to the game originally scheduled for Dec. 6, 2026; no start time stated.",
+    "polyus": "Refers to the game scheduled for Dec. 6, 2026 at 1:00 PM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "Both identify the same scheduled game and date; the supplied pair information confirms the same game."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Silent on a resolution source; says yards are “recorded.”",
+    "polyus": "Official box score at game conclusion; outcome sourced from the relevant governing body.",
+    "same": "unsure",
+    "note": "Poly specifies its source and Kalshi does not. Check whether Kalshi uses the same official game statistics and settlement cutoff."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "Silent on a postponement window or whether a moved game still counts; identifies the game by its original scheduled date.",
+    "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time outside 48 hours of the original schedule, settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk: the rules do not establish matching postponement treatment."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "If the player is active but does not appear in any live play, settles to the fair market price before game start. No general cancellation, suspension, or shortened-game rule stated.",
+    "polyus": "If the player does not take at least one snap on offense, defense, or special teams, settles to the last fair market price; a snap nullified by penalty counts. A suspension or other rescheduling beyond 48 hours also leads to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk for game cancellation, suspension, or shortening. Separately, for a played game where the player takes no snap, Poly specifies fair-price settlement, while Kalshi specifies that treatment only when the player is active and does not appear; Kalshi’s treatment of an inactive player is not stated."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "The player must appear in at least one live play for settlement based on rushing yards; a play nullified by penalty counts. Inactive-player treatment is not stated.",
+    "polyus": "The player must take at least one snap on offense, defense, or special teams; a snap nullified by penalty counts. Otherwise the market settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Check Kalshi’s settlement for a player who is inactive and takes no snap, and whether “appears in any live play” is treated the same as Poly’s snap requirement. Also check Kalshi’s handling of post-settlement stat corrections."
+   }
+  ],
+  "map_key": "nfl_full_game_player_rushing_yards",
+  "n_pairs": 3,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-04"
  }
 }
