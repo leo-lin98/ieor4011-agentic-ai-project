@@ -11,12 +11,12 @@ from urllib.parse import parse_qs, urlparse
 
 import openai
 from arb.lane import LANES, MODELS
-from judge.core import openai_client
 from proposer.llm import InvalidResponseError
 
 from . import nonsports as NS
 from .analyst import config as analyst_config
 from .analyst.agent import OpenAIAnalystModel, investigate
+from .analyst.keys import openai_client
 from .analyst.trace import langfuse_client
 from .data import Store, records
 from .pipeline import PipelineRuns
