@@ -97,6 +97,60 @@ def test_merge_human_keeps_what_a_person_did_while_the_judge_was_running(env):
     assert "ffffffffffffffff" not in HUMAN.merge_human(path, {"ffffffffffffffff": merged[TPID]})
 
 
+def test_log_rows_stand_on_their_own_as_a_labelled_set(env, tmp_path):
+    row = HUMAN.record(SRC, TPID, "approve_same_only", "Ann", "first official book both sides")
+    assert row["label"] == {"verdict": "identical", "opposite_side_ok": "no"} and row["map_key"] == "nfl_full_game_spread"
+    assert row["llm"]["verdict"] == "unsure" and row["llm"]["confidence"] == 0.6 and row["llm"]["prompt_version"] == LLM["prompt_version"]
+    assert row["llm"]["human_review_question"] == LLM["human_review_question"] and row["llm"]["reviewed_by"] == "llm:gpt-6-luna"
+    # the export joins the latest label with the prompt the judge logged for the template
+    logs = tmp_path / "judge"
+    (logs / SRC).mkdir(parents=True)
+    messages = [{"role": "system", "content": "audit"}, {"role": "user", "content": "{...both rulebooks...}"}]
+    response = {"verdict": "unsure", "opposite_side_ok": "unsure", "confidence": 0.6, "reasoning": "silent on stat corrections",
+                "checklist": LLM["checklist"]}
+    (logs / SRC / "verdicts.jsonl").write_text(json.dumps({"template_pair_id": TPID, "map_key": "nfl_full_game_spread", "model": "gpt-6-luna",
+                                                           "prompt_version": LLM["prompt_version"], "request": messages, "response": response}) + "\n")
+    HUMAN.record(SRC, "ffffffffffffffff", "reject", "Bob", "different sources", map_key="nfl_total", n_pairs=2)   # no prompt on file
+    HUMAN.record(SRC, "0123456789abcdef", "approve", "Bob", "x", map_key="m", n_pairs=1)
+    HUMAN.record(SRC, "0123456789abcdef", "defer", "Bob", "not sure after all")                                   # no label: left out
+    ds = HUMAN.dataset(logs=logs)
+    assert [r["template_pair_id"] for r in ds] == [TPID, "ffffffffffffffff"]
+    assert ds[0]["messages"] == messages and ds[0]["model_response"] == response and ds[0]["model"] == "gpt-6-luna"
+    assert ds[0]["target"] == {**response, "verdict": "identical", "opposite_side_ok": "no"}
+    assert ds[0]["human"]["reviewer"] == "Ann" and ds[0]["human"]["label"] == row["label"]
+    assert ds[1]["messages"] is None and ds[1]["target"] == {"verdict": "not_identical", "opposite_side_ok": "not_applicable"}
+    assert ds[1]["model"] is None and ds[1]["map_key"] == "nfl_total"
+
+
+def test_review_queue_lists_every_template_that_needs_a_person_in_full():
+    import http.client
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from dashboard.__main__ import make_handler
+
+    class Stub:
+        def filter_templates(self, needs_person=False, **kw):
+            assert needs_person
+            return pd.DataFrame([{"template_pair_id": TPID, "source": SRC, "n_pairs": 32},
+                                 {"template_pair_id": "ffffffffffffffff", "source": SRC, "n_pairs": 4}])
+
+        def template_detail(self, tpid, source):
+            return {"template_pair_id": tpid, "source": source, "human": {"decision": "approve"} if tpid == TPID else None,
+                    "examples": [], "reasoning": "r"}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Stub(), None))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=5)
+        c.request("GET", "/api/judge/review")
+        r = c.getresponse()
+        d = json.loads(r.read())
+        assert r.status == 200 and d["total"] == 2 and d["open"] == 1
+        assert [x["template_pair_id"] for x in d["rows"]] == [TPID, "ffffffffffffffff"]   # most pairs first
+    finally:
+        srv.shutdown()
+
+
 def test_dashboard_records_a_decision_and_refreshes_the_judge_tab(env, monkeypatch):
     import http.client
     import threading

@@ -356,8 +356,20 @@ Mirrors the non-sports human review (nonsports/human.py), at the sports lane's u
 4. **Binding to the rules text.** The template_pair_id is a hash of both wordings, so a reworded rule is a new
    template the judge reviews afresh; a decision cannot outlive the text it was made on (the non-sports lane
    does the same with rules hashes).
-5. **Dashboard:** Judge tab, "needs a person" filter and pill, the judge's question shown first, the same form as
-   the non-sports tab, `POST /api/judge/human`. Trading picks a decision up at the next hourly refresh.
+5. **Dashboard:** a **Review** tab (sports lane) lists only the templates that need a person, one card each:
+   Market 1 (Kalshi) and Market 2 (Polymarket US) with the live example per direction and the rules text, the
+   direction(s) the pairs trade in, and the judge's question and reasoning. Two answers: **Identical** (approve;
+   same-direction only when no opposite-direction pair exists on the template) or **Not identical** (reject). A
+   decided card (shown with "show decided") has a "Hand back" button that restores the judge's verdict.
+   `GET /api/judge/review` feeds the tab, `POST /api/judge/human` records a decision. The
+   Judge tab keeps the "needs a person" filter, pill and per-template form for overrides. Trading picks a decision up
+   at the next hourly refresh.
+6. **Labelled set for later.** Each `human_decisions.jsonl` row keeps the model's full answer (verdict, confidence,
+   reasoning, question, prompt version) next to the person's label in the model's own vocabulary, and every judge
+   call's prompt and response is already in `data/judge/<set>/verdicts.jsonl`. `python -m judge.human export`
+   joins the two into one JSONL ({messages, model_response, target, human}) so a judge model could be fine-tuned or
+   evaluated on human-settled templates later. Not planned now; the data is simply kept (and mirrored to the laptop
+   with the rest of `data/`).
 
 ---
 

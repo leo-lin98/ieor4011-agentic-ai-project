@@ -124,6 +124,25 @@
   .funnel span { display: inline-block; margin-right: 10px; white-space: nowrap; }
   .jd .div { font-size: 12px; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
   .nsform { border-top: 1px solid var(--line); margin-top: 8px; }
+  /* tab 7: human review queue */
+  .card { margin: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .card.decided { opacity: .75; }
+  .card .ch { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .card .ch .n { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .card .mk { display: grid; grid-template-columns: 1fr 1fr; }
+  .card .mk > div { padding: 12px 14px; }
+  .card .mk > div.K { border-right: 1px solid var(--line); }
+  .card .mk h3 { margin: 0 0 6px; font-size: 13px; }
+  .card .mk .ex { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  .card .mk .ex .t { font-weight: 600; }
+  .card .mk details { margin-top: 8px; } .card .mk summary { color: var(--muted); cursor: pointer; font-size: 12px; }
+  .card .why { padding: 12px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(201, 162, 39, .06); }
+  .card .why .q { font-size: 14px; margin: 4px 0 8px; }
+  .card .act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; }
+  .card .act button.big { padding: 8px 18px; font-size: 14px; font-weight: 600; border-radius: 8px; cursor: pointer; background: #0b0e12; border: 1px solid var(--line); color: var(--text); }
+  .card .act button.yes { border-color: var(--ok); color: var(--ok); } .card .act button.no { border-color: var(--opp); color: var(--opp); }
+  .card .act button.big:hover { filter: brightness(1.25); } .card .act button:disabled { opacity: .5; cursor: default; }
+  .card .act input[type=text] { min-width: 0; }
   @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } .col { border-right: 0; border-bottom: 1px solid var(--line); } th { position: static; } }
 </style>
 </head>
@@ -189,6 +208,12 @@
     <thead><tr><th></th><th>Verdict</th><th>Set · league · bet type</th><th title="How many Kalshi x Polymarket US market pairs share these two rule templates. One verdict covers all of them.">Market pairs covered</th><th>Opposite OK</th><th>Conf.</th><th>Judged by</th><th>Prompt</th><th>Human question</th></tr></thead>
     <tbody id="j_rows"></tbody>
   </table>
+</section>
+
+<section id="v7" aria-label="Human review" hidden>
+  <div class="bar"><strong>Human review</strong><span class="muted">&nbsp; the judge could not settle these rule templates: read both markets and the judge's doubt, then decide. One decision covers every market pair with these two wordings and reaches trading at the next hourly refresh.</span>
+    <label class="chk" style="margin-left:auto"><input type="checkbox" id="rv_decided"> show decided</label><span class="n" id="rv_n"></span></div>
+  <div id="rv_cards"></div>
 </section>
 
 <section id="v4" hidden>
@@ -312,14 +337,15 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 1, lane: "sports", model: "instant", run: "", mpage: 1, ppage: 1, sel: null };
+let state = { tab: 1, lane: "sports", model: "instant", run: "", mpage: 1, ppage: 1, sel: null, review_open: null };
 const MODELS = [["instant", "Instant"], ["measured", "Measured latency"], ["hold3s", "Measured + 3 s hold"]];
 const modelName = m => (MODELS.find(x => x[0] === m) || [m, m])[1];
 function modelBar(id) { $(id).innerHTML = MODELS.map(([m, n]) => `<button class="${state.model === m ? "on" : ""}" onclick="setModel('${m}')">${n}</button>`).join(""); }
 function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
-const TABS = { sports: [[1, "Markets"], [2, "Candidates"], [3, "Judge"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
+const TABS = { sports: [[1, "Markets"], [2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
                nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
-const ALL_TABS = [1, 2, 3, 4, 5, 6, 8, 9, 10];
+const ALL_TABS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const tabLabel = (n, name) => n === 7 && state.review_open ? `${name} <span class="pill hold" style="margin-left:4px">${state.review_open}</span>` : name;
 const laneName = () => state.lane === "sports" ? "Sports" : "Non-sports";
 const debounce = (f, t) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => f(...a), t); }; };
 
@@ -330,7 +356,7 @@ async function api(path, params) {
 }
 
 function drawTabs() {
-  $("tabs").innerHTML = TABS[state.lane].map(([n, name]) => `<button id="t${n}" class="${state.tab === n ? "on" : ""}" onclick="tab(${n})">${name}</button>`).join("");
+  $("tabs").innerHTML = TABS[state.lane].map(([n, name]) => `<button id="t${n}" class="${state.tab === n ? "on" : ""}" onclick="tab(${n})">${tabLabel(n, name)}</button>`).join("");
   for (const l of ["sports", "nonsports"]) $("lane_" + l).classList.toggle("on", state.lane === l);
 }
 let setLane = function (l) {
@@ -343,7 +369,7 @@ function tab(n) {
   state.tab = n;
   for (const i of ALL_TABS) $("v" + i).hidden = n !== i;
   drawTabs();
-  if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics();
+  if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics(); if (n === 7) loadReview();
   if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 10) loadNsFlags();
 }
 
@@ -353,6 +379,11 @@ async function summary() {
     `<span>within 7 days <span class="k">${fmt(s.in_window.KALSHI)}</span> · <span class="p">${fmt(s.in_window.POLYUS)}</span></span>` +
     `<span>candidate pairs ${fmt(s.pairs)}</span><span>catalog ${ts(s.as_of.KALSHI)}</span>`;
   fillSelect($("p_source"), s.pair_sources.map(v => ({v, n: null})), "All candidate sets");
+  reviewCount();
+}
+async function reviewCount() {   // the Review tab shows how many templates wait for a person
+  try { const d = await api("/api/templates", { needs_person: true }); const open = d.rows.filter(r => !r.human).length;
+        if (open !== state.review_open) { state.review_open = open; drawTabs(); } } catch (e) {}
 }
 
 function fillSelect(sel, opts, first) {
@@ -514,6 +545,68 @@ function resetJudge() { for (const id of ["j_source","j_league","j_verdict"]) $(
 for (const id of ["j_source","j_league","j_verdict","j_needs"]) $(id).addEventListener("change", loadJudge);
 $("j_q").addEventListener("input", debounce(loadJudge, 250));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); closeAnalyst(); } });
+
+// ------------------------------------------------------------ tab 7: human review queue (judge/human.py)
+const DIR_TXT = { same: "same direction: YES on Kalshi and YES on Polymarket US pay together",
+                  opposite: "opposite direction: Polymarket US's YES is the other team, so Kalshi YES pays with Polymarket NO" };
+const clip = (s, n = 700) => { s = s || ""; return s.length > n ? s.slice(0, n) + "…" : s; };
+function reviewCard(d) {
+  const h = d.human, ex = d.examples || [], dirs = [...new Set(ex.map(e => e.direction))];
+  const doubts = (d.checklist || []).filter(c => c.same && c.same !== "yes");
+  const market = (side, name, cls) => `<div class="${cls}"><h3 class="${cls.toLowerCase()}">${name}</h3>` +
+    (ex.length ? ex.map(e => `<div class="ex"><span class="pill ${esc(e.direction)}">${esc(e.direction)}</span> <span class="t">${esc(e[side + "_title"])}</span><div class="sub">YES = <b>${esc(e[side + "_yes"])}</b> · ${ts(e.event_time_ms)}</div></div>`).join("")
+               : '<div class="muted">no example pair on file</div>') +
+    `<details><summary>rules (click to read)</summary><div class="rules">${esc(d[side + "_example"] || d[side + "_template"] || "(none)")}</div></details></div>`;
+  const decided = h ? `<span class="pill ${h.decision === "reject" ? "excluded" : "eligible"}">decided: ${h.decision === "reject" ? "not identical" : "identical"} · ${esc(h.reviewer)} · ${ts(h.ts_ms)}</span>` : "";
+  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
+  return `<div class="card ${h ? "decided" : ""}" data-id="${esc(d.template_pair_id)}" data-source="${esc(d.source)}" data-dirs="${esc(dirs.join(","))}">
+    <div class="ch"><b>${esc(d.league)}</b> · ${esc(d.map_key)} ${vpill(d.verdict)} <span class="sub">confidence ${d.confidence ?? "—"} · covers ${fmt(d.n_pairs)} market pairs</span> ${decided}
+      <span class="n">${dirs.map(x => `<span class="pill ${esc(x)}" title="${esc(DIR_TXT[x] || "")}">${esc(x)}</span>`).join(" ")} <span class="mono">${esc(d.template_pair_id)}</span></span></div>
+    <div class="mk">${market("kalshi", "Market 1 · Kalshi", "K")}${market("polyus", "Market 2 · Polymarket US", "P")}</div>
+    <div class="why"><div class="lbl sub" style="text-transform:uppercase;letter-spacing:.04em">Why the judge is not sure</div>
+      ${d.human_review_question ? `<div class="q">${esc(d.human_review_question)}</div>` : ""}
+      <div class="reason sub" style="color:var(--text)">${esc((h && d.llm_reasoning) || d.reasoning || "(no reasoning on file)")}</div>
+      ${doubts.length ? `<div class="sub" style="margin-top:6px">${doubts.map(c => `<div><b>${esc(c.dimension)}</b>: <span class="same-${esc(c.same)}">${esc(c.same)}</span> — ${esc(c.note || "")}</div>`).join("")}</div>` : ""}
+      ${h && h.note ? `<div class="sub" style="margin-top:6px"><b>${esc(h.reviewer)}:</b> ${esc(h.note)}</div>` : ""}</div>
+    <form class="act review">
+      <button type="button" class="big yes" data-d="identical">Identical</button><button type="button" class="big no" data-d="not_identical">Not identical</button>
+      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required style="width:11em">
+      <input name="note" type="text" maxlength="500" placeholder="What you checked (required)" required style="flex:1 1 18em">
+      ${h ? '<button type="button" class="big" data-d="defer" title="Remove the decision; the judge\'s verdict stands again">Hand back</button>' : ""}
+      <span class="sub review-msg" role="status"></span></form></div>`;
+}
+async function loadReview() {
+  if (state.tab !== 7) return;
+  const d = await api("/api/judge/review");
+  const show = $("rv_decided").checked;
+  const rows = (d.rows || []).filter(r => show || !r.human);
+  state.review_open = d.open; drawTabs();
+  $("rv_n").textContent = `${d.open} waiting · ${d.total - d.open} decided`;
+  $("rv_cards").innerHTML = rows.map(reviewCard).join("") || `<div class="bar muted">${d.total ? "Everything in the queue is decided. Tick “show decided” to revisit." : "Nothing waits for a person: the judge was confident on every template."}</div>`;
+  for (const card of $("rv_cards").querySelectorAll(".card")) {
+    const form = card.querySelector("form.review");
+    for (const b of form.querySelectorAll("button[data-d]")) b.onclick = () => saveReview(card, form, b.dataset.d);
+  }
+}
+async function saveReview(card, form, choice) {
+  const msg = form.querySelector(".review-msg"), body = Object.fromEntries(new FormData(form));
+  if (!form.reportValidity()) return;
+  // "identical" approves exactly the directions shown on the card; a template with no opposite-direction example
+  // is approved for same-direction pairs only, so nothing a person did not see is approved.
+  const dirs = card.dataset.dirs.split(",");
+  const decision = choice === "identical" ? (dirs.includes("opposite") ? "approve" : "approve_same_only") : choice === "not_identical" ? "reject" : "defer";
+  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
+  for (const b of form.querySelectorAll("button")) b.disabled = true;
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/judge/human", { method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ decision, reviewer: body.reviewer, note: body.note, source: card.dataset.source, template_pair_id: card.dataset.id }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || "Could not save.");
+    await loadReview();
+  } catch (err) { msg.textContent = err.message; for (const b of form.querySelectorAll("button")) b.disabled = false; }
+}
+$("rv_decided").addEventListener("change", loadReview);
 
 // ------------------------------------------------------------ tab 4: live
 const tms = ms => ms == null ? "" : new Date(Number(ms)).toISOString().slice(11, 23);

@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 # Must equal TABS in dashboard/index.html (lane -> tab numbers).
-TABS = {"sports": (1, 2, 3, 4, 5, 6), "nonsports": (8, 9, 10, 4, 5, 6)}
+TABS = {"sports": (1, 2, 3, 7, 4, 5, 6), "nonsports": (8, 9, 10, 4, 5, 6)}
 
 
 class ViewSpec(BaseModel):

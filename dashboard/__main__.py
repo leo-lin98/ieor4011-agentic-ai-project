@@ -113,6 +113,13 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
             if u.path == "/api/template":
                 d = store.template_detail(qs.get("id", ""), qs.get("source", ""))
                 return self._json(d if d else {"error": "unknown template pair"}, 200 if d else 404)
+            if u.path == "/api/judge/review":         # the human-review queue: every template that needs a person, in full
+                t = store.filter_templates(needs_person=True)
+                if len(t):
+                    t = t.sort_values(["source", "n_pairs"], ascending=[True, False])
+                cards = [store.template_detail(r.template_pair_id, r.source) for r in t.itertuples()] if len(t) else []
+                cards = [c for c in cards if c]
+                return self._json({"total": len(cards), "open": sum(1 for c in cards if not c.get("human")), "rows": cards})
             if u.path == "/api/pair":
                 d = store.pair_detail(qs.get("id", ""))
                 return self._json(d if d else {"error": "unknown pair"}, 200 if d else 404)
