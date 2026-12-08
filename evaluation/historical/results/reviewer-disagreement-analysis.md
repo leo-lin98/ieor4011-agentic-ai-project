@@ -1,0 +1,39 @@
+# Review of settlement-review disagreements
+
+This analysis covers all three human matches and all 21 human capped cases that the adapted settlement reviewer excluded. It uses the saved text shown in the historical review, not verified historical rule snapshots. The reviewer's final tier incorporates deterministic checks and policy. Missing Kalshi product terms created a Material floor in this experiment; all cases were tested as same-side pairs.
+
+## Human matches excluded: one shared pattern
+
+- **KXINAUG-25-XJ, KXINAUG-25-MO, KXINAUG-25-EM:** Kalshi refers to presence at inauguration ceremonies; Polymarket specifies physical attendance at the presidential inauguration ceremony. The reviewer treats attendance at another inauguration-related ceremony as an ordinary-course difference, and for two cases also cites the possibility that the New York Times and photographic evidence disagree. The wording difference is real, but the rules supplied do not establish whether Kalshi's plural includes a separate event; a reporting disagreement is possible but not established as likely. **Suggestion: retain match provisionally if both venues mean the same ceremony; otherwise unsure or capped, depending on the confirmed interpretation.** Do not assume either interpretation without checking.
+
+## Human capped cases excluded
+
+### Likely risk-philosophy differences
+
+- **KXAFDPERCENT-25-17.45:** Kalshi says 15% to 19.9%; Polymarket says 15% inclusive to 20% exclusive. The reviewer rejects for a result between 19.9% and 20%. **Suggestion: capped if the relevant published precision and rounding make a split rare; unsure until the controlling precision is confirmed.**
+- **KXALLVOTETG-25:** Kalshi says a voice vote resolves Yes; Polymarket specifies the first roll-call vote and has a no-vote deadline. The reviewer calls a voice-vote divergence normal course. **Suggestion: capped if a first voice vote without the matching roll-call is exceptional; the Polymarket result in each such scenario still needs to be established from its terms.**
+- **KXCANCONSEATS-25-109.5:** Both selected titles indicate 100–119 Conservative seats. The reviewer posits CBC and the Polymarket reporting consensus reporting different seat counts. Polymarket also has an explicit 50-50 fallback for unknown results; no equivalent is in the captured Kalshi text. **Suggestion: capped if a conflicting report or unknown-result fallback is exceptional, subject to confirming the missing terms.**
+- **KXNEWROLEX-26JAN-JDOR, KXNEWROLEX-26JAN-SSAN, KXNEWROLEX-26JAN-NBIE:** Polymarket resolves on announcement of a permanent successor; Kalshi refers to confirmation as CEO. The reviewer rejects for an announced person not becoming CEO, among other scenarios. **Suggestion: capped if announcement without taking or being confirmed in the role is considered exceptional; confirm the meaning of Kalshi's confirmation language.**
+- **KXOSCARNOMBCASTING-26-ROB:** Kalshi names Robin D. Cook; Polymarket's rule text refers to a nomination of *Frankenstein*. **Suggestion: capped if the film and named-person nomination could split only in an exceptional crediting scenario; verify the awards' actual nomination rules.**
+- **KXGABBARDCOUNT-25-B53:** Kalshi's deadline is before August 1, 2025; Polymarket runs to December 31, 2025. The reviewer treats a later first roll-call vote as ordinary. **Suggestion: capped only if a vote in the later interval is genuinely exceptional under the agreed policy; otherwise rejected.** Check which vote each contract counts.
+
+### Cases where exclusion may be justified or the label needs further checking
+
+- **KXBTCMAX150-25-DEC31-149999.99:** The selected Polymarket title says December 31, **2026**; Kalshi's rule says December 31, **2025**. The reviewer also finds different price feeds and methods. **Suggestion: rejected if that selected 2026 contract and the captured deadlines are correct.** This is a possible candidate-selection or label issue, not merely a price-source exception.
+- **KXBTCMAX100INAUG-25-JAN19-99999.99:** Kalshi uses a BRTI 60-second trimmed average above $99,999.99 by January 19; Polymarket uses Binance one-minute highs of $100,000 or more during January 9–19. **Suggestion: investigate both the observation-window start and the feed/measurement difference before deciding capped versus rejected.** A brief price spike may cross a candle high without crossing a trimmed average; its likelihood was not measured here.
+- **KXCANLIBSEATS-25-210:** Kalshi's captured wording says `above |211 or above`, while the Polymarket title says more than 210. The reviewer treats exactly 211 as a split. **Suggestion: unsure until Kalshi's malformed wording is resolved.** If `211 or above` is controlling, the two thresholds agree at 211, contrary to the reviewer's scenario.
+- **KXMCPOKEMONLEGENDSZA-94:** Kalshi requires a score above 94, while the selected Polymarket title is 90+. This is a one-way implication, not a one-to-one outcome match: a score of 90–94 satisfies Polymarket but not Kalshi, even without a timing change. **Suggestion: rejected for this one-to-one benchmark.**
+- **KXMCPOKEMONLEGENDSZA-89 and KXMCMETALGEARSOLIDDELTASNAKEEATER-89:** Kalshi reads the score at 10:00 AM ET, Polymarket at 11:59 PM ET on the seventh day. The difference is **13 hours 59 minutes**, not two hours. A score changing across the threshold is possible. **Suggestion: capped or rejected depending on whether that kind of score change is exceptional; estimate its frequency before deciding.** The selected Polymarket 90+ threshold is visible in its title rather than the supplied rules excerpt.
+- **KXFEDCHAIRNOM-29-LK, KXFEDCHAIRNOM-29-DMAL, KXFEDCHAIRNOM-29-PJEF, KXFEDCHAIRNOM-29-SBES:** Kalshi runs until January 20, 2029; Polymarket's rule says December 31, 2026. **Suggestion: rejected if a first nomination in the intervening two years is an ordinary plausible outcome; capped only if the team has a concrete reason to view that scenario as exceptional.** The notes for several entries reuse David Malpass's name even when the selected contract names someone else.
+- **KXVOTEPERCENTPIRATES-25OCT04:** The outcome verifier reports `between` versus `≥` as a failure. But on the natural domain of vote percentages, 10%–100% and at least 10% could be equivalent if 10% is inclusive and precision agrees. Kalshi also has certification/expiration conditions and Polymarket a later no-vote deadline. **Suggestion: verify boundary and rounding; do not treat the operator names alone as proof of a payout difference.**
+
+### Likely reviewer or verifier error
+
+- **KXCRITICSFOREIGN-25-EP and KXCRITICSFOREIGN-25-F:** Both rule sets explicitly identify the **30th Critics Choice Awards**. The reviewer/verifier treated the 2025 award presentation and Polymarket's reference to 2024 filmmaking as different event periods. Those statements can describe the same awards; the differing expected presentation dates alone do not establish two awards. **Suggestion: capped remains plausible because Polymarket specifies a tie/no-winner alphabetical fallback; verify the matching Kalshi terms.**
+
+## Cross-cutting findings
+
+1. The reviewer often labels payout differences as normal-course without establishing whether their triggering events are exceptional under the human policy.
+2. A strict code check can turn unsupported or ambiguous fields into Blocking, including different event-period and comparator labels that may refer to the same outcome.
+3. Some human capped labels need review: at least one selected contract has a different year and one is a 95+ versus 90+ threshold. Others involve long deadline gaps or different measurement methods that merit a policy decision.
+4. Capped cannot be issued by the branch's final policy while its size cap is unset. This limitation and missing product terms affect every result in this experiment, independently of the model's underlying reasoning.

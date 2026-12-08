@@ -1,4 +1,4 @@
-# Embedding retrieval findings
+i# Embedding retrieval findings
 
 1. **Contract-level matching:** We started by matching one Kalshi contract against ten Polymarket contracts. Reviewing the results took too long, and similarly named contracts made accurate matching difficult.
 2. **Kalshi-to-Polymarket events:** We switched to event-level matching, comparing one Kalshi event with ten Polymarket events. Because the collection contained more Kalshi events, many queries had no matching Polymarket event in the top ten.
