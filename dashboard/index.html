@@ -227,7 +227,7 @@
   <div class="kpis" id="mt_compare"></div>
   <div class="bar" style="border-top:1px solid var(--line)"><strong id="mt_model_title">Selected book</strong><span class="muted" id="mt_model_sub"></span></div>
   <div class="kpis" id="mt_kpis"></div>
-  <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">Cumulative P&L ($): <span class="k">locked at fire</span> · <span class="p">settled</span> · <span class="muted">locked + Polymarket rebate (dashed)</span></div><svg id="mt_chart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
+  <div class="chartwrap"><div class="bar" style="padding:0 4px 8px;border:0"><span class="lanes" id="mt_range"></span><span class="sub">Cumulative P&L after fees ($), locked at fire · times in UTC</span><span class="n sub" id="mt_range_note"></span></div><svg id="mt_chart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
   <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">P&L per day ($) and trades</div><svg id="mt_daily" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg></div>
   <div class="kpis" id="mt_speed"></div>
   <div class="grid2" id="mt_tables"></div>
@@ -317,10 +317,20 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 2, lane: "sports", model: "instant", run: "", ppage: 1, sel: null, review_open: null };
+let state = { tab: 2, lane: "sports", model: "instant", range: "all", run: "", ppage: 1, sel: null, review_open: null };
 const MODELS = [["instant", "Instant"], ["measured", "Measured latency"], ["hold3s", "Measured + 3 s hold"]];
 const modelName = m => (MODELS.find(x => x[0] === m) || [m, m])[1];
 function modelBar(id) { $(id).innerHTML = MODELS.map(([m, n]) => `<button class="${state.model === m ? "on" : ""}" onclick="setModel('${m}')">${n}</button>`).join(""); }
+const RANGES = [["1h", 3_600_000], ["6h", 21_600_000], ["12h", 43_200_000], ["1d", 86_400_000], ["1w", 604_800_000], ["1m", 2_592_000_000], ["all", null]];
+let lastSeries = null;
+function rangeBar() { $("mt_range").innerHTML = RANGES.map(([k]) => `<button class="${state.range === k ? "on" : ""}" onclick="setRange('${k}')">${k === "all" ? "All" : k}</button>`).join(""); }
+function setRange(k) { state.range = k; rangeBar(); if (lastSeries) drawPnl(lastSeries); }
+function drawPnl(series) {
+  const ms = (RANGES.find(([k]) => k === state.range) || [])[1];
+  const t0 = ms ? Math.max(series.t0, series.t1 - ms) : series.t0;
+  const made = lineChart($("mt_chart"), series, t0, series.t1);
+  $("mt_range_note").textContent = ms && made != null ? `${made < 0 ? "−" : "+"}$${Math.abs(made).toLocaleString(undefined, {maximumFractionDigits: 0})} in the last ${state.range}` : "";
+}
 function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
 const TABS = { sports: [[2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
                nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
@@ -701,24 +711,59 @@ $("ns_form").addEventListener("submit", async event => {
 // ------------------------------------------------------------ tab 6: metrics
 const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
 const num = (x, d = 2) => x == null ? "—" : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const utcDay = t => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const utcHour = t => `${String(new Date(t).getUTCHours()).padStart(2, "0")}:00`;
+const utcHM = t => { const d = new Date(t); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+function chartWidth(svg, H) {   // draw at the element's real pixel width so text is never stretched (preserveAspectRatio was "none")
+  const W = Math.max(600, Math.round(svg.clientWidth || 1000));
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  return W;
+}
 function lineChart(svg, series, t0, t1) {
-  const W = 1000, H = 300, L = 60, R = 16, T = 14, B = 28;
-  const all = [].concat(...Object.values(series).filter(Array.isArray).map(s => s.map(p => p[1])), [0]);   // series also carries t0/t1
-  const ymin = Math.min(...all), ymax = Math.max(...all) || 1;
+  // one line: cumulative P&L locked at fire, after fees (the headline number), with the area under it filled
+  const H = 300, W = chartWidth(svg, H), L = 78, R = 28, T = 20, B = 36;
+  const all = series.locked || [];
+  let base = 0;                                    // the level at the start of the window (0 before the first trade)
+  for (const [t, v] of all) { if (t < t0) base = v; else break; }
+  const pts = all.filter(([t]) => t >= t0);
+  const vals = pts.map(p => p[1]).concat([base], t0 <= (all[0] || [Infinity])[0] ? [0] : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) hi = lo + 1;
+  const raw = (hi - lo) / 5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const stepY = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw);
+  lo = Math.floor(lo / stepY) * stepY; hi = Math.ceil(hi / stepY) * stepY;
   const x = t => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0);
-  const y = v => T + (H - T - B) * (1 - (v - ymin) / Math.max(1e-9, ymax - ymin));
-  const step = pts => { if (!pts.length) return ""; let d = `M${x(t0)},${y(0)}`; let prev = 0; for (const [t, v] of pts) { d += ` L${x(t)},${y(prev)} L${x(t)},${y(v)}`; prev = v; } d += ` L${x(t1)},${y(prev)}`; return d; };
-  const ticks = 5; let g = "";
-  for (let i = 0; i <= ticks; i++) { const v = ymin + (ymax - ymin) * i / ticks; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313b" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" fill="#8b949e" font-size="11" text-anchor="end">${v.toFixed(0)}</text>`; }
-  const tl = t => new Date(t).toISOString().slice(5, 16).replace("T", " ");
-  g += `<text x="${L}" y="${H - 8}" fill="#8b949e" font-size="11">${tl(t0)}</text><text x="${W - R}" y="${H - 8}" fill="#8b949e" font-size="11" text-anchor="end">${tl(t1)} UTC</text>`;
-  g += `<path d="${step(series.locked_plus_rebate || [])}" fill="none" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="6 4"/>`;
-  g += `<path d="${step(series.locked || [])}" fill="none" stroke="#2ecc71" stroke-width="2"/>`;
-  g += `<path d="${step(series.settled || [])}" fill="none" stroke="#4da3ff" stroke-width="2"/>`;
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const dollars = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString(undefined, {maximumFractionDigits: 0});
+  let g = "";
+  for (let v = lo; v <= hi + 1e-9; v += stepY)
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? "#4a5560" : "#2a313b"}" stroke-width="1"/>` +
+         `<text x="${L - 10}" y="${y(v) + 4}" fill="#8b949e" font-size="12" text-anchor="end">${dollars(v)}</text>`;
+  // time axis: a tick per day at 00:00 UTC, or every 12 h / 6 h / 1 h when the span is short
+  const HOUR = 3_600_000, DAY = 24 * HOUR, span = t1 - t0;
+  const stepX = span > 6 * DAY ? DAY : span > 2 * DAY ? 12 * HOUR : span > 12 * HOUR ? 6 * HOUR : span > 6 * HOUR ? 2 * HOUR : span > 2 * HOUR ? HOUR : 15 * 60_000;
+  for (let t = Math.ceil(t0 / stepX) * stepX; t <= t1; t += stepX) {
+    const midnight = new Date(t).getUTCHours() === 0;
+    g += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="${midnight ? "#3a434d" : "#2a313b"}" stroke-width="1"/>` +
+         `<text x="${x(t)}" y="${H - B + 18}" fill="${midnight ? "#c9d1d9" : "#8b949e"}" font-size="12" text-anchor="middle">${stepX >= DAY || midnight ? utcDay(t) : stepX < HOUR ? utcHM(t) : utcHour(t)}</text>`;
+  }
+  g += `<text x="${W - R}" y="${H - 6}" fill="#6e7681" font-size="11" text-anchor="end">${utcDay(t0)} ${utcHM(t0)} → ${utcDay(t1)} ${utcHM(t1)} UTC</text>`;
+  let d = `M${x(t0)},${y(base)}`, prev = base;
+  for (const [t, v] of pts) { d += ` L${x(t)},${y(prev)} L${x(t)},${y(v)}`; prev = v; }
+  d += ` L${x(t1)},${y(prev)}`;
+  const floor = y(lo), up = prev >= base, col = up ? "#2ecc71" : "#ff6b6b";
+  g += `<path d="${d} L${x(t1)},${floor} L${x(t0)},${floor} Z" fill="${col}" fill-opacity="0.12" stroke="none"/>`;
+  g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  if (all.length) {
+    const ex = x(t1), ey = y(prev), left = ex > W - 110;
+    g += `<circle cx="${ex}" cy="${ey}" r="4" fill="${col}"/>` +
+         `<text x="${left ? ex - 9 : ex + 9}" y="${ey - 8}" fill="${col}" font-size="13" font-weight="600" text-anchor="${left ? "end" : "start"}">${dollars(prev)}</text>`;
+  }
   svg.innerHTML = g;
+  return prev - base;
 }
 function barChart(svg, daily) {
-  const W = 1000, H = 160, L = 60, R = 16, T = 12, B = 26;
+  const H = 160, W = chartWidth(svg, H), L = 78, R = 28, T = 12, B = 26;
   if (!daily.length) { svg.innerHTML = ""; return; }
   const max = Math.max(...daily.map(d => d[1]), 0.01), min = Math.min(...daily.map(d => d[1]), 0);
   const y = v => T + (H - T - B) * (1 - (v - min) / (max - min || 1));
@@ -771,7 +816,7 @@ async function loadMetrics() {
     kpi("Fee drag", pct(t.fee_drag), t.fee_drag > 0.7 ? "neg" : "", `gross gap ${money(t.gross_gap)} · fees ${money(t.fees)} · rebate ${money(t.rebate_expected)}`) +
     kpi("Avg position (cash)", money(t.avg_cost_total), "", `median ${money(t.median_cost_total)} · Kalshi ${money(t.avg_cost_k)} / Poly ${money(t.avg_cost_p)}`) +
     kpi("Avg position (contracts)", num(t.avg_qty), "", `median ${num(t.median_qty)} · avg edge ${num(t.avg_edge_c, 2)}¢ · avg sum ${num(t.avg_sum_c)}¢`);
-  lineChart($("mt_chart"), d.series, d.series.t0, d.series.t1);
+  lastSeries = d.series; rangeBar(); drawPnl(d.series);
   barChart($("mt_daily"), d.series.daily || []);
   const c = s.counters || {};
   $("mt_speed").innerHTML =
