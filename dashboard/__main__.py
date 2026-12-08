@@ -18,7 +18,8 @@ from .analyst import config as analyst_config
 from .analyst.agent import OpenAIAnalystModel, investigate
 from .analyst.keys import openai_client
 from .analyst.trace import langfuse_client
-from .data import Store, records
+from .data import Store, load_templates, records
+from judge import human as JUDGE_HUMAN
 from .pipeline import PipelineRuns
 
 HERE = Path(__file__).parent
@@ -96,9 +97,11 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
                 return self._json({"total": int(len(p)), "page": page, "size": size, "rows": rows, "options": opts})
             if u.path == "/api/templates":
                 t = store.filter_templates(source=qs.get("source") or None, verdict=qs.get("verdict") or None,
-                                           league=qs.get("league") or None, q=qs.get("q") or None)
+                                           league=qs.get("league") or None, q=qs.get("q") or None,
+                                           needs_person=qs.get("needs_person") == "1")
                 cols = ["template_pair_id", "source", "league", "map_key", "shape", "n_pairs", "verdict", "status",
-                        "opposite_side_ok", "confidence", "reviewed_by", "prompt_version", "date", "human_review_question"]
+                        "opposite_side_ok", "confidence", "reviewed_by", "prompt_version", "date", "human_review_question",
+                        "human", "llm_verdict", "needs_person"]
                 if len(t):
                     t = t.sort_values(["source", "n_pairs"], ascending=[True, False])
                     opts = {c: [{"v": str(k), "n": int(n)} for k, n in t[c].value_counts().items()]
@@ -180,7 +183,7 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if path not in ("/api/non-sports", "/api/nonsports/human", "/api/analyst"):
+            if path not in ("/api/non-sports", "/api/nonsports/human", "/api/judge/human", "/api/analyst"):
                 return self._json({"error": "not found"}, 404)
             if not self._local_request():
                 return self._json({"error": "Use the local dashboard."}, 403)
@@ -188,6 +191,25 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
                 return self._json({"error": "Expected application/json."}, 415)
             if path == "/api/analyst":
                 return self._ask_analyst()
+            if path == "/api/judge/human":            # a person's decision on a sports template pair (judge/human.py)
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 4096:
+                        raise ValueError("Expected a request body of at most 4096 bytes.")
+                    body = json.loads(self.rfile.read(size))
+                    if not isinstance(body, dict):
+                        raise ValueError("Expected a JSON object.")
+                    t = store.templates if store is not None else None
+                    hit = t[(t.template_pair_id == body.get("template_pair_id")) & (t.source == body.get("source"))] if t is not None and len(t) else None
+                    if hit is None or not len(hit):
+                        raise ValueError("unknown template pair")
+                    row = JUDGE_HUMAN.record(body.get("source"), body.get("template_pair_id"), body.get("decision"),
+                                             body.get("reviewer"), body.get("note"),
+                                             map_key=str(hit.iloc[0].map_key), n_pairs=int(hit.iloc[0].n_pairs))
+                    store.templates = load_templates()    # the Judge tab shows the decision at once
+                except (ValueError, UnicodeError, OSError) as error:
+                    return self._json({"error": str(error)}, 400)
+                return self._json({"ok": True, "decision": row}, 201)
             if path == "/api/nonsports/human":        # a person's approve / reject on a pair (nonsports/human.py)
                 try:
                     size = int(self.headers.get("Content-Length", "0"))

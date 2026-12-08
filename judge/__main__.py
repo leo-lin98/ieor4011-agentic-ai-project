@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from collector.config import DATA
 
 from . import core, rubrics
+from . import human as HUMAN
 
 
 def main():
@@ -161,7 +162,7 @@ def main():
         if verdict.get("human_review_question"):
             print(f"      human: {verdict['human_review_question']}")
 
-    core.write_approvals(cfg.APPROVALS, approvals)
+    core.write_approvals(cfg.APPROVALS, HUMAN.merge_human(cfg.APPROVALS, approvals))   # a person may have decided meanwhile
     print(f"\n{counts}  -> {cfg.APPROVALS}\nRe-run `python -m candidates {a.category} {a.subcategory}` to apply.")
 
 

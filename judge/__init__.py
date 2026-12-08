@@ -10,5 +10,6 @@ direction, and the claim the matching code makes. It returns identical / not_ide
 filled checklist. Verdicts go to the league's template_approvals.json (which the candidates run reads) and
 every request/response is appended to data/judge/<category>/<subcategory>/verdicts.jsonl.
 
-Human entries in template_approvals.json (reviewed_by not starting with "llm:") are never overwritten.
+Human entries in template_approvals.json (reviewed_by not starting with "llm:") are never overwritten. People
+decide the templates the judge was not sure about from the dashboard's Judge tab (judge/human.py, DECISIONS D14).
 """

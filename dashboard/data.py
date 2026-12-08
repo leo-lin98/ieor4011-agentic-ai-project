@@ -113,6 +113,7 @@ def load_templates():
     import json
 
     from collector.config import ROOT
+    from judge import human as HUMAN
     root = DATA / "candidate_pairs"
     rows = []
     for path in sorted(root.glob("**/template_pairs.parquet")):
@@ -131,6 +132,9 @@ def load_templates():
                 "prompt_version": v.get("prompt_version"), "date": v.get("date"),
                 "reasoning": v.get("reasoning"), "human_review_question": v.get("human_review_question"),
                 "checklist": v.get("checklist") or [], "note": v.get("note"),
+                "human": v.get("human"), "llm_verdict": (v.get("llm") or {}).get("verdict"),   # a person's decision (judge/human.py)
+                "llm_reasoning": (v.get("llm") or {}).get("reasoning"),
+                "needs_person": HUMAN.needs_person(v),
                 "kalshi_template": r.kalshi_template, "polyus_template": r.polyus_template,
                 "kalshi_example": r.kalshi_example, "polyus_example": r.polyus_example,
             })
@@ -146,15 +150,34 @@ class Store:
         self.pairs = load_pairs()
         self.examples = load_pairs("template_examples")
         self.templates = load_templates()
+        self._mark_needs_person()
         self.by_uid = self.markets.set_index("market_uid", drop=False)
         self.loaded_ms = now_ms()
 
     # ------------------------------------------------------------ tab 3
 
-    def filter_templates(self, source=None, verdict=None, league=None, q=None):
+    def _mark_needs_person(self):
+        """A judged template also needs a person when the candidates run left pairs on it at needs_template_review
+        (approved, but the opposite direction undecided while such pairs exist). judge.human.needs_person covers the
+        rest (unsure, low confidence)."""
+        t = self.templates
+        if not len(t):
+            return
+        blocked = set()
+        for src in (self.pairs, self.examples):
+            if len(src) and "status" in src:
+                b = src[src.status == "needs_template_review"]
+                blocked |= set(zip(b.source, b.template_pair_id))
+        judged = t.reviewed_by.fillna("").str.startswith("llm:")
+        hit = [(s, i) in blocked for s, i in zip(t.source, t.template_pair_id)]
+        t["needs_person"] = t.needs_person | (judged & pd.Series(hit, index=t.index))
+
+    def filter_templates(self, source=None, verdict=None, league=None, q=None, needs_person=False):
         t = self.templates
         if not len(t):
             return t
+        if needs_person:
+            t = t[t.needs_person | t.human.notna()]     # the judge was unsure, or a person already answered
         if source:
             t = t[t.source == source]
         if verdict:

@@ -336,6 +336,29 @@ Research, audit of the first 1,679 paper trades and the full mechanics: `arb/REA
 8. **Dashboard:** Paper and Metrics have an `instant | measured | hold3s` switch, a Fill column (filled / hedged / naked) with arrival times, a strip comparing the three books (locked P&L, fill rate per venue, hedge losses, naked positions, pre-game vs in-play) and, in the headline, trades whose confirm latency exceeded 100 ms (engine starved) are shown separately. `logging.getLogger("httpx")` is at WARNING (the status poll wrote ~250 MB of log a day).
 9. **Not modelled yet, in order:** order-acknowledgement latency from real (unfillable) orders; a live tiny FOK fill per venue to calibrate the fill rate; voids and refunds at settlement; orders in flight are lost on a restart (at most the 3 s hold window).
 
+## D14. Human review in the sports lane, only where the judge is not sure (added 2026-12-08)
+
+Mirrors the non-sports human review (nonsports/human.py), at the sports lane's unit of review: the **template pair**
+(one Kalshi rules wording × one Polymarket US wording), so one decision settles every market pair that shares them.
+
+1. **Who gets asked.** Only templates the judge could not settle: verdict `unsure`, confidence below 0.9, or an
+   approved template whose opposite direction the judge left undecided while opposite-direction pairs wait at
+   `needs_template_review`. Confident identical / not_identical verdicts are not shown for review (an "override"
+   link stays available on every row for a model error someone spots). 17 templates on 2026-12-08.
+2. **Decisions:** approve (both directions), approve same-direction only, reject, or hand back to the judge.
+   Name and a note saying what was checked are required.
+3. **Storage and effect.** `judge/human.py` writes the decision into the league's `template_approvals.json` as an
+   ordinary entry with `reviewed_by = "human:<name>"`, keeping the model's verdict, reasoning and checklist under
+   `llm`; every decision is also appended to `data/judge/human_decisions.jsonl`. Nothing downstream changed: the
+   hourly candidates run marks the pairs auto_confirmed or template_rejected, `candidates.flag` activates them,
+   and `python -m judge` never overwrites a human entry. The judge now merges human entries written during a run
+   before it writes the file back (`merge_human`).
+4. **Binding to the rules text.** The template_pair_id is a hash of both wordings, so a reworded rule is a new
+   template the judge reviews afresh; a decision cannot outlive the text it was made on (the non-sports lane
+   does the same with rules hashes).
+5. **Dashboard:** Judge tab, "needs a person" filter and pill, the judge's question shown first, the same form as
+   the non-sports tab, `POST /api/judge/human`. Trading picks a decision up at the next hourly refresh.
+
 ---
 
 ## Open items (to verify before or during build)

@@ -180,6 +180,7 @@
     <select id="j_source"><option value="">All candidate sets</option></select>
     <select id="j_league"><option value="">All leagues</option></select>
     <select id="j_verdict"><option value="">Any verdict</option></select>
+    <label class="chk" title="Templates where the judge said unsure, could not say whether the opposite direction is also fine, or reported low confidence; plus those a person already decided"><input type="checkbox" id="j_needs"> needs a person</label>
     <input type="text" id="j_q" placeholder="search bet type / id / reasoning">
     <button onclick="resetJudge()">Clear</button>
     <span class="n" id="j_n"></span>
@@ -434,14 +435,51 @@ function closeDrawer() { $("drawer").classList.remove("open"); }
 // ------------------------------------------------------------ tab 3
 const vpill = v => `<span class="pill ${esc(v.startsWith("human:") ? "identical" : v)}">${esc(v)}</span>`;
 const oppTxt = o => o === true ? "yes" : o === false ? "no" : "—";
+// A person's decision on a template (judge/human.py), or the judge asking for one.
+const personPill = r => r.human
+  ? `<div style="margin-top:3px"><span class="pill ${r.human.decision === "reject" ? "excluded" : "eligible"}" title="${esc(r.human.note || "")}">person: ${esc(r.human.decision.replace(/_/g, " "))} · ${esc(r.human.reviewer)}</span></div>`
+  : r.needs_person ? '<div style="margin-top:3px"><span class="pill hold">needs a person</span></div>' : "";
+const DECISION_TXT = { approve: "Approve (same payout, both directions)", approve_same_only: "Approve, same direction only",
+                       reject: "Reject (pays differently)", defer: "Hand back to the judge" };
+function judgeHumanBox(d) {
+  const h = d.human;
+  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
+  const now = h ? `<div><b>${esc(DECISION_TXT[h.decision] || h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}${h.llm_verdict ? `<div class="sub">the judge had said <b>${esc(h.llm_verdict)}</b></div>` : ""}</div>`
+    : d.needs_person ? '<div class="muted">The judge is not sure. A person decides whether these two rule wordings pay the same; the answer covers every market pair that shares them.</div>'
+    : '<div class="muted">The judge was confident here. Decide only if you found something it missed.</div>';
+  const form = `<form class="human bar" style="flex-wrap:wrap;gap:8px;margin-top:6px">
+      <select name="decision" required><option value="">Your decision…</option>
+        ${Object.entries(DECISION_TXT).filter(([k]) => k !== "defer" || h).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required>
+      <input name="note" type="text" maxlength="500" placeholder="What you checked (required)" style="flex:1 1 20em" required>
+      <button type="submit">Save decision</button><span class="sub human-msg" role="status"></span>
+    </form>
+    <div class="sub">Read both rulebooks below first. A reworded rule becomes a new template the judge reviews afresh; trading picks the decision up at the next hourly refresh.</div>`;
+  return `<h4>Human review</h4>${now}${(h || d.needs_person) ? form : `<details><summary class="sub">Override the judge</summary>${form}</details>`}`;
+}
+async function saveJudgeHuman(e, form, source, tpid) {
+  e.preventDefault();
+  const msg = form.querySelector(".human-msg"), body = Object.fromEntries(new FormData(form));
+  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/judge/human", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                 body: JSON.stringify({ ...body, source, template_pair_id: tpid }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || "Could not save.");
+    await loadJudge();                                         // the row's pill and the detail reflect the decision
+    const row = [...$("j_rows").querySelectorAll("tr.jrow")].find(x => x.dataset.id === tpid && x.dataset.source === source);
+    if (row) await toggleJudge(row);
+  } catch (err) { msg.textContent = err.message; }
+}
 async function loadJudge() {
-  const d = await api("/api/templates", { source: $("j_source").value, league: $("j_league").value, verdict: $("j_verdict").value, q: $("j_q").value });
+  const d = await api("/api/templates", { source: $("j_source").value, league: $("j_league").value, verdict: $("j_verdict").value, q: $("j_q").value, needs_person: $("j_needs").checked });
   fillSelect($("j_source"), d.options.source || [], "All candidate sets");
   fillSelect($("j_league"), d.options.league || [], "All leagues");
   fillSelect($("j_verdict"), d.options.verdict || [], "Any verdict");
-  $("j_n").textContent = `${fmt(d.total)} template pairs`;
+  $("j_n").textContent = `${fmt(d.total)} template pairs · ${d.rows.filter(r => r.needs_person && !r.human).length} need a person`;
   $("j_rows").innerHTML = d.rows.map(r => `<tr class="jrow" data-id="${esc(r.template_pair_id)}" data-source="${esc(r.source)}">
-    <td>▸</td><td>${vpill(r.verdict)}</td>
+    <td>▸</td><td>${vpill(r.verdict)}${personPill(r)}</td>
     <td>${esc(r.source)} · ${esc(r.league)}<div class="sub">${esc(r.map_key)} · <span class="mono">${esc(r.template_pair_id)}</span></div></td>
     <td>${fmt(r.n_pairs)}<div class="sub">${esc(r.status)}</div></td>
     <td>${oppTxt(r.opposite_side_ok)}</td><td>${r.confidence == null ? "" : r.confidence}</td>
@@ -460,17 +498,20 @@ async function toggleJudge(tr) {
     <h4>Verdict</h4><div>${vpill(d.verdict)} &nbsp; opposite side ok: <b>${oppTxt(d.opposite_side_ok)}</b> &nbsp; confidence <b>${d.confidence ?? "—"}</b> &nbsp; <span class="muted">${esc(d.reviewed_by || "")} · ${esc(d.prompt_version || "")} · ${esc(d.date || "")}</span>
       &nbsp; <span class="muted">covers ${fmt(d.n_pairs)} market pairs; ${d.enabled_pairs ? `${fmt(d.enabled_pairs)} enabled in candidate_pairs: ${esc(JSON.stringify(d.status_counts))}` : "bet type not enabled in this league's BETS yet"}</span></div>
     <div class="sub" style="margin-top:6px">One row per <b>template pair</b>: one Kalshi rules wording × one Polymarket US rules wording. The same bet type appears on several rows when the wording differs (Kalshi "(Protected)" vs regular series, "+" vs "−" spread text, tie markets vs team markets).</div>
-    <h4>Reasoning</h4><div class="reason">${esc(d.reasoning || "(no verdict on file)")}</div>
     ${d.human_review_question ? `<h4>Question for a human</h4><div class="reason">${esc(d.human_review_question)}</div>` : ""}
+    ${judgeHumanBox(d)}
+    <h4>${d.human ? "The judge's reasoning (before the person decided)" : "Reasoning"}</h4><div class="reason">${esc((d.human && d.llm_reasoning) || d.reasoning || "(no verdict on file)")}</div>
     ${chk ? `<h4>Checklist</h4><table class="chk"><thead><tr><th>Dimension</th><th>Same?</th><th class="k">Kalshi says</th><th class="p">Polymarket US says</th><th>Note</th></tr></thead><tbody>${chk}</tbody></table>` : ""}
     <h4>Example pairs the judge saw</h4>${ex || '<div class="muted">none</div>'}
     <h4>Rulebooks (first pair's markets)</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_example)}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_example)}</div></div>
     <h4>Templates (what makes these pairs one group)</h4><div class="rb"><div class="P">${esc(d.polyus_template)}</div><div class="K">${esc(d.kalshi_template)}</div></div>
   </div></td>`;
   tr.after(det); tr.firstElementChild.textContent = "▾";
+  const form = det.querySelector("form.human");
+  if (form) form.addEventListener("submit", e => saveJudgeHuman(e, form, tr.dataset.source, tr.dataset.id));
 }
-function resetJudge() { for (const id of ["j_source","j_league","j_verdict"]) $(id).value = ""; $("j_q").value = ""; loadJudge(); }
-for (const id of ["j_source","j_league","j_verdict"]) $(id).addEventListener("change", loadJudge);
+function resetJudge() { for (const id of ["j_source","j_league","j_verdict"]) $(id).value = ""; $("j_q").value = ""; $("j_needs").checked = false; loadJudge(); }
+for (const id of ["j_source","j_league","j_verdict","j_needs"]) $(id).addEventListener("change", loadJudge);
 $("j_q").addEventListener("input", debounce(loadJudge, 250));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); closeAnalyst(); } });
 
