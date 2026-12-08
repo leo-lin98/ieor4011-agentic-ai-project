@@ -770,9 +770,7 @@ async function loadMetrics() {
     kpi("ROI on $200k equity", pct(t.roi_equity), sg(t.roi_equity), `return per $ per hour ${t.return_per_dollar_hour == null ? "—" : (100 * t.return_per_dollar_hour).toFixed(3) + "%"}`) +
     kpi("Fee drag", pct(t.fee_drag), t.fee_drag > 0.7 ? "neg" : "", `gross gap ${money(t.gross_gap)} · fees ${money(t.fees)} · rebate ${money(t.rebate_expected)}`) +
     kpi("Avg position (cash)", money(t.avg_cost_total), "", `median ${money(t.median_cost_total)} · Kalshi ${money(t.avg_cost_k)} / Poly ${money(t.avg_cost_p)}`) +
-    kpi("Avg position (contracts)", num(t.avg_qty), "", `median ${num(t.median_qty)} · avg edge ${num(t.avg_edge_c, 2)}¢ · avg sum ${num(t.avg_sum_c)}¢`) +
-    kpi("Holding time to settlement", t.hold_h_median == null ? "—" : num(t.hold_h_median) + " h", "", `mean ${t.hold_h_mean == null ? "—" : num(t.hold_h_mean) + " h"} · best ${money(t.best_trade)} · worst ${money(t.worst_trade)}`) +
-    kpi("Settled − locked (must be 0)", money(t.reconciliation_gap), t.reconciliation_gap ? "neg" : "pos", "any gap = settlement bug or accepted-risk event");
+    kpi("Avg position (contracts)", num(t.avg_qty), "", `median ${num(t.median_qty)} · avg edge ${num(t.avg_edge_c, 2)}¢ · avg sum ${num(t.avg_sum_c)}¢`);
   lineChart($("mt_chart"), d.series, d.series.t0, d.series.t1);
   barChart($("mt_daily"), d.series.daily || []);
   const c = s.counters || {};
@@ -787,11 +785,8 @@ async function loadMetrics() {
   const cols = [["", r => esc(String(r.key))], ["Trades", r => r.trades, 1], ["P&L $", r => num(r.pnl), 1], ["Cost $", r => num(r.cost), 1],
                 ["ROI", r => pct(r.roi), 1], ["Fee drag", r => pct(r.fee_drag), 1], ["Contracts", r => num(r.qty, 0), 1]];
   $("mt_tables").innerHTML =
-    table("By phase (pre-game vs in-play)", d.by.phase, cols) + table("By fill (filled / hedged / naked)", d.by.kind, cols) +
-    table("By price regime (lock_in = asks sum ≥ 98¢)", d.by.regime, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
-    table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols) +
-    (state.lane === "sports" ? table("By bet type (full-game winners vs everything enabled on 2026-12-08)", d.by.bet || [], cols) : "") + table("By day (UTC)", d.by.day, cols) +
-    table(state.lane === "sports" ? "By game (top 25)" : "By event (top 25)", d.by.game, cols);
+    table("By fill (filled / hedged / naked)", d.by.kind, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
+    table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols);
 }
 setInterval(() => { if (state.tab === 6) loadMetrics(); }, 5000);
 modelBar("pp_models"); modelBar("mt_models");

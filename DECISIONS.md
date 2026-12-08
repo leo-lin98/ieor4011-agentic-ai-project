@@ -391,8 +391,10 @@ the judge already covered every bet type, so the other templates were judged but
 4. **Known limit.** Paper settlement uses Kalshi's result for both legs, so a wrongly approved template is not
    visible in paper P&L. Prop rules (player did not play, stat corrections, pushes) are where that risk lives,
    which is why the cap is small and why the Review tab asks the reviewer to read the full rules text.
-5. **Reporting.** The Metrics tab splits trades by bet type (from the flag note), so winners and the newly
-   enabled bets are reported separately; the three paper books were not reset.
+5. **Reporting.** `/api/metrics` splits trades by bet type (`by.bet`, from the flag note), so winners and the newly
+   enabled bets can be reported separately; the three paper books were not reset. The Metrics tab shows only the
+   fill, direction and league tables (the phase, regime, bet-type, day and game tables were dropped as clutter on
+   2026-12-08; the data is still in the API).
 6. **Polymarket US subscriptions.** Going live added 2,653 Polymarket US markets at once and the exchange answered
    "max subscriptions per connection reached" past about 1,000 markets on one WebSocket. `arb/books.py` now
    spreads markets over one connection per 900 (`PolyusStreams`); a dropped connection stales only its own books.
