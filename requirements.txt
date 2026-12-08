@@ -5,6 +5,7 @@ sentence-transformers>=5.0
 numpy>=1.24
 openai>=3.59
 langfuse==5.2.0         # proposer tracing and experiments with Langfuse Lite 0.1.1
+httpx2>=2.18            # proposer tracing (proposer/tracing.py)
 pydantic>=2.14
 cryptography>=42      # request signing (collector/auth.py)
 websockets>=13        # live order books (arb/books.py)
