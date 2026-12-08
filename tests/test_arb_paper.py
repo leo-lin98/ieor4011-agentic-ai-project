@@ -37,7 +37,11 @@ def test_fire_and_settle_same_direction(env):
     assert t["sum_c"] == 95 and t["locked_pnl"] > 0
     assert eng.cash["KALSHI"] == pytest.approx(100_000 - t["cost_k"] - t["fee_k"])
     assert eng.cash["POLYUS"] == pytest.approx(100_000 - t["cost_p"] - t["fee_p"])
-    assert books.by_uid[K].asks("yes") == [] and books.by_uid[P].asks("no") == []     # depth consumed
+    # depth consumed in the model's view only; the shared live books are untouched (D13)
+    assert eng.ref.view(books.by_uid[K]).asks("yes") == [] and eng.ref.view(books.by_uid[P]).asks("no") == []
+    assert books.by_uid[K].asks("yes") == [(45, 50)] and books.by_uid[P].asks("no") == [(50, 50)]
+    eng.on_book(K); eng.tick()
+    assert len(eng.trades) == 1                                                        # the same quote does not fire twice
     # settle: Kalshi YES wins -> Kalshi leg pays, Polymarket NO leg does not
     eng.settle(K, "yes")
     assert t["status"] == "settled" and t["payout"] == 50 and t["settled_pnl"] == pytest.approx(t["locked_pnl"], abs=1e-6)
@@ -149,6 +153,21 @@ def test_risky_pair_fires_only_when_the_edge_beats_the_risk(env):
     eng.on_book(K); eng.tick()
     assert eng.counters["risk_blocked"] == 1 and not eng.trades
     eng.set_pairs([{**_flag("pr", "identical", K, P), "note": "elig=eligible_capped cap=1000 risk=0.012"}])   # edge 1.52c after fees
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={}, t=2000)
+    eng.on_book(K); eng.tick()
+    assert len(eng.trades) == 1
+
+
+def test_edge_above_max_edge_is_skipped_and_logged(env):
+    books, eng = env
+    K, P = "KALSHI:SUSP", "POLYUS:12"
+    eng.set_pairs([{**_flag("ps", "identical", K, P), "note": "elig=eligible max_edge=1"}])   # edge 1.52c after fees
+    assert eng.pairs["ps"].max_edge == 1
+    _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={})
+    eng.on_book(K); eng.tick()
+    assert eng.counters["edge_suspicious"] == 1 and not eng.trades
+    assert (eng.paper / "suspicious.jsonl").exists()
+    eng.set_pairs([{**_flag("ps", "identical", K, P), "note": "elig=eligible max_edge=5"}])
     _set(books, K, P, k_no_bids={55: 50}, k_yes_bids={}, p_yes_bids={50: 50}, p_yes_asks={}, t=2000)
     eng.on_book(K); eng.tick()
     assert len(eng.trades) == 1

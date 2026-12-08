@@ -1,1 +1,87 @@
-{}
+{
+ "4a575785278b8a13": {
+  "status": "approved",
+  "opposite_side_ok": true,
+  "verdict": "identical",
+  "confidence": 0.97,
+  "reasoning": "For a played NHL game, both contracts settle on the full-game winner. Poly US expressly includes overtime and a shootout; Kalshi does not exclude them, and the stated winner is interpreted as the official final result, which includes overtime. Thus the same-direction pair maps Tampa Bay YES to Lightning YES, and the opposite-direction pair maps Montreal YES to Lightning NO. Differences concerning cancellation, suspension, or rescheduling are accepted risks and do not affect the verdict.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES pays if the named team (Montreal or Tampa Bay, depending on the market) wins the NHL game.",
+    "polyus": "The market settles to the winner of the TBL Lightning vs MTL Canadiens NHL game; YES is Lightning.",
+    "same": "yes",
+    "note": "Both are full-game winner contracts."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "For the opposite pair, Montreal YES is the opposing team's outcome to Lightning YES. For the same pair, Tampa Bay YES is Lightning YES.",
+    "polyus": "YES is Lightning; NO is the other team's outcome, Montreal.",
+    "same": "yes",
+    "note": "The stated mapping holds: Montreal YES = Poly US NO in the opposite pair, and Tampa Bay YES = Poly US YES in the same pair."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on ties or draws.",
+    "polyus": "Silent on ties or draws.",
+    "same": "yes",
+    "note": "These are full-game NHL winner markets, and the official game result includes overtime and any shootout. A played game reaching an official result therefore has a winner, not a regulation-time draw."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Says the named team must win; it does not expressly mention overtime or a shootout. It refers to the official final result for a qualifying postponed game.",
+    "polyus": "Explicitly includes overtime and any shootout if played.",
+    "same": "yes",
+    "note": "Under the applicable interpretation, an NHL contract on who wins the game pays on the official final result, including overtime and a shootout; Kalshi does not state an exclusion."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Refers to winning the Tampa Bay vs Montreal NHL game; no narrower period or separate scoring definition is stated.",
+    "polyus": "Refers to the winner of the NHL game; overtime and any shootout are included if played.",
+    "same": "yes",
+    "note": "Both cover the full game, not regulation time alone."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the game originally scheduled for Dec 2, 2026.",
+    "polyus": "Identifies the game scheduled for Dec 2, 2026 at 7:30 PM ET, equivalent to Dec 3 at 00:30 UTC.",
+    "same": "yes",
+    "note": "The local date and UTC date difference describe the same scheduled start."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Refers to the official final result, without naming a separate source.",
+    "polyus": "Outcome sourced from NHL.",
+    "same": "yes",
+    "note": "Both refer to the official NHL game result; the source wording difference does not change the in-scope outcome."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but beginning within 48 hours of the originally scheduled start, remains open and resolves on the official final result. If cancelled or not started within 48 hours, resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time outside 48 hours of the originally scheduled time, settles to the last fair market price.",
+    "same": "yes",
+    "note": "Both use a 48-hour window for a game that proceeds to a result. Any differences in handling a game that does not proceed are accepted risks and do not drive the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Says a cancelled game or one not started within 48 hours resolves to a fair price; silent on suspension or a shortened game.",
+    "polyus": "A game suspended or otherwise rescheduled outside the 48-hour window settles to the last fair market price; silent on a shortened game.",
+    "same": "no",
+    "note": "The rules differ or are silent for some non-standard game outcomes. These are accepted risks and are excluded from the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No additional in-scope settlement condition stated.",
+    "polyus": "No additional in-scope settlement condition stated.",
+    "same": "yes",
+    "note": "No other payout difference identified for a game played to an official result."
+   }
+  ],
+  "map_key": "nhl_full_game_winner",
+  "n_pairs": 74,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ }
+}

@@ -3,6 +3,8 @@
     python -m arb                       # sports lane: streams, detects, paper-trades, writes data/paper and data/arb/live.json
     python -m arb --lane nonsports      # nonsports lane: own $100k/venue book, data/paper_nonsports, data/arb/live_nonsports.json
     python -m arb --cap-side 1000 --pair-cap 10000 --skew-ms 500 --confirm-ms 300
+    python -m arb --models instant,measured,hold3s   # execution models run side by side (default: all three, arb/execution.py)
+    python -m arb latency --n 20        # signed HTTPS round trips to both venues -> data/arb/latency.json (the measured models sample it)
 
 Loops:
   books.changed  -> engine.on_book(uid)          every WebSocket message
@@ -14,9 +16,11 @@ Loops:
 import argparse
 import asyncio
 import glob
+import json
 import logging
 import sys
 import time
+from collections import defaultdict
 
 import httpx
 import pyarrow.parquet as pq
@@ -50,9 +54,11 @@ def pair_labels(flags=()):
     every candidate set. Any other flagged pair (nonsports lane): the catalog's own side labels."""
     out = {}
     for f in glob.glob(str(DATA / "candidate_pairs" / "**" / "candidate_pairs.parquet"), recursive=True):
-        t = pq.read_table(f, columns=["pair_id", "kalshi_yes", "polyus_yes"])
-        for pid, ky, py in zip(*(t.column(i).to_pylist() for i in range(3))):
-            out[pid] = {"kalshi_yes": ky, "polyus_yes": py, "polyus_no": None}
+        cols = ["pair_id", "kalshi_yes", "polyus_yes"] + (["event_time_ms"] if "event_time_ms" in pq.read_schema(f).names else [])
+        t = pq.read_table(f, columns=cols)
+        for row in zip(*(t.column(i).to_pylist() for i in range(len(cols)))):
+            pid, ky, py = row[:3]
+            out[pid] = {"kalshi_yes": ky, "polyus_yes": py, "polyus_no": None, "event_time_ms": row[3] if len(row) > 3 else None}
     rest = [f for f in flags if f["pair_id"] not in out]
     if rest:
         out.update(catalog_labels(rest))
@@ -114,8 +120,7 @@ async def settlement_loop(engine, every_s=300):
     async with httpx.AsyncClient(base_url=KALSHI_BASE, headers={"User-Agent": USER_AGENT}, timeout=30) as client:
         while True:
             await asyncio.sleep(every_s)
-            open_k = {t["legs"][0]["market_uid"] for t in engine.trades if t["status"] == "open"}
-            for uid in sorted(open_k):
+            for uid in sorted(engine.open_kalshi_uids()):
                 try:
                     r = await client.get(f"/markets/{uid.split(':', 1)[1]}")
                     m = (r.json() or {}).get("market") or {}
@@ -129,10 +134,58 @@ async def settlement_loop(engine, every_s=300):
                     engine.settle(uid, "tie")
 
 
+def measure_latency(n=20):
+    """Signed HTTPS round trips (ms) to each venue's authenticated read endpoint, from this machine, written to
+    data/arb/latency.json. A floor for order latency, not an order acknowledgement time (that needs real orders)."""
+    from collector.auth import signers
+    from collector.config import POLYUS_API_BASE
+    k, p, problems = signers()
+    for pr in problems:
+        log.warning("latency: %s", pr)
+    hdr = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    targets = []
+    if k:
+        path = "/trade-api/v2/portfolio/balance"
+        targets.append(("KALSHI", KALSHI_BASE.replace("/trade-api/v2", "") + path, lambda: k.headers("GET", path)))
+    if p:
+        path_p = "/v1/account/balances"
+        targets.append(("POLYUS", POLYUS_API_BASE + path_p, lambda: p.headers("GET", path_p)))
+    out = {"ts_ms": now_ms(), "n": n, "method": "signed GET, HTTPS round trip incl. TLS reuse, ms"}
+    with httpx.Client(headers=hdr, timeout=30) as client:
+        for platform, url, headers in targets:
+            samples, codes = [], defaultdict(int)
+            for _ in range(n):
+                t0 = time.perf_counter()
+                try:
+                    r = client.get(url, headers=headers())
+                    codes[r.status_code] += 1
+                except Exception as e:  # noqa: BLE001
+                    codes[repr(e)[:40]] += 1
+                    continue
+                samples.append(round((time.perf_counter() - t0) * 1000))
+                time.sleep(0.2)
+            out[platform] = samples
+            out[f"{platform}_status"] = dict(codes)
+            srt = sorted(samples)
+            print(f"{platform:7s} n={len(samples)} median={srt[len(srt) // 2] if srt else None} ms  min={srt[0] if srt else None}  "
+                  f"max={srt[-1] if srt else None}  status={dict(codes)}")
+    from .execution import LATENCY_FILE
+    LATENCY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    LATENCY_FILE.write_text(json.dumps(out))
+    print(f"wrote {LATENCY_FILE}")
+    return out
+
+
 async def main(a):
     books = Books()
+    models = [m for m in a.models.split(",") if m]
+    overrides = {"measured": {"latency_k_ms": a.latency_k_ms, "latency_p_ms": a.latency_p_ms},
+                 "hold3s": {"latency_k_ms": a.latency_k_ms, "latency_p_ms": a.latency_p_ms, "hold_p_ms": a.hold_ms}}
     engine = paper.Engine(books, cap_per_side=a.cap_side, pair_cap=a.pair_cap, max_skew_ms=a.skew_ms, confirm_ms=a.confirm_ms,
-                          paper_dir=L.paper_dir(a.lane), live_path=L.live_path(a.lane))
+                          paper_dir=L.paper_dir(a.lane), live_path=L.live_path(a.lane), models=models,
+                          cap_scope="game" if a.lane == "sports" else "pair", model_overrides=overrides)
+    for p in engine.portfolios.values():
+        log.info("execution model %s -> %s", p.model.describe(), p.paper)
     flags = L.active_flags(a.lane)
     if not flags:
         hint = "python -m candidates.flag" if a.lane == "sports" else "python -m nonsports.flag"
@@ -204,7 +257,13 @@ async def main(a):
 
 def cli():
     ap = argparse.ArgumentParser(prog="arb")
+    ap.add_argument("cmd", nargs="?", choices=["run", "latency"], default="run", help="run (default) or latency: measure round trips")
     ap.add_argument("--lane", choices=sorted(L.LANES), default="sports", help="which paper book / flag sources to run (default sports)")
+    ap.add_argument("--models", default=",".join(L.MODELS), help=f"execution models, comma separated (default {','.join(L.MODELS)})")
+    ap.add_argument("--latency-k-ms", type=int, default=None, help="override the measured models' default Kalshi order latency")
+    ap.add_argument("--latency-p-ms", type=int, default=None, help="override the measured models' default Polymarket US order latency")
+    ap.add_argument("--hold-ms", type=int, default=None, help="override hold3s's Polymarket exchange hold (default 3000)")
+    ap.add_argument("--n", type=int, default=20, help="latency: samples per venue")
     ap.add_argument("--cap-side", type=float, default=paper.CAP_PER_SIDE, help="max $ cost per leg per paper trade")
     ap.add_argument("--pair-cap", type=float, default=paper.PAIR_CAP_PER_SIDE, help="max cumulative $ per leg per pair")
     ap.add_argument("--skew-ms", type=int, default=paper.MAX_SKEW_MS)
@@ -218,6 +277,10 @@ def cli():
                         handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(DATA / "logs" / log_name)])
     logging.Formatter.converter = time.gmtime
     logging.getLogger("websockets").setLevel(logging.WARNING)
+    logging.getLogger("httpx").setLevel(logging.WARNING)      # one INFO line per status poll was ~250 MB of log a day
+    if a.cmd == "latency":
+        measure_latency(a.n)
+        return
     try:
         asyncio.run(main(a))
     except KeyboardInterrupt:

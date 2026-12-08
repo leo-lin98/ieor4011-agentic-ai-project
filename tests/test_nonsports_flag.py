@@ -9,6 +9,7 @@ from arb import lane
 from collector import flags as F
 from collector.schemas import MATCH_FLAGS
 from nonsports import flag as NF
+from nonsports import human as HUMAN
 
 NOW = 1_800_000_000_000
 DAY = 86_400_000
@@ -35,6 +36,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(F, "FLAGS_PATH", tmp_path / "flags" / "match_flags.parquet")
     monkeypatch.setattr(NF, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(NF, "now_ms", lambda: NOW)
+    monkeypatch.setattr(HUMAN, "PATH", tmp_path / "human_decisions.jsonl")
     info = {
         "KALSHI:A": {"rules_hash": "kh", "close_ms": NOW + 5 * DAY, "open": True, "category": "Economics", "title": "CPI"},
         "KALSHI:B": {"rules_hash": "kh", "close_ms": NOW + 5 * DAY, "open": True, "category": "Politics", "title": "Gov"},
@@ -63,7 +65,7 @@ def test_only_eligible_open_fresh_near_pairs_become_active(env):
     assert r["skipped"] == {"not_eligible:hold": 1, "closes_after_30d": 1, "kalshi_rules_changed": 1, "closed": 1, "not_reviewed": 1}
     [f] = F.active_flags()
     assert f["pair_id"] == "KALSHI:A__POLYUS:1" and f["source"] == "nonsports:tier" and f["relationship"] == "identical"
-    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible mode=strict run=run-one")
+    assert f["note"].startswith("nonsports economics tier=Equivalent elig=eligible max_edge=5 mode=strict run=run-one")
     assert lane.lane_of(f) == "nonsports" and lane.active_flags("sports") == [] and lane.active_flags("nonsports") == [f]
 
 
@@ -80,6 +82,21 @@ def test_rerun_is_idempotent_and_deactivates_dropped_pairs(env):
     assert r["run"].endswith("run-two") and r["deactivated"] == 1 and r["active_lane"] == 1
     a = next(f for f in F.load_flags() if f["pair_id"] == "KALSHI:A__POLYUS:1")
     assert a["is_active"] is False and "deactivated" in a["note"]
+
+
+def test_a_note_change_alone_updates_the_flag(env):
+    _write_run(env / "runs", "run-one", [_row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1")], [])
+    assert NF.run()["added"] == 1
+    old = F.load_flags()
+    F.save_flags([{**f, "note": f["note"].replace(" max_edge=5", "")} for f in old])   # a flag written by older code
+    r = NF.run()
+    assert r["updated"] == 1 and r["unchanged"] == 0
+    [f] = F.active_flags()
+    assert " max_edge=5 " in f["note"] and f["flagged_ts"] == old[0]["flagged_ts"]
+    # a person's approval on an already-eligible pair changes only the note: it must reach the trader too
+    HUMAN.record("KALSHI:A__POLYUS:1", "approve", "Ann", "same rules", "kh", "ph")
+    assert NF.run()["updated"] == 1 and "human=approve by=Ann" in F.active_flags()[0]["note"]
+    assert NF.run()["unchanged"] == 1
 
 
 def test_sports_flags_untouched_and_max_days_zero_disables_filter(env):
@@ -118,3 +135,69 @@ def test_accepted_risk_mode_takes_verifier_passed_non_blocking_pairs(env):
     assert len(slim) == 3 and "markets" not in slim[0] and slim[0]["findings"]
     # switching back to strict deactivates it
     assert NF.run()["deactivated"] == 1
+
+
+def test_human_decisions_override_the_reviewer_while_the_rules_are_unchanged(env):
+    rows = [_row("KALSHI:A__POLYUS:1", "KALSHI:A", "POLYUS:1"),                                    # eligible
+            _row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1", status="hold", tier="Material"),     # held
+            _row("KALSHI:LATE__POLYUS:1", "KALSHI:LATE", "POLYUS:1", status="hold", tier="Material")]
+    _write_run(env / "runs", "run-one", rows, [])
+    HUMAN.record("KALSHI:B__POLYUS:1", "approve_capped", "Ann Lee", "", "kh", "ph")   # read the rules: fine, keep a cap
+    HUMAN.record("KALSHI:A__POLYUS:1", "reject", "Ann Lee", "title says >25bps, rule says 25bps", "kh", "ph")
+    HUMAN.record("KALSHI:LATE__POLYUS:1", "approve", "Ann Lee", "same rules", "kh", "ph")
+    r = NF.run()
+    assert r["skipped"] == {"human_rejected": 1, "closes_after_30d": 1}          # a person never lifts the 30-day window
+    [f] = F.active_flags()
+    assert f["pair_id"] == "KALSHI:B__POLYUS:1" and f["rules_review_status"] == "eligible_capped"
+    assert " cap=1000 " in f["note"] and "human=approve_capped by=Ann_Lee" in f["note"] and f["human_review_status"] == "human"
+
+
+def test_a_rules_change_makes_the_human_decision_stale(env):
+    rows = [_row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1", status="hold", tier="Material")]
+    _write_run(env / "runs", "run-one", rows, [])
+    HUMAN.record("KALSHI:B__POLYUS:1", "approve", "Ann", "checked", "old-kalshi-hash", "ph")
+    r = NF.run()
+    assert r["skipped"] == {"human_decision_stale": 1, "not_eligible:hold": 1} and F.active_flags() == []
+
+
+def test_human_record_validates_and_the_latest_line_wins(tmp_path):
+    path = tmp_path / "h.jsonl"
+    with pytest.raises(ValueError):
+        HUMAN.record("p", "approve", "", "x", "k", "p", path=path)            # no name
+    with pytest.raises(ValueError):
+        HUMAN.record("p", "reject", "Ann", "", "k", "p", path=path)            # reject needs a reason
+    with pytest.raises(ValueError):
+        HUMAN.record("p", "maybe", "Ann", "x", "k", "p", path=path)
+    HUMAN.record("p", "approve", "Ann", "x", "k", "h", path=path, now_ms=1)
+    HUMAN.record("p", "reject", "Bo", "no", "k", "h", path=path, now_ms=2)
+    assert HUMAN.latest(path)["p"]["decision"] == "reject"
+
+
+def test_dashboard_records_a_human_decision_with_the_runs_rules_hashes(env):
+    import http.client
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from dashboard.__main__ import make_handler
+
+    _write_run(env / "runs", "run-one", [_row("KALSHI:B__POLYUS:1", "KALSHI:B", "POLYUS:1", status="hold")], [])
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(None, None))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_port
+
+    def post(body, host=f"localhost:{port}"):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("POST", "/api/nonsports/human", json.dumps(body),
+                  {"Content-Type": "application/json", "Host": host, "Origin": f"http://{host}"})
+        r = c.getresponse()
+        return r.status, json.loads(r.read())
+    try:
+        ok = {"run": "run-one", "pair_id": "KALSHI:B__POLYUS:1", "decision": "approve_capped", "reviewer": "Ann", "note": ""}
+        assert post(ok, host="evil.example:80")[0] == 403                  # only through the local dashboard / tunnel
+        assert post({**ok, "pair_id": "KALSHI:X__POLYUS:9"})[0] == 400
+        assert post({**ok, "decision": "reject"})[0] == 400                  # a rejection needs a reason
+        status, out = post(ok)
+        assert status == 201 and out["decision"]["kalshi_rules_hash"] == "kh" and out["decision"]["polyus_rules_hash"] == "ph"
+    finally:
+        srv.shutdown()
+    assert NF.run()["active_lane"] == 1

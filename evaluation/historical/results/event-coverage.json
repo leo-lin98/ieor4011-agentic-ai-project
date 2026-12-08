@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-01T16:41:26.175962+00:00",
+  "pilot": false,
+  "kalshi_events": 161,
+  "kalshi_statuses": {
+    "ok": 161
+  },
+  "kalshi_titles": 161,
+  "kalshi_categories": 161,
+  "kalshi_settlement_sources": 161,
+  "polymarket_market_ids": 1148,
+  "polymarket_statuses": {
+    "ok": 1148
+  },
+  "polymarket_with_event_titles": 1148,
+  "polymarket_with_event_categories": 10,
+  "polymarket_with_event_descriptions": 1147
+}

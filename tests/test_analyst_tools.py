@@ -1,6 +1,8 @@
-"""Analyst tools (T3a): TOOL_SPECS, run_tool dispatch over the committed paper sample, seen_ids.
+"""Analyst tools (T3a): TOOL_SPECS, run_tool dispatch over a frozen paper sample, seen_ids.
 
-Store() cannot be built on the git sample (no market catalog), so tools get a small stub with the same shapes."""
+The sample (tests/fixtures/analyst_paper, 4 edge pairs, 2 traded) is a snapshot of data/paper from 2026-12-04; the live
+data/paper files change with every box commit, so tests must not read them. Store() cannot be built on the sample (no
+market catalog), so tools get a small stub with the same shapes."""
 import json
 from collections import Counter
 from pathlib import Path
@@ -10,7 +12,7 @@ import pytest
 
 import arb.lane
 
-SAMPLE = Path(__file__).resolve().parents[1] / "data" / "paper"
+SAMPLE = Path(__file__).resolve().parent / "fixtures" / "analyst_paper"
 TOOLS = {"paper_trades", "trade_breakdown", "edges", "vanished", "metrics", "pair_detail", "pairs", "funnel"}
 NOTE = "rules no longer in catalog"
 

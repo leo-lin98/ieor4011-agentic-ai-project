@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-SAMPLE = Path(__file__).resolve().parents[1] / "data" / "paper"
+SAMPLE = Path(__file__).resolve().parent / "fixtures" / "analyst_paper"   # frozen 2026-12-04 sample, not the live book
 
 
 def _read(name):

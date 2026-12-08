@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proposer evaluation</title>
+  <link rel="stylesheet" href="/browser.css">
+</head>
+<body><main class="proposer-review">
+  <header class="page-header">
+    <div><h1>Proposer evaluation</h1><p>Review the exact settlement terms for each contract before saving a match.</p></div>
+    <a href="/">Browse event pairs</a>
+  </header>
+  <section class="evaluation" aria-labelledby="set-heading">
+    <h2 id="set-heading">Evaluation set</h2>
+    <p id="progress"></p>
+    <div class="sample-controls">
+      <label>Saved pair<select id="pair-picker"></select></label>
+      <button id="starter" type="button">Add starter cases</button>
+      <button id="download" type="button">Download fixture JSON</button>
+    </div>
+    <form class="sample-controls" id="open-form">
+      <label>Fixture JSON<input type="file" name="fixture" accept=".json,application/json" required></label>
+      <button type="submit">Open fixture</button>
+    </form>
+    <small>Saved in this browser. Download the fixture to share it or score an experiment.</small>
+  </section>
+  <p id="review-status" class="review-status" role="status"></p>
+  <p id="error" role="alert"></p>
+  <div id="active-pair"></div>
+</main><script src="/proposer_review.js"></script></body>
+</html>

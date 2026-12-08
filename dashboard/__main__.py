@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import openai
-from arb.lane import LANES
+from arb.lane import LANES, MODELS
 from proposer.llm import InvalidResponseError
 
 from . import nonsports as NS
@@ -29,7 +29,8 @@ PAIR_COLS = ["pair_id", "source", "league", "map_key", "direction", "status", "e
              "match_key", "template_pair_id"]
 
 
-def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict], dict]):
+def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict], dict] | None = None):
+    """analyst: None serves every route but /api/analyst (tests that only need the data routes)."""
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
             pass
@@ -115,13 +116,16 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
             lane = qs.get("lane") or "sports"
             if lane not in LANES:
                 return self._json({"error": f"unknown lane {lane!r}"}, 400)
+            model = qs.get("model") or MODELS[0]          # execution model (arb/execution.py): instant | measured | hold3s
+            if model not in MODELS:
+                return self._json({"error": f"unknown model {model!r}"}, 400)
             if u.path == "/api/live":
                 return self._json(store.live(lane))
             if u.path == "/api/metrics":
-                from .metrics import compute
-                return self._json(compute(lane=lane))
+                from .metrics import compare, compute
+                return self._json({**compute(lane=lane, model=model), "compare": compare(lane=lane)})
             if u.path == "/api/paper":
-                return self._json(store.paper(limit=min(int(qs.get("limit", 500)), 5000), lane=lane))
+                return self._json(store.paper(limit=min(int(qs.get("limit", 500)), 5000), lane=lane, model=model))
             # nonsports lane: the teammates' pipeline runs, their pairs + rules review, and the lane's T2 flags (read-only)
             if u.path == "/api/nonsports/runs":
                 return self._json({"runs": NS.runs()})
@@ -153,6 +157,8 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
             self._json({"error": "not found"}, 404)
 
         def _ask_analyst(self):
+            if analyst is None:
+                return self._json({"error": "The analyst is not configured on this server."}, 503)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 4096:
@@ -174,7 +180,7 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if path not in ("/api/non-sports", "/api/analyst"):
+            if path not in ("/api/non-sports", "/api/nonsports/human", "/api/analyst"):
                 return self._json({"error": "not found"}, 404)
             if not self._local_request():
                 return self._json({"error": "Use the local dashboard."}, 403)
@@ -182,6 +188,18 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
                 return self._json({"error": "Expected application/json."}, 415)
             if path == "/api/analyst":
                 return self._ask_analyst()
+            if path == "/api/nonsports/human":        # a person's approve / reject on a pair (nonsports/human.py)
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 4096:
+                        raise ValueError("Expected a request body of at most 4096 bytes.")
+                    body = json.loads(self.rfile.read(size))
+                    if not isinstance(body, dict):
+                        raise ValueError("Expected a JSON object.")
+                    row = NS.record_human(body.get("run"), body.get("pair_id"), body)
+                except (ValueError, UnicodeError) as error:
+                    return self._json({"error": str(error)}, 400)
+                return self._json({"ok": True, "decision": row}, 201)
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 4096:

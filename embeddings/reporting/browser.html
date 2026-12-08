@@ -1,10 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Event comparison</title><link rel="stylesheet" href="/browser.css"></head>
 <body><main>
-<header class="page-header"><div><h1>Event comparison</h1><p id="direction"></p></div><a href="/contracts">Search the collection →</a></header>
+<header class="page-header"><div><h1>Event comparison</h1><p id="direction"></p></div><nav class="event-actions" aria-label="Review tools"><a href="/proposer-review">Proposer evaluation</a><a href="/contracts">Search the collection</a></nav></header>
 <section class="summary" aria-labelledby="summary-heading"><div><h2 id="summary-heading">Your review progress</h2><p id="review-progress" role="status">Loading reviews…</p><small>Saved in this browser. Download a backup when you finish.</small></div><button id="export-event-reviews" type="button">Download CSV</button></section>
 <section class="evaluation" aria-labelledby="evaluation-heading">
-  <h2 id="evaluation-heading">Random evaluation set</h2>
+  <h2 id="evaluation-heading">Evaluation sets</h2>
+  <button id="open-saved-evaluation" type="button">Open combined non-sports reviews</button>
+  <p class="notice">Opens the saved evaluation and its original suggestions. Edits are saved in this browser; download a CSV to keep them.</p>
+  <h3>Create a random set</h3>
   <form id="sample-form" class="sample-controls">
     <label>Events<input type="number" name="size" min="1" max="100" value="20" required></label>
     <label>Sampling<select name="method"><option value="uniform">Uniform random</option><option value="volume">Weighted by volume</option></select></label>

@@ -1,6 +1,7 @@
 """The LLM connector: one structured-output call to OpenAI."""
 import logging
-from typing import Literal, Protocol
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from openai import (
     APIConnectionError,
@@ -16,6 +17,11 @@ from pydantic import ValidationError
 
 from proposer.prompt import Message
 from proposer.response import ProposerResponse
+
+if TYPE_CHECKING:
+    from langfuse._client.span import LangfuseGeneration
+
+    from proposer.tracing import ProposerTracing
 
 logger = logging.getLogger(__name__)
 
@@ -64,23 +70,39 @@ def _is_transient(error: APIError) -> bool:
 class OpenAIProposerClient(ProposerClient):
     """Calls OpenAI's Responses API with strict structured outputs. The AsyncOpenAI client is injected."""
 
-    def __init__(self, client: AsyncOpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int):
+    def __init__(
+        self, client: AsyncOpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int,
+        *, tracing: 'ProposerTracing | None' = None,
+    ):
         """Store the injected client and the call settings."""
         self._client = client
         self._model = model
         self._reasoning_effort: ReasoningEffortName = reasoning_effort
         self._max_output_tokens = max_output_tokens
+        self._tracing = tracing
 
     async def propose(self, messages: list[Message]) -> ProposerResponse:
         """Make one call. temperature is never sent."""
+        attempt = self._tracing.attempt(messages, self._model) if self._tracing else nullcontext()
+        with attempt as generation:
+            return await self._propose(messages, generation)
+
+    async def _propose(self, messages: list[Message], generation: 'LangfuseGeneration | None') -> ProposerResponse:
         try:
-            response = await self._client.responses.parse(
+            parser = self._client.responses
+            if generation is not None:
+                parser = parser.with_raw_response
+            response = await parser.parse(
                 model=self._model,
                 input=[EasyInputMessageParam(role=m['role'], content=m['content']) for m in messages],
                 text_format=ProposerResponse,
                 reasoning=Reasoning(effort=self._reasoning_effort),
                 max_output_tokens=self._max_output_tokens,
             )
+            if generation is not None and self._tracing is not None:
+                # The raw Responses payload carries usage even when parsing the answer fails.
+                self._tracing.record_response(generation, response.http_response)
+                response = response.parse()
         except ValidationError as exc:
             raise InvalidResponseError(f'the response does not match the schema: {exc}') from exc
         except APIError as exc:

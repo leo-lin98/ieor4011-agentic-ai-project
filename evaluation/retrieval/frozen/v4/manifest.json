@@ -1,0 +1,46 @@
+{
+  "review_verified_date": "2026-12-04",
+  "description": "75 unique reviewed non-sports Polymarket event queries against the frozen Kalshi candidate pool; event-level labels.",
+  "profile_snapshot": "evaluation/retrieval/frozen/v3/contracts.parquet",
+  "evaluation": "evaluation/retrieval/frozen/v4/evaluation.csv",
+  "source_snapshot": "data/embeddings/evaluation-profile-snapshot.parquet",
+  "snapshot_as_of_ms": 1794954983163,
+  "snapshot_note": "Older Kalshi-first and newer Polymarket-first report contract collections matched this snapshot on all 316667 IDs and shared contract fields. Rewritten with Zstandard level 19; all data values and schema verified equal to source.",
+  "contracts_by_platform": {
+    "KALSHI": 179719,
+    "POLYUS": 136948
+  },
+  "contract_deduplication": "Unique by platform and market_uid; source snapshot had zero duplicates.",
+  "query_count": 75,
+  "outcomes": {
+    "found_top10": 66,
+    "in_collection_not_top10": 1,
+    "not_in_collection": 2,
+    "not_on_platform": 6
+  },
+  "query_platform": "POLYUS",
+  "candidate_platform": "KALSHI",
+  "scope": "non-sports",
+  "mapping_sha256": "ffca44f2c861d3eea76a096378824ec0dc851cba08a6424dc142a451758c68ed",
+  "baseline_model": "google/embeddinggemma-300m",
+  "baseline_revision": "57c266a740f537b4dc058e1b0cda161fd15afa75",
+  "baseline_representation": "title",
+  "files_sha256": {
+    "evaluation/retrieval/frozen/v3/contracts.parquet": "7454a9de5a8facc1a6dcbb8adb633dc6a5a3b13630a7ba4806606038d3ac429b",
+    "evaluation/retrieval/frozen/v3/categories.json": "a4c1992773c3ba3be58e30ffaf9e1c4c0692d8c2af164a3e02eaf4f41d0f9715",
+    "evaluation/retrieval/frozen/v3/sports.json": "5669a6a2350f0b28fc0e1e741ae612bbf6f6edb84b579a763c723c85446a048c",
+    "evaluation/retrieval/frozen/v4/evaluation.csv": "6bd2b733a37e2f6543d77d9673792a02b2cc25ae364d0c2a99d826c49d531f1e",
+    "evaluation/retrieval/frozen/v4/baseline-metrics.json": "e04bd3e9c3c9dd923759a8741ca0abeb47f196d00361f317eb5eaea13d47c788"
+  },
+  "parent_version": "v3",
+  "additional_reviews": {
+    "included": 15,
+    "unreviewed_excluded": 2,
+    "source_set_ids": [
+      "16e6f5bf-410f-4046-ba85-46bb96c4bfb8",
+      "3e8b0c9d-dc50-4cab-81b0-d9642269ce96",
+      "379511e3-271b-489f-b4f3-dd1c974b1b29"
+    ],
+    "selection": "Three uniform random samples from 1,264 report queries; only reviewed rows were included."
+  }
+}

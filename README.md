@@ -29,6 +29,34 @@ candidates per query. Use the upstream `--queries` or `--query-id` options to
 limit queries when producing `candidates.json`. The tests mock the LLM and
 need no key.
 
+### Local proposer costs
+
+From the repository root, start Lite in a separate terminal with
+`uvx langfuse-lite==0.1.1 serve` (`uvx langfuse-lite serve` uses the latest release).
+Then export these settings in the terminal where you run the proposer or judge pipeline.
+
+```bash
+export LANGFUSE_BASE_URL=http://localhost:3000
+export LANGFUSE_PUBLIC_KEY=pk-lf-local
+export LANGFUSE_SECRET_KEY=sk-lf-local
+python -m proposer --candidates data/embeddings/candidates.json --concurrency 16
+```
+
+Routine traces contain event IDs, decisions, usage, and model metadata. Each
+validation retry contributes its own generation. The terminal reports the priced
+subtotal and coverage of observed usage and pricing. It reports an estimated cost
+per evaluated pair when coverage is complete. The judge pipeline inherits these
+settings for its proposer subprocess. A routine batch can finish while Lite is down.
+
+Lite 0.1.1 bundles a rate for the exact returned model ID `gpt-6-luna`, including
+cached input and reasoning tokens. Coverage is checked against the model IDs
+returned in each run. Totals cover proposer calls with observed usage.
+
+Lite stores data in `.langfuse/lite.db`. For a custom path, set
+`LANGFUSE_LITE_DB` to the same absolute path in both terminals. See the
+[prompt experiment guide](evaluation/proposer/README.md) for comparing prompts and
+scoring saved results.
+
 ## Setup
 
 ```bash

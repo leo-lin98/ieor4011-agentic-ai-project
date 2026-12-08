@@ -73,7 +73,10 @@ function makeReview(event, suggestions, onSaved, reviewKey = storageKey) {
       const legacy = el('option', 'Previously related — choose a category'); legacy.value = 'unclassified'; select.append(legacy);
     }
     select.value = previous ? (previous.judgment || 'unclassified') : '';
-    label.append(select); text.append(title, meta); row.append(text, label); list.append(row);
+    const contracts = el('a', 'Review contracts');
+    contracts.href = '/proposer-review?' + new URLSearchParams({query: event.event_uid, candidate: candidate.candidate_uid});
+    contracts.setAttribute('aria-label', 'Review contracts for ' + title.textContent);
+    label.append(select); text.append(title, meta, contracts); row.append(text, label); list.append(row);
     inputs.push({select, candidate});
   }
   if (!suggestions.length) list.append(el('p', 'No suggested events were saved.'));
@@ -219,7 +222,7 @@ function refreshSets(selected) {
   const sets = readSets(), ids = Object.keys(sets).sort((a,b) => sets[b].created_at.localeCompare(sets[a].created_at));
   samplePicker.replaceChildren();
   for (const id of ids) {
-    const set = sets[id], option = el('option', `${new Date(set.created_at).toLocaleString()} · ${set.method === 'volume' ? 'Volume weighted' : 'Uniform'} · ${sampleCategoryLabel(set.category)}`);
+    const set = sets[id], option = el('option', set.method === 'saved' ? `Combined non-sports reviews (${id.includes('-v4') ? 'v4' : 'v3'})` : `${new Date(set.created_at).toLocaleString()} · ${set.method === 'volume' ? 'Volume weighted' : 'Uniform'} · ${sampleCategoryLabel(set.category)}`);
     option.value = id; samplePicker.append(option);
   }
   document.querySelector('#sample-picker-label').hidden = !ids.length;
@@ -248,7 +251,7 @@ function showSample() {
       progress.textContent = `${hits} with related suggestions (${exact} likely exact; ${possible} possible) · ${misses} missed in collection · ${other} missing or unsure`;
     }
     showEvaluationCounts(all); panel.append(progress);
-    panel.append(el('p', `Seed ${set.seed} · ${set.eligible_events.toLocaleString()} eligible events · ${set.method === 'volume' ? 'volume weighted' : 'uniform random'} · ${sampleCategoryLabel(set.category)}`, 'notice'));
+    panel.append(el('p', set.method === 'saved' ? 'Saved reviews and original suggestions · Non-sports · Changes stay in this browser until downloaded.' : `Seed ${set.seed} · ${set.eligible_events.toLocaleString()} eligible events · ${set.method === 'volume' ? 'volume weighted' : 'uniform random'} · ${sampleCategoryLabel(set.category)}`, 'notice'));
     panel.append(el('div', item.title || 'Untitled event', 'event-title'), el('small', item.event_uid));
     panel.append(el('p', `${item.category || 'Unclassified'} · ${item.total_volume === null ? 'Volume unavailable' : item.total_volume.toLocaleString(undefined, {maximumFractionDigits: 2}) + ' contracts traded'}${item.markets_with_volume < item.market_count ? ' (partial)' : ''}`));
     const score = el('p', undefined, 'notice');
@@ -332,6 +335,20 @@ sampleForm.addEventListener('submit', async ev => {
   finally { button.disabled = false; button.textContent = 'Create evaluation set'; }
 });
 samplePicker.addEventListener('change', () => { sampleIndex = 0; showSample(); });
+document.querySelector('#open-saved-evaluation').addEventListener('click', async () => {
+  sampleError.textContent = '';
+  try {
+    if (queryPlatform !== 'POLYUS' || candidatePlatform !== 'KALSHI') throw Error('Open a Polymarket US → Kalshi report to review this set.');
+    const id = 'combined-non-sports-v4-75', sets = readSets();
+    if (!sets[id]) {
+      const saved = await get('/api/saved-evaluation');
+      localStorage.setItem(sampleReviewsKey(id), JSON.stringify(saved.reviews));
+      sets[id] = saved.set;
+      localStorage.setItem(setsKey, JSON.stringify(sets));
+    }
+    sampleIndex = 0; refreshSets(id);
+  } catch (err) { sampleError.textContent = 'Could not open combined reviews: ' + err.message; }
+});
 
 async function initialize() {
   try {

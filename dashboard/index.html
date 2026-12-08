@@ -204,11 +204,11 @@
 </section>
 
 <section id="v5" hidden>
-  <div class="bar"><span id="pp_status" class="muted"></span><span class="n" id="pp_n"></span></div>
+  <div class="bar"><span class="lanes" id="pp_models" title="Execution model (arb/execution.py). instant: fills at the fire-time book. measured: each leg arrives after the venue's order latency and fills against the live book, or misses. hold3s: measured plus Polymarket's 3 s in-play hold."></span><span id="pp_status" class="muted"></span><span class="n" id="pp_n"></span></div>
   <div class="kpis" id="pp_kpis"></div>
-  <div class="bar" style="border-top:1px solid var(--line)"><strong>Paper trades</strong><span class="muted">&nbsp; newest first · every timestamp in ms · click a row for both legs</span></div>
+  <div class="bar" style="border-top:1px solid var(--line)"><strong>Paper trades</strong><span class="muted">&nbsp; newest first · every timestamp in ms · click a row for both legs · Fill: filled (both legs), hedged (one leg missed, the other bought back on its venue), naked (could not be hedged; carried at worst case)</span></div>
   <table class="paper">
-    <thead><tr><th>Fired (UTC)</th><th title="same: Kalshi YES = Polymarket YES, so legs are YES+NO or NO+YES. opposite: Polymarket's YES is the other team, so legs are YES+YES or NO+NO.">Direction · pair</th><th class="k">Kalshi leg (side = what it pays on)</th><th class="p">Polymarket US leg</th><th>Qty</th><th>Sum ¢</th><th>Fees $</th><th>Locked P&L $</th><th>Status</th><th>Settled P&L $</th><th>Skew / confirm</th></tr></thead>
+    <thead><tr><th>Fired (UTC)</th><th title="same: Kalshi YES = Polymarket YES, so legs are YES+NO or NO+YES. opposite: Polymarket's YES is the other team, so legs are YES+YES or NO+NO.">Direction · pair</th><th class="k">Leg 1 (side = what it pays on)</th><th class="p">Leg 2</th><th>Fill</th><th>Qty</th><th>Sum ¢</th><th>Fees $</th><th>Locked P&L $</th><th>Status</th><th>Settled P&L $</th><th>Skew / confirm</th></tr></thead>
     <tbody id="pp_rows"></tbody>
   </table>
   <div class="bar" style="border-top:1px solid var(--line)"><strong>Recent positive edges seen</strong><span class="muted">&nbsp; fired or not (one line per combo per second)</span></div>
@@ -216,7 +216,10 @@
 </section>
 
 <section id="v6" hidden>
-  <div class="bar"><span id="mt_status" class="muted"></span><span class="n muted" id="mt_caveat"></span></div>
+  <div class="bar"><span class="lanes" id="mt_models"></span><span id="mt_status" class="muted"></span><span class="n muted" id="mt_caveat"></span></div>
+  <div class="bar" style="border-top:1px solid var(--line)"><strong>The three books side by side</strong><span class="muted">&nbsp; same detection, different execution: what latency and an exchange hold cost (REALISTIC_ARBITRAGE_SCENERIOS.md)</span></div>
+  <div class="kpis" id="mt_compare"></div>
+  <div class="bar" style="border-top:1px solid var(--line)"><strong id="mt_model_title">Selected book</strong><span class="muted" id="mt_model_sub"></span></div>
   <div class="kpis" id="mt_kpis"></div>
   <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">Cumulative P&L ($): <span class="k">locked at fire</span> · <span class="p">settled</span> · <span class="muted">locked + Polymarket rebate (dashed)</span></div><svg id="mt_chart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
   <div class="chartwrap"><div class="sub" style="padding:0 4px 6px">P&L per day ($) and trades</div><svg id="mt_daily" viewBox="0 0 1000 160" preserveAspectRatio="none"></svg></div>
@@ -267,6 +270,8 @@
     <select id="n_tier"><option value="">Any tier</option></select>
     <select id="n_cat"><option value="">All categories</option></select>
     <select id="n_rel"><option value="">Any relationship</option></select>
+    <select id="n_human" title="Held pairs wait for a person; a person's decision applies while both venues' rules are unchanged">
+      <option value="">Any human status</option><option value="needs">Needs a person</option><option value="decided">Decided by a person</option></select>
     <input type="text" id="n_q" placeholder="search titles / pair id / reason">
     <button onclick="resetNsPairs()">Clear</button>
     <span class="n" id="n_n"></span>
@@ -306,7 +311,11 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 1, lane: "sports", run: "", mpage: 1, ppage: 1, sel: null };
+let state = { tab: 1, lane: "sports", model: "instant", run: "", mpage: 1, ppage: 1, sel: null };
+const MODELS = [["instant", "Instant"], ["measured", "Measured latency"], ["hold3s", "Measured + 3 s hold"]];
+const modelName = m => (MODELS.find(x => x[0] === m) || [m, m])[1];
+function modelBar(id) { $(id).innerHTML = MODELS.map(([m, n]) => `<button class="${state.model === m ? "on" : ""}" onclick="setModel('${m}')">${n}</button>`).join(""); }
+function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
 const TABS = { sports: [[1, "Markets"], [2, "Candidates"], [3, "Judge"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
                nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
 const ALL_TABS = [1, 2, 3, 4, 5, 6, 8, 9, 10];
@@ -495,29 +504,41 @@ setInterval(() => { if (state.tab === 4) loadLive(); if (state.tab === 5) loadPa
 
 // ------------------------------------------------------------ tab 5: paper
 const legTxt = l => `<b>${l.side.toUpperCase()}</b>${l.label ? ` <span class="sub">= ${esc(l.label)}</span>` : ""} @ ${Number(l.avg_price_c).toFixed(2)}¢ × ${fmt(l.qty)}${l.levels > 1 ? ` (${l.levels} lvls)` : ""}<div class="mono muted">${esc(l.market_uid)}</div>`;
+const legCell = (t, i) => {
+  const l = t.legs[i];
+  if (!l) return `<span class="muted">— (${esc(t.kind)}: no second leg)</span>`;
+  const venue = (t.kind && t.kind !== "filled") ? `<span class="pill ${plat(l.platform)}">${platName(l.platform)}${l.fill === "hedge" ? " hedge" : ""}</span> ` : "";
+  const arrive = l.arrive_ms != null && t.fired_ms != null && l.arrive_ms !== t.fired_ms ? `<div class="sub muted">arrived +${l.arrive_ms - t.fired_ms} ms${l.limit_c != null ? ` · limit ${Number(l.limit_c).toFixed(2)}¢` : ""}</div>` : "";
+  return venue + legTxt(l) + arrive;
+};
+const fillPill = t => { const k = t.kind || "filled"; return `<span class="pill ${k === "filled" ? "identical" : k === "hedged" ? "st" : "not_identical"}">${esc(k)}</span>`; };
 async function loadPaper() {
   if (state.tab !== 5) return;
-  const d = await api("/api/paper", { lane: state.lane });
+  const d = await api("/api/paper", { lane: state.lane, model: state.model });
   const s = d.state;
-  if (!s) { $("pp_status").textContent = `${laneName()} lane: no paper state yet (python -m arb --lane ${state.lane})`; $("pp_kpis").innerHTML = ""; $("pp_rows").innerHTML = ""; $("pp_edges").innerHTML = ""; $("pp_n").textContent = ""; return; }
+  if (!s) { $("pp_status").textContent = `${laneName()} lane · ${modelName(state.model)}: no paper state yet (python -m arb --lane ${state.lane})`; $("pp_kpis").innerHTML = ""; $("pp_rows").innerHTML = ""; $("pp_edges").innerHTML = ""; $("pp_n").textContent = ""; return; }
   const total = s.cash.KALSHI + s.cash.POLYUS + s.tied_up.KALSHI + s.tied_up.POLYUS;
   const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
   const sign = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
-  $("pp_status").textContent = `${laneName()} lane · as of ${tms(s.ts_ms)} UTC · counters ${JSON.stringify(s.counters)}`;
+  const f = s.fills || {}, mi = s.model || {};
+  const lat = mi.latency_ms ? `K ${mi.latency_ms.KALSHI} / P ${mi.latency_ms.POLYUS} ms${mi.hold_ms && mi.hold_ms.POLYUS ? ` + ${mi.hold_ms.POLYUS} ms hold` : ""}${mi.sampled && mi.samples && (mi.samples.KALSHI || mi.samples.POLYUS) ? " (sampled)" : ""}` : "";
+  $("pp_status").textContent = `${laneName()} lane · ${modelName(state.model)}${lat ? ` · order latency ${lat}` : ""} · as of ${tms(s.ts_ms)} UTC · counters ${JSON.stringify(s.counters)}`;
   $("pp_kpis").innerHTML =
     kpi("Total equity", money(total), sign(total - 2 * s.start_cash), `start ${money(2 * s.start_cash)} · ${money(total - 2 * s.start_cash)} vs start`) +
     kpi("Locked P&L (all trades)", money(s.locked_pnl_total), sign(s.locked_pnl_total), `${s.trades} trades · ${s.open} open · ${s.settled} settled`) +
     kpi("Settled P&L", money(s.settled_pnl), sign(s.settled_pnl), "realised at market resolution") +
+    kpi("Fills", `${f.filled ?? 0} / ${f.orders ?? 0}`, "", `missed K ${f.missed_k ?? 0} · P ${f.missed_p ?? 0} · both ${f.missed_both ?? 0} · hedged ${f.hedged ?? 0} · naked ${f.naked ?? 0}${s.in_flight ? ` · ${s.in_flight} in flight` : ""}`) +
     kpi("Fees paid", money(s.fees_paid), "", `Polymarket rebate expected ${money(s.rebate_expected)}`) +
     kpi("Kalshi account", money(s.cash.KALSHI), "", `+ ${money(s.tied_up.KALSHI)} in open positions`) +
     kpi("Polymarket US account", money(s.cash.POLYUS), "", `+ ${money(s.tied_up.POLYUS)} in open positions`);
   $("pp_n").textContent = `${d.trades_total || 0} trades`;
   $("pp_rows").innerHTML = (d.trades || []).map((t, i) => `<tr class="trow" data-i="${i}">
-    <td class="mono">${tms(t.fired_ms)}</td>
+    <td class="mono">${tms(t.fired_ms)}${t.phase ? `<div class="sub muted">${esc(t.phase.replace("_", " "))}</div>` : ""}</td>
     <td><span class="pill ${esc(t.direction)}">${esc(t.direction)}</span> ${esc((t.note || "").split(" direction")[0])}<div class="mono muted">${esc(t.pair_id)}</div></td>
-    <td class="k">${legTxt(t.legs[0])}</td><td class="p">${legTxt(t.legs[1])}</td>
-    <td class="mono">${fmt(t.qty)}</td><td class="mono">${Number(t.sum_c).toFixed(2)}</td><td class="mono">${Number(t.fee_k + t.fee_p).toFixed(2)}</td>
-    <td class="edge pos">${money(t.locked_pnl)}<div class="sub muted">${Number(t.edge_c).toFixed(2)}¢/contract</div></td>
+    <td class="k">${legCell(t, 0)}</td><td class="p">${legCell(t, 1)}</td>
+    <td>${fillPill(t)}</td>
+    <td class="mono">${fmt(t.qty)}${t.fire_qty != null && t.fire_qty !== t.qty ? `<div class="sub muted">fire ${fmt(t.fire_qty)}</div>` : ""}</td><td class="mono">${Number(t.sum_c).toFixed(2)}</td><td class="mono">${Number(t.fee_k + t.fee_p).toFixed(2)}</td>
+    <td class="edge ${t.locked_pnl < 0 ? "neg" : "pos"}">${money(t.locked_pnl)}<div class="sub muted">${Number(t.edge_c).toFixed(2)}¢/contract${t.kind === "naked" ? " · worst case" : ""}</div></td>
     <td><span class="pill st">${esc(t.status)}</span>${t.result ? `<div class="sub">${esc(t.result)}</div>` : ""}</td>
     <td class="mono">${t.settled_pnl == null ? "—" : money(t.settled_pnl)}</td>
     <td class="mono sub">${t.skew_ms} ms / ${t.confirm_latency_ms} ms</td></tr>`).join("");
@@ -527,7 +548,7 @@ async function loadPaper() {
     if (nx && nx.classList.contains("tdetail")) { nx.remove(); return; }
     const t = window._trades[Number(tr.dataset.i)];
     const det = document.createElement("tr"); det.className = "tdetail";
-    det.innerHTML = `<td colspan="11">${esc(JSON.stringify(t, null, 1))}</td>`;
+    det.innerHTML = `<td colspan="12">${esc(JSON.stringify(t, null, 1))}</td>`;
     tr.after(det);
   };
   $("pp_edges").innerHTML = (d.edges_recent || []).map(e => `<tr><td class="mono">${tms(e.ts_ms)}</td><td class="mono">${esc(e.combo_key)}</td>
@@ -624,16 +645,36 @@ function table(title, rows, cols) {
   return `<div><h4>${title}</h4><table><thead><tr>${cols.map(c => `<th class="${c[2] ? "num" : ""}">${c[0]}</th>`).join("")}</tr></thead><tbody>${
     rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] ? "num" : ""}">${c[1](r)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="muted">none</td></tr>`}</tbody></table></div>`;
 }
-async function loadMetrics() {
-  if (state.tab !== 6) return;
-  const d = await api("/api/metrics", { lane: state.lane });
-  $("mt_caveat").textContent = d.caveat;
-  if (!d.n_trades) { $("mt_status").textContent = `${laneName()} lane: no paper trades yet`; $("mt_kpis").innerHTML = ""; $("mt_speed").innerHTML = ""; $("mt_tables").innerHTML = ""; $("mt_chart").innerHTML = ""; $("mt_daily").innerHTML = ""; return; }
-  const t = d.totals, s = d.capture;
-  $("mt_status").textContent = `${laneName()} lane · ${t.trades} trades · ${t.games_traded} ${state.lane === "sports" ? "games" : "events"} · ${t.days_traded} day(s) · computed ${tms(d.ts_ms)} UTC`;
+function compareStrip(cmp) {
   const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
   const sg = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
+  return (cmp || []).map(c => {
+    const f = c.fills || {}, ph = c.by_phase || {};
+    const phase = ["pre_game", "in_play"].filter(k => ph[k]).map(k => `${k.replace("_", " ")} ${money(ph[k].pnl)} (${ph[k].trades})`).join(" · ");
+    const sub = c.exists
+      ? `${c.trades} trades · ${c.open} open · fill K ${pct(f.fill_rate_k)} / P ${pct(f.fill_rate_p)} · hedged ${f.hedged ?? 0} (${money(f.hedge_loss)}) · naked ${f.naked ?? 0}${phase ? `<br>${phase}` : ""}`
+      : "no book yet (start python -m arb with this model)";
+    return kpi(`${modelName(c.model)}${c.model === state.model ? " ◂" : ""}`, c.exists ? money(c.locked_pnl) : "—", c.exists ? sg(c.locked_pnl) : "", sub);
+  }).join("");
+}
+async function loadMetrics() {
+  if (state.tab !== 6) return;
+  const d = await api("/api/metrics", { lane: state.lane, model: state.model });
+  $("mt_caveat").textContent = d.caveat;
+  $("mt_compare").innerHTML = compareStrip(d.compare);
+  $("mt_model_title").textContent = `${modelName(state.model)} book`;
+  const mi = d.model_info || {};
+  $("mt_model_sub").textContent = mi.latency_ms ? ` · order latency K ${mi.latency_ms.KALSHI} / P ${mi.latency_ms.POLYUS} ms${mi.hold_ms && mi.hold_ms.POLYUS ? ` + ${mi.hold_ms.POLYUS} ms Polymarket hold` : ""}${mi.sampled ? " · sampled from data/arb/latency.json when present" : ""}` : "";
+  if (!d.n_trades) { $("mt_status").textContent = `${laneName()} lane · ${modelName(state.model)}: no paper trades yet`; $("mt_kpis").innerHTML = ""; $("mt_speed").innerHTML = ""; $("mt_tables").innerHTML = ""; $("mt_chart").innerHTML = ""; $("mt_daily").innerHTML = ""; return; }
+  const t = d.totals, s = d.capture, f = d.fills || {}, dg = d.degraded || {}, sv = d.survival || {};
+  $("mt_status").textContent = `${laneName()} lane · ${modelName(state.model)} · ${t.trades} trades${dg.excluded ? ` (+${dg.trades} with confirm > ${dg.threshold_ms} ms shown separately)` : ""} · ${t.games_traded} ${state.lane === "sports" ? "games" : "events"} · ${t.days_traded} day(s) · computed ${tms(d.ts_ms)} UTC`;
+  const kpi = (lbl, val, cls = "", sub = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="sub muted">${sub}</div></div>`;
+  const sg = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
+  const svTxt = p => sv[p] ? `${pct(sv[p].survived_10s)} alive at 10 s · ${pct(sv[p].gone_within_50ms)} gone ≤ 50 ms · ${pct(sv[p].gone_within_3s)} gone ≤ 3 s` : "—";
   $("mt_kpis").innerHTML =
+    kpi("Fill rate at arrival", `K ${pct(f.fill_rate_k)} / P ${pct(f.fill_rate_p)}`, "", `${f.orders ?? 0} orders · both legs ${pct(f.fill_rate_both)} · both missed ${f.missed_both ?? 0} (fire value ${money(f.fire_value_missed)})`) +
+    kpi("Hedged / naked", `${f.hedged ?? 0} / ${f.naked ?? 0}`, f.hedge_loss < 0 ? "neg" : "", `hedge loss ${money(f.hedge_loss)} · naked worst case open ${money(f.naked_worst_case_open)} · naked settled ${money(f.naked_settled_pnl)}`) +
+    kpi("Engine degraded (excluded)", `${dg.trades ?? 0} trades`, "", `confirm > ${dg.threshold_ms ?? 100} ms · locked ${money(dg.locked_pnl)} · settled ${money(dg.settled_pnl)}`) +
     kpi("P&L locked (after fees)", money(t.locked_pnl), sg(t.locked_pnl), `settled ${money(t.settled_pnl)} · open ${t.open} · incl. rebate ${money(t.pnl_incl_rebate)}`) +
     kpi("ROI on capital turned over", pct(t.roi_turnover), sg(t.roi_turnover), `turnover ${money(t.turnover)} · avg ${money(t.avg_pnl_per_trade)}/trade`) +
     kpi("ROI on peak capital tied up", pct(t.roi_peak), sg(t.roi_peak), `peak ${money(t.peak_tied_up)} · now ${money(t.tied_up_now)}`) +
@@ -652,15 +693,18 @@ async function loadMetrics() {
     kpi("Detect → fire", s.confirm_ms_median == null ? "—" : s.confirm_ms_median + " ms", "", `max ${s.confirm_ms_max ?? "—"} ms`) +
     kpi("Leg skew at fire", s.skew_ms_median == null ? "—" : s.skew_ms_median + " ms", "", `p90 ${s.skew_ms_p90 ?? "—"} · max ${s.skew_ms_max ?? "—"} ms`) +
     kpi("Book age at fire", `K ${s.age_k_ms_median ?? "—"} / P ${s.age_p_ms_median ?? "—"} ms`, "", "median ms since each leg's last update") +
-    kpi("Blocked", `${c.not_tradeable ?? 0} / ${c.skew_rejected ?? 0} / ${c.cap_blocked ?? 0}`, "", "not tradeable / skew / caps");
+    kpi("Blocked", `${c.not_tradeable ?? 0} / ${c.skew_rejected ?? 0} / ${c.cap_blocked ?? 0}`, "", "not tradeable / skew / caps") +
+    kpi("Quote survival after a fire", `${sv.n ?? 0} legs watched`, "", `Kalshi: ${svTxt("KALSHI")}<br>Polymarket: ${svTxt("POLYUS")}`);
   const cols = [["", r => esc(String(r.key))], ["Trades", r => r.trades, 1], ["P&L $", r => num(r.pnl), 1], ["Cost $", r => num(r.cost), 1],
                 ["ROI", r => pct(r.roi), 1], ["Fee drag", r => pct(r.fee_drag), 1], ["Contracts", r => num(r.qty, 0), 1]];
   $("mt_tables").innerHTML =
+    table("By phase (pre-game vs in-play)", d.by.phase, cols) + table("By fill (filled / hedged / naked)", d.by.kind, cols) +
     table("By price regime (lock_in = asks sum ≥ 98¢)", d.by.regime, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
     table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols) + table("By day (UTC)", d.by.day, cols) +
     table(state.lane === "sports" ? "By game (top 25)" : "By event (top 25)", d.by.game, cols);
 }
 setInterval(() => { if (state.tab === 6) loadMetrics(); }, 5000);
+modelBar("pp_models"); modelBar("mt_models");
 
 // ------------------------------------------------------------ nonsports lane: tabs 8-10
 const tpill = v => `<span class="pill ${esc(v == null ? "none" : v)}">${esc(v == null ? "—" : v)}</span>`;
@@ -698,6 +742,9 @@ function renderNsPairs() {
   let rows = d.rows || [];
   const f = (id, key) => { const v = $(id).value; if (v) rows = rows.filter(r => String(r[key]) === v); };
   f("n_elig", "eligibility"); f("n_tier", "tier"); f("n_cat", "category"); f("n_rel", "relationship");
+  const hv = $("n_human").value, decided = r => r.human && r.human.current;
+  if (hv === "needs") rows = rows.filter(r => r.eligibility === "hold" && !decided(r));
+  if (hv === "decided") rows = rows.filter(decided);
   const q = $("n_q").value.trim().toLowerCase();
   if (q) rows = rows.filter(r => [r.kalshi_title, r.kalshi_market, r.polyus_title, r.polyus_market, r.pair_id, r.worst_finding, r.proposer_summary, r.decision_reason].join(" ").toLowerCase().includes(q));
   $("n_n").textContent = `${rows.length} of ${d.total} pairs · run ${d.run || "—"} · ${rows.filter(r => r.flag_active).length} active flags`;
@@ -708,6 +755,8 @@ function renderNsPairs() {
       <div class="sub">${esc(r.category || "")}${r.close_ms ? " · closes " + ts(r.close_ms) : ""}</div>
       <div class="sub">${r.numeric_checks_passed === true ? "numbers ✓" : r.numeric_checks_passed === false ? "numbers ✗" : "numbers —"}${r.n_findings ? ` · ${r.n_findings} finding(s)` : ""}${r.decided_by ? " · by " + esc(r.decided_by) : ""}</div>
       ${r.flag_active ? '<span class="pill eligible"><span class="dot on"></span>streaming</span>' : ""}
+      ${r.human ? `<span class="pill ${r.human.current ? (r.human.decision === "reject" ? "excluded" : "eligible") : "none"}" title="${esc(r.human.note || "")}">person: ${esc(r.human.decision)} · ${esc(r.human.reviewer)}${r.human.current ? "" : " (rules changed)"}</span>`
+        : r.eligibility === "hold" ? '<span class="pill hold">needs a person</span>' : ""}
       ${r.worst_finding ? `<div class="sub" style="margin-top:4px">${esc(r.worst_finding)}</div>` : r.decision_reason ? `<div class="sub" style="margin-top:4px">${esc(r.decision_reason)}</div>` : ""}</td>
     <td class="side K"><div>${esc(r.kalshi_title)}</div><div class="sub">${esc(r.kalshi_market)}${r.kalshi_yes ? ` · YES = <b>${esc(r.kalshi_yes)}</b>` : ""}</div><div class="mono muted">${esc(r.kalshi_market_uid)}</div></td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">no pairs</td></tr>`;
@@ -728,6 +777,7 @@ async function toggleNsReview(tr) {
   const det = document.createElement("tr"); det.className = "jdetail";
   det.innerHTML = `<td colspan="3"><div class="jd">
     <h4>Decision</h4><div>${tpill(rv.tier)} → ${tpill(rv.eligibility)} &nbsp; <span class="muted">status ${esc(rv.status || "—")} · decided by ${esc(rv.decided_by || "—")}${rv.size_cap ? " · cap $" + rv.size_cap : ""}${rv.policy_version ? " · policy " + esc(rv.policy_version) : ""}</span>${rv.decision_reason ? `<div class="reason">${esc(rv.decision_reason)}</div>` : ""}</div>
+    ${humanBox(d)}
     <h4>1 · Proposer (gpt-6-luna): same event?</h4><div class="reason">${esc(ex.summary || "(no explanation)")}</div>
     <div class="sub" style="margin-top:4px"><b>YES conditions</b> ${list((ex.yes_conditions || []).map(c => `${c.market_uid}: ${c.yes_condition}`))}</div>
     <div class="sub"><b>Assumptions</b> ${list(ex.assumptions)}</div><div class="sub"><b>Rule differences noticed</b> ${list(ex.rule_differences)}</div>
@@ -740,9 +790,44 @@ async function toggleNsReview(tr) {
     <h4>Rulebooks the judge saw</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_rules || "(none)")}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_rules || "(none)")}</div></div>
   </div></td>`;
   tr.after(det);
+  const form = det.querySelector("form.human");
+  if (form) form.addEventListener("submit", e => saveHuman(e, form, d.run, d.pair_id));
 }
-function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
-for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"]) $(id).addEventListener("change", renderNsPairs);
+// A person's decision (nonsports/human.py). Applies while both venues' rules are the ones read; the hourly flag
+// step picks it up. Only people decide here.
+function humanBox(d) {
+  const h = d.human;
+  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
+  const now = h ? `<div>${h.current ? "" : '<b>Rules changed since:</b> '}<b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}</div>`
+                : '<div class="muted">No person has decided this pair yet.</div>';
+  return `<h4>Human review</h4>${now}
+    <form class="human bar" style="flex-wrap:wrap;gap:8px;margin-top:6px">
+      <select name="decision" required><option value="">Your decision…</option>
+        <option value="approve">Approve (same payout, no cap)</option><option value="approve_capped">Approve with cap ($1,000)</option>
+        <option value="reject">Reject (pays differently)</option></select>
+      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required>
+      <input name="note" type="text" maxlength="500" placeholder="What you checked (required to approve or reject)" style="flex:1 1 20em">
+      <button type="submit">Save decision</button><span class="sub human-msg" role="status"></span>
+    </form>
+    <div class="sub">Read both rulebooks below first. Applies until either venue changes its rules; trading picks it up within the hour.</div>`;
+}
+async function saveHuman(e, form, run, pairId) {
+  e.preventDefault();
+  const msg = form.querySelector(".human-msg"), body = Object.fromEntries(new FormData(form));
+  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/nonsports/human", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                     body: JSON.stringify({ ...body, run, pair_id: pairId }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || "Could not save.");
+    msg.textContent = `Saved: ${out.decision.decision} by ${out.decision.reviewer}.`;
+    const row = (nsPairsCache.rows || []).find(x => x.pair_id === pairId);
+    if (row) row.human = { ...out.decision, current: true };
+  } catch (err) { msg.textContent = err.message; }
+}
+function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
+for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).addEventListener("change", renderNsPairs);
 $("n_run").addEventListener("change", () => { state.run = $("n_run").value; loadNsPairs(); });
 $("n_q").addEventListener("input", debounce(renderNsPairs, 200));
 async function loadNsFlags() {

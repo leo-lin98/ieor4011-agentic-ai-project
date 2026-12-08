@@ -1,0 +1,8 @@
+{
+  "source_commit": "6779f4b0d439d8ee0f85924457a6225d7f99d072",
+  "metric": "exact equality of complete candidate-ID sets, including empty sets",
+  "cases": 300,
+  "gpt-4.1": {"exact": 210, "accuracy": 0.7},
+  "gpt-4o-2024-08-06": {"exact": 179, "accuracy": 0.5966666666666667},
+  "note": "Stored reference predictions; repeated IDs are reported and deduplicated. These are not new model calls."
+}

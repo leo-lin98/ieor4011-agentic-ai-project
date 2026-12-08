@@ -1,0 +1,1591 @@
+{
+  "version": 1,
+  "source_hashes": {
+    "inputs_sha256": "b1046461ff17cf9a1c846c669b72e9a0cbc8891d1f284077ae309a98b45573dc",
+    "labels_sha256": "a29034bd922ec5afa41f9fe25ac5a04ae86068ebfbf5e151ece63910c94e9622",
+    "predictions_sha256": "6a00cad02a2552d4f13940ff6a24cca2eb9260fce4b4ad5b2890b1a6810069c9"
+  },
+  "reviews": {
+    "KX1SONGJUSTINBIEBER-DEC2726": {
+      "decision": "capped",
+      "ids": [
+        "588007"
+      ],
+      "notes": "Capped: Kalshi YES + Polymarket NO provides one-direction coverage if a qualifying Polymarket #1 also satisfies Kalshi. Polymarket covers September 4–December 31, 2025; Kalshi extends through the December 27, 2026 Billboard issue. Kalshi explicitly includes features; Polymarket’s treatment of featured appearances is not specified.",
+      "reviewed_at": "2026-12-08T02:47:29.080738+00:00"
+    },
+    "KXAFDPERCENT-25-17.45": {
+      "decision": "capped",
+      "ids": [
+        "515874",
+        "515876",
+        "515877",
+        "515878",
+        "515879",
+        "515897"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. For 515897 (15–20%), Kalshi YES + Polymarket NO appears to cover ordinary outcomes; the reverse depends on the upper boundary. For the other five ranges, Kalshi NO + Polymarket NO works if the vote measures and ranges are mutually exclusive. Kalshi says 15%–19.9% without specifying rounding; Polymarket uses 15% inclusive to 20% exclusive of party-list votes. Kalshi does not explicitly identify the vote measure. Verify boundary treatment and the measure, especially near 15% and 20%.",
+      "reviewed_at": "2026-12-08T02:42:38.747851+00:00"
+    },
+    "KXAIRDROPHYPE-26JAN01": {
+      "decision": "unsure",
+      "ids": [
+        "254468"
+      ],
+      "notes": "Unsure: Kalshi YES + Polymarket NO could cover the earlier Polymarket window if every Polymarket YES also qualifies for Kalshi. Verify Kalshi’s applicable starting period and whether distributions excluded by Kalshi can qualify for Polymarket. The captured rules do not establish the implication.",
+      "reviewed_at": "2026-12-08T02:39:32.699021+00:00"
+    },
+    "KXAIRDROPMEGA-26FEB01": {
+      "decision": "unsure",
+      "ids": [
+        "556106",
+        "556107",
+        "556108"
+      ],
+      "notes": "Unsure: Candidates 556106 and 556107 may work with Kalshi YES + Polymarket NO; 556108 may work with Kalshi NO + Polymarket YES. Definitions need verification. For example, a qualifying transferable but non-swappable token could resolve Kalshi YES and Polymarket NO, causing both legs of the latter pair to lose. Whether Polymarket counts distributions excluded by Kalshi is also unclear. Candidates are separate comparisons, not a basket.",
+      "reviewed_at": "2026-12-08T02:39:22.777536+00:00"
+    },
+    "KXALLVOTETG-25": {
+      "decision": "capped",
+      "ids": [
+        "518612"
+      ],
+      "notes": "Kalshi explicitly says a voice vote resolves Yes; Polymarket specifies the first roll-call vote. A voice vote without a roll-call is a potential divergent exceptional scenario",
+      "reviewed_at": "2026-12-07T21:54:14.772436+00:00"
+    },
+    "KXARGENTINAPARTY-LLA": {
+      "decision": "rejected",
+      "ids": [
+        "521932"
+      ],
+      "notes": "Both concern the most seats contested, but Kalshi says all resolve No on a tie and uses official caucus assignments at swearing-in; Polymarket uses alphabetical order and election results. A tie can produce different results. Also, the captured Polymarket market and event descriptions conflict on the no-election deadline and on seats won versus seats held.",
+      "reviewed_at": "2026-12-05T02:25:38.969496+00:00"
+    },
+    "KXBOLIVIARUNOFF-25-SMED": {
+      "decision": "capped",
+      "ids": [
+        "573305"
+      ],
+      "notes": "Capped: For Samuel Doria Medina, both opposite YES/NO directions cover ordinary outcomes when the venues agree. Polymarket resolves NO if the election result is unknown by December 31, 2025; Kalshi does not specify the same fallback, and sources differ. Other candidates can advance alongside Medina and do not provide individual two-leg coverage.",
+      "reviewed_at": "2026-12-08T02:23:12.668825+00:00"
+    },
+    "KXBOLIVIASENATE-25-LIBRE": {
+      "decision": "capped",
+      "ids": [
+        "567671",
+        "567672",
+        "567673",
+        "567674",
+        "567676",
+        "567677"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. For Libre, opposite YES/NO positions cover an ordinary outright winner. For each other named party, Kalshi NO + Polymarket NO covers ordinary outcomes. Kalshi requires Libre to win strictly more seats; Polymarket breaks tied leads alphabetically, which can cause divergence for Libre. Polymarket resolves to Other if voting does not occur by January 31, 2026; the captured Kalshi fallback is unspecified.",
+      "reviewed_at": "2026-12-08T02:51:10.821424+00:00"
+    },
+    "KXEOCOUNTDAY1-25JAN20-16": {
+      "decision": "match",
+      "ids": [
+        "517888",
+        "517889",
+        "517891",
+        "517892",
+        "517893",
+        "517894",
+        "517895"
+      ],
+      "notes": "One-directional hedges assuming the same count: below 10 and 10–14 use Kalshi NO + Polymarket NO; 20–24 and higher use Kalshi YES + Polymarket NO. The 15–19 bracket straddles the cutoff and is excluded. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:51:07.742882+00:00"
+    },
+    "KXWL-25-CHLOE": {
+      "decision": "capped",
+      "ids": [
+        "533189"
+      ],
+      "notes": "Capped: Kalshi NO + Polymarket YES covers ordinary outcomes in one direction: a finale death also counts as a season death, while an earlier death yields Kalshi NO and Polymarket YES. Other characters can die alongside Chloe and are not qualifying individual pairings. Polymarket has an ambiguous-death fallback; the captured text also contains an unrelated relationship sentence, creating settlement uncertainty.",
+      "reviewed_at": "2026-12-08T02:58:29.652191+00:00"
+    },
+    "KXAIRDROPPUMPFUN-25DEC01": {
+      "decision": "unsure",
+      "ids": [
+        "549617",
+        "549618",
+        "561699",
+        "561700",
+        "567468",
+        "567469"
+      ],
+      "notes": "Unsure: Earlier-deadline candidates may work with Kalshi YES + Polymarket NO; candidate 567469 may work with Kalshi NO + Polymarket YES. Definitions need verification. For example, a qualifying transferable but non-swappable token could resolve Kalshi YES and Polymarket NO, causing both legs of the latter pair to lose. Whether Polymarket counts distributions excluded by Kalshi is also unclear. Candidates are separate comparisons, not a basket.",
+      "reviewed_at": "2026-12-08T02:39:10.228658+00:00"
+    },
+    "KXAOCENDORSE-25-JJON": {
+      "decision": "rejected",
+      "ids": [
+        "546086",
+        "546087",
+        "546088",
+        "546089",
+        "546090"
+      ],
+      "notes": "Rejected: Same NYC mayoral endorsement question, but Polymarket resolves from the first endorsement by June 23, while Kalshi covers 2025. An earlier endorsement can resolve a Polymarket candidate YES and a later endorsement of Jennifer Jones Austin can make Kalshi YES, defeating NO + NO. Other directions also have ordinary outcome gaps.",
+      "reviewed_at": "2026-12-07T23:16:12.158383+00:00"
+    },
+    "KXBOLIVIAFIRSTROUND-25-JQUI": {
+      "decision": "capped",
+      "ids": [
+        "563717",
+        "563718",
+        "563719",
+        "563720",
+        "563721",
+        "563722"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. Quiroga works in both opposite YES/NO directions when results agree; the other candidates use Kalshi NO + Polymarket NO. Polymarket resolves to Other if results are unknown by December 31, 2025; tie treatment is unclear and resolution sources differ.",
+      "reviewed_at": "2026-12-08T02:21:16.356529+00:00"
+    },
+    "KXBTCMAX100INAUG-25-JAN19-99999.99": {
+      "decision": "rejected",
+      "ids": [
+        "518182"
+      ],
+      "notes": "Rejected: Candidate 518182 is the same event but has no reliable opposite YES/NO hedge. Polymarket uses the Binance BTC/USDT one-minute candle high; Kalshi uses a trimmed 60-second CF Benchmarks index average. Ordinary price movements can make either venue cross its threshold without the other.",
+      "reviewed_at": "2026-12-08T02:18:44.921445+00:00"
+    },
+    "KXBTCMAX150-25-DEC31-149999.99": {
+      "decision": "rejected",
+      "ids": [
+        "573653"
+      ],
+      "notes": "Rejected: Candidate 573653 concerns the same $150,000 threshold by December 31, 2025, but has no reliable opposite YES/NO hedge. Polymarket uses the Binance BTC/USDT one-minute candle high; Kalshi uses a trimmed 60-second CF Benchmarks index average. Ordinary price movements can make either venue cross its threshold without the other.",
+      "reviewed_at": "2026-12-08T02:19:45.446822+00:00"
+    },
+    "KXBTCMENTIONVANCE-25MAY28-HAR": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "No candidate found: none tests Harris. The other terms can be said independently, so no individual two-leg hedge covers every ordinary outcome.",
+      "reviewed_at": "2026-12-08T03:21:50.323502+00:00"
+    },
+    "KXCABOUT-29-SB": {
+      "decision": "capped",
+      "ids": [
+        "564395",
+        "564397",
+        "564398",
+        "564399",
+        "564400",
+        "564401",
+        "564402",
+        "564403",
+        "564404",
+        "564405",
+        "564406",
+        "564407",
+        "564408",
+        "564409",
+        "564410",
+        "564411",
+        "564412",
+        "564413",
+        "564414",
+        "564415",
+        "564416",
+        "564417",
+        "564418"
+      ],
+      "notes": "Each selected person is a separate alternative: Kalshi NO + Polymarket NO covers ordinary outcomes for different first departures. Capped for exceptional differences in cabinet membership, death, and successor treatment; captured rules may have changed since the benchmark. Excludes Bessent, Vance, and None in 2025 because the differing scopes or time horizon can leave a payout gap.",
+      "reviewed_at": "2026-12-08T03:19:04.933286+00:00"
+    },
+    "KXCANADAPM-45-BQ": {
+      "decision": "capped",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. Kalshi NO + Polymarket NO covers the ordinary case where the same PM is considered and the named person is not a Bloc Québécois member. Polymarket excludes interim/caretaker PMs and has a December 31, 2025 fallback; Kalshi refers to the first PM for the 45th Parliament. Different timing or party changes could affect coverage.",
+      "reviewed_at": "2026-12-08T03:12:34.894167+00:00"
+    },
+    "KXCANCONSEATS-25-109.5": {
+      "decision": "capped",
+      "ids": [
+        "528702",
+        "528703",
+        "528704",
+        "528705",
+        "528706",
+        "528707",
+        "528708",
+        "528709",
+        "528710",
+        "528711"
+      ],
+      "notes": "Capped: Each bracket is a separate alternative. For 100–119, opposite YES/NO positions cover ordinary outcomes; for all other brackets use Kalshi NO + Polymarket NO. If results are unknown by December 31, 2025, Polymarket resolves 50-50; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:07:10.644529+00:00"
+    },
+    "KXCANCONSEATS-25-144.5": {
+      "decision": "capped",
+      "ids": [
+        "528702",
+        "528703",
+        "528704",
+        "528705",
+        "528706",
+        "528707",
+        "528708",
+        "528709",
+        "528710",
+        "528711"
+      ],
+      "notes": "Capped: Each bracket is a separate alternative. For 140–149, opposite YES/NO positions cover ordinary outcomes; for all other brackets use Kalshi NO + Polymarket NO. If results are unknown by December 31, 2025, Polymarket resolves 50-50; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:07:00.553180+00:00"
+    },
+    "KXCANCONSEATS-25-154.5": {
+      "decision": "capped",
+      "ids": [
+        "528702",
+        "528703",
+        "528704",
+        "528705",
+        "528706",
+        "528707",
+        "528708",
+        "528709",
+        "528710",
+        "528711"
+      ],
+      "notes": "Capped: Each bracket is a separate alternative. For 150–159, opposite YES/NO positions cover ordinary outcomes; for all other brackets use Kalshi NO + Polymarket NO. If results are unknown by December 31, 2025, Polymarket resolves 50-50; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:06:50.967065+00:00"
+    },
+    "KXCANGREENSEATS-25-0.0": {
+      "decision": "capped",
+      "ids": [
+        "529258",
+        "529259",
+        "529260",
+        "529261",
+        "529262",
+        "529263"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. The 0-seat bracket works in both opposite YES/NO directions; 1, 2, 3, 4 and 5+ use Kalshi NO + Polymarket NO, assuming an agreed count. Polymarket has a 50-50 fallback if results are unknown by December 31; Kalshi uses CBC calls while Polymarket may use official Elections Canada results.",
+      "reviewed_at": "2026-12-08T01:48:29.531848+00:00"
+    },
+    "KXAOCENDORSE-25-BLAN": {
+      "decision": "capped",
+      "ids": [
+        "546087"
+      ],
+      "notes": "Capped: Kalshi YES + Polymarket NO is the potential one-way hedge; Polymarket has an earlier endorsement deadline. Successive endorsements or a changed first ranking may affect settlement, and the captured rules do not establish this direction with certainty.",
+      "reviewed_at": "2026-12-07T23:19:18.436755+00:00"
+    },
+    "KXCABOUT-29-TG": {
+      "decision": "capped",
+      "ids": [
+        "564395",
+        "564396",
+        "564397",
+        "564398",
+        "564399",
+        "564400",
+        "564401",
+        "564402",
+        "564403",
+        "564404",
+        "564405",
+        "564406",
+        "564407",
+        "564408",
+        "564409",
+        "564410",
+        "564411",
+        "564413",
+        "564414",
+        "564415",
+        "564416",
+        "564417",
+        "564418"
+      ],
+      "notes": "Each selected person is a separate alternative: Kalshi NO + Polymarket NO covers ordinary outcomes for different first departures. Capped for exceptional differences in cabinet membership, death, and successor treatment; captured rules may have changed since the benchmark. Excludes Gabbard, Vance, and None in 2025 because the differing scopes or time horizon can leave a payout gap.",
+      "reviewed_at": "2026-12-08T03:18:49.601595+00:00"
+    },
+    "KXCANADAPM-45-L": {
+      "decision": "capped",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For Liberal candidates Freeland, Carney and Trudeau use Kalshi YES + Polymarket NO; for Poilievre and Singh use Kalshi NO + Polymarket NO, assuming the same PM and party affiliations. Polymarket excludes interim/caretaker PMs and has a December 31, 2025 fallback; Kalshi refers to the first PM for the 45th Parliament. Different timing or party changes could affect coverage.",
+      "reviewed_at": "2026-12-08T03:12:24.937824+00:00"
+    },
+    "KXCANLIBSEATS-25-109.5": {
+      "decision": "capped",
+      "ids": [
+        "528920",
+        "528921",
+        "528922",
+        "528923",
+        "528924",
+        "528925",
+        "528926",
+        "528927",
+        "528928",
+        "528929"
+      ],
+      "notes": "Capped: Each bracket is a separate alternative. For 100–119, opposite YES/NO positions cover ordinary outcomes; for all other brackets use Kalshi NO + Polymarket NO. If results are unknown by December 31, 2025, Polymarket resolves 50-50; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:08:09.161155+00:00"
+    },
+    "KXCANADAPM-45-P": {
+      "decision": "capped",
+      "ids": [
+        "516767",
+        "516768",
+        "516769",
+        "516770",
+        "516771"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. Kalshi NO + Polymarket NO covers the ordinary case where the same PM is considered and the named person is not a People’s Party member. Polymarket excludes interim/caretaker PMs and has a December 31, 2025 fallback; Kalshi refers to the first PM for the 45th Parliament. Different timing or party changes could affect coverage.",
+      "reviewed_at": "2026-12-08T03:12:15.160230+00:00"
+    },
+    "KXCANLIBSEATS-25-210": {
+      "decision": "capped",
+      "ids": [
+        "528920",
+        "528921",
+        "528922",
+        "528923",
+        "528924",
+        "528925",
+        "528926",
+        "528927",
+        "528928",
+        "528929"
+      ],
+      "notes": "Capped: Each bracket is a separate alternative. For more than 210 seats (211 or more), opposite YES/NO positions cover ordinary outcomes; for all lower brackets use Kalshi NO + Polymarket NO. If results are unknown by December 31, 2025, Polymarket resolves 50-50; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:08:00.512827+00:00"
+    },
+    "KXCANNDPSEATS-25-12.5": {
+      "decision": "capped",
+      "ids": [
+        "529251",
+        "529252",
+        "529253",
+        "529254",
+        "529255",
+        "529256"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. The matching 10–15 bracket works in both opposite YES/NO directions; all other brackets use Kalshi NO + Polymarket NO, assuming an agreed count. Polymarket specifies a 50–50 fallback if results are unknown by December 31; Kalshi uses CBC calls while Polymarket may use official Elections Canada results.",
+      "reviewed_at": "2026-12-08T01:44:52.769300+00:00"
+    },
+    "KXNYCMAYOR2ND-25-ZMAM": {
+      "decision": "match",
+      "ids": [
+        "551976",
+        "551977",
+        "551978",
+        "551979",
+        "551980",
+        "551981",
+        "551982",
+        "551983",
+        "551984",
+        "551985",
+        "551986"
+      ],
+      "notes": "Each candidate is a separate alternative. For Mamdani, opposite YES/NO positions cover an ordinary undisputed result. For each other candidate, Kalshi NO + Polymarket NO covers a single second-place finisher. The captured rules do not specify how a tie for second is resolved.",
+      "reviewed_at": "2026-12-08T03:04:12.968961+00:00"
+    },
+    "KXNEXTDEF-29-SFEI": {
+      "decision": "unsure",
+      "ids": [
+        "513091",
+        "513092",
+        "513093",
+        "513094",
+        "513095",
+        "513096",
+        "513097",
+        "513098",
+        "513099",
+        "513100",
+        "513102",
+        "513103"
+      ],
+      "notes": "Unsure: candidates are separate comparisons. Kalshi tests whether Feinberg is the next new Secretary after issuance; Polymarket tests Trump’s first appointee by June 30, 2025. If that appointee was appointed before Kalshi issuance and Feinberg was next afterward, both YES outcomes could occur and NO + NO would fail. The captured rules do not establish the Kalshi issuance date; verify it and the historical rules before determining coverage.",
+      "reviewed_at": "2026-12-08T03:21:56.671186+00:00"
+    },
+    "KXNEWPOPE-70-PPAR": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "No candidate provides two-leg coverage: Polymarket concerns the pope after Francis; Kalshi concerns the first pope after its later issuance, so the markets refer to different elections. Kalshi opened July 18, 2025, after Leo XIV was elected May 8. Captured rules may have changed since the historical benchmark.",
+      "reviewed_at": "2026-12-07T23:07:50.300168+00:00"
+    },
+    "KXNEWPOPE-70-MZUP": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "No candidate provides two-leg coverage: Polymarket concerns the pope after Francis; Kalshi concerns the first pope after its later issuance, so the markets refer to different elections. Kalshi opened July 18, 2025, after Leo XIV was elected May 8. Captured rules may have changed since the historical benchmark.",
+      "reviewed_at": "2026-12-07T23:08:05.157735+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-64": {
+      "decision": "capped",
+      "ids": [
+        "570092",
+        "570094",
+        "570095",
+        "570096"
+      ],
+      "notes": "Capped: Scores are measured seven days after release at 10:00 AM ET on Kalshi and 11:59 PM ET on Polymarket; changes can break coverage. Polymarket specifies a non-release fallback not stated in supplied Kalshi rules. Separate alternatives: <60 uses Kalshi NO + Polymarket NO; 70+ brackets use Kalshi YES + Polymarket NO if scores agree. Exclude 60–69: it straddles 65 and has no covering two-leg combination.",
+      "reviewed_at": "2026-12-07T23:23:29.578299+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-89": {
+      "decision": "capped",
+      "ids": [
+        "570092",
+        "570093",
+        "570094",
+        "570095",
+        "570096"
+      ],
+      "notes": "Capped: Scores are measured seven days after release at 10:00 AM ET on Kalshi and 11:59 PM ET on Polymarket; changes can break coverage. Polymarket specifies a non-release fallback not stated in supplied Kalshi rules. Separate alternatives: below 90 use Kalshi NO + Polymarket NO; 90+ works in both opposite directions if scores agree.",
+      "reviewed_at": "2026-12-07T23:23:19.161694+00:00"
+    },
+    "KXMCPOKEMONLEGENDSZA-94": {
+      "decision": "capped",
+      "ids": [
+        "570092",
+        "570093",
+        "570094",
+        "570095",
+        "570096"
+      ],
+      "notes": "Capped: Scores are measured seven days after release at 10:00 AM ET on Kalshi and 11:59 PM ET on Polymarket; changes can break coverage. Polymarket specifies a non-release fallback not stated in supplied Kalshi rules. Separate alternatives: below 90 use Kalshi NO + Polymarket NO; 90+ uses Kalshi NO + Polymarket YES, assuming scores agree.",
+      "reviewed_at": "2026-12-07T23:23:09.722086+00:00"
+    },
+    "KXINAUG-25-CS": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "No candidate found: none concerns Chuck Schumer; other attendees can attend independently.",
+      "reviewed_at": "2026-12-08T03:14:00.251164+00:00"
+    },
+    "KXINAUG-25-EM": {
+      "decision": "match",
+      "ids": [
+        "515763"
+      ],
+      "notes": "Match: For Elon Musk, Kalshi YES + Polymarket NO or Kalshi NO + Polymarket YES covers ordinary attendance outcomes. Other attendees are independent and are not qualifying pairings.",
+      "reviewed_at": "2026-12-08T03:13:54.404060+00:00"
+    },
+    "KXINAUG-25-MO": {
+      "decision": "match",
+      "ids": [
+        "512236"
+      ],
+      "notes": "Same person and ceremony; YES + NO works in either direction.",
+      "reviewed_at": "2026-12-08T03:19:09.371797+00:00"
+    },
+    "KXINAUG-25-XJ": {
+      "decision": "match",
+      "ids": [
+        "515473"
+      ],
+      "notes": "Same person and ceremony; YES + NO works in either direction.",
+      "reviewed_at": "2026-12-08T03:19:13.738148+00:00"
+    },
+    "KXCRITICSFOREIGN-25-EP": {
+      "decision": "capped",
+      "ids": [
+        "521863",
+        "521864",
+        "521865",
+        "521866",
+        "521867",
+        "521868"
+      ],
+      "notes": "Capped: Polymarket has an alphabetical tie/no-winner fallback not specified in the supplied Kalshi rules. The same-film pair works both ways; each other film works in one direction (Kalshi NO + Polymarket NO), assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:55:45.967987+00:00"
+    },
+    "KXCRITICSFOREIGN-25-F": {
+      "decision": "capped",
+      "ids": [
+        "521863",
+        "521864",
+        "521865",
+        "521866",
+        "521867",
+        "521868"
+      ],
+      "notes": "Capped: Polymarket has an alphabetical tie/no-winner fallback not specified in the supplied Kalshi rules. The same-film pair works both ways; each other film works in one direction (Kalshi NO + Polymarket NO), assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:55:54.845933+00:00"
+    },
+    "KXCRITICSFOREIGN-25-GT": {
+      "decision": "capped",
+      "ids": [
+        "521863",
+        "521864",
+        "521865",
+        "521866",
+        "521867",
+        "521868"
+      ],
+      "notes": "Capped: Polymarket has an alphabetical tie/no-winner fallback not specified in the supplied Kalshi rules. Each different-film pair works in one direction (Kalshi NO + Polymarket NO), assuming a sole winner; candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:55:36.798066+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-32.0": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "Day-one 30–34 and the first-week brackets do not provide a guaranteed individual two-leg hedge.",
+      "reviewed_at": "2026-12-07T22:51:15.879911+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-37.0": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "Day-one 35–39 and the first-week brackets do not provide a guaranteed individual two-leg hedge.",
+      "reviewed_at": "2026-12-07T22:51:24.471449+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-47.0": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "Day-one 45–49 and the first-week brackets do not provide a guaranteed individual two-leg hedge.",
+      "reviewed_at": "2026-12-07T22:51:34.028026+00:00"
+    },
+    "KXEOCOUNTDAY2-25JAN21-3.0": {
+      "decision": "match",
+      "ids": [
+        "519391",
+        "519392",
+        "519394",
+        "519395"
+      ],
+      "notes": "One-directional hedges assuming the same order count: 1–3 uses Kalshi YES + Polymarket NO; 0, 7–9, and 10+ use Kalshi NO + Polymarket NO. The 4–6 bracket straddles the Kalshi cutoff and is excluded. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:50:55.295300+00:00"
+    },
+    "KXEOCOUNTDAY3-25JAN22-4.0": {
+      "decision": "match",
+      "ids": [
+        "519413",
+        "519414",
+        "519415",
+        "519416",
+        "519417"
+      ],
+      "notes": "One-directional hedges, assuming the same order count: 4–6 uses Kalshi NO + Polymarket YES; all other brackets use Kalshi NO + Polymarket NO. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:50:47.239604+00:00"
+    },
+    "KXESPYTENNIS-25-TIE": {
+      "decision": "rejected",
+      "ids": [
+        "563866",
+        "563867",
+        "563868",
+        "563869"
+      ],
+      "notes": "Rejected: Same tennis award, but Kalshi asks about a tie and each Polymarket candidate asks about an individual winner. If Tie means a shared award and each joint winner resolves YES, a tie can include or exclude a given player; sole winners also vary, so no individual two-leg pairing covers every outcome. Captured rules do not clearly define how a tie settles.",
+      "reviewed_at": "2026-12-07T23:16:18.293930+00:00"
+    },
+    "KXESPYSOCCER-25-LAM": {
+      "decision": "capped",
+      "ids": [
+        "563856",
+        "563857",
+        "563858",
+        "563859"
+      ],
+      "notes": "Capped: Polymarket specifies an Other fallback for cancellation or postponement beyond August 16; Kalshi does not specify matching treatment. A shared award could also affect different-player pairs. Yamal works in both opposite directions; each other player is a separate alternative using Kalshi NO + Polymarket NO assuming a sole winner.",
+      "reviewed_at": "2026-12-07T23:10:15.542046+00:00"
+    },
+    "KXEUROVISION-25-AZE": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:02.906525+00:00"
+    },
+    "KXEUROVISION-25-FRA": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:12.103606+00:00"
+    },
+    "KXEUROVISION-25-GRE": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:21.039741+00:00"
+    },
+    "KXEUROVISION-25-MAL": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:39.745894+00:00"
+    },
+    "KXEUROVISION-25-NOR": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:48.971392+00:00"
+    },
+    "KXEUROVISION-25-SLO": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:58:57.963306+00:00"
+    },
+    "KXEUROVISION-25-SWE": {
+      "decision": "capped",
+      "ids": [
+        "521568",
+        "521569",
+        "521570",
+        "521571",
+        "521572",
+        "521573",
+        "521574",
+        "521575",
+        "521576",
+        "521577",
+        "521578",
+        "521579",
+        "521580",
+        "521581",
+        "521582",
+        "521583",
+        "521584",
+        "521585",
+        "521586",
+        "521587",
+        "521588",
+        "521589",
+        "521590",
+        "521591",
+        "521592",
+        "521593",
+        "521594",
+        "521595",
+        "521596",
+        "521597",
+        "521598",
+        "521599",
+        "521600",
+        "521601",
+        "521602",
+        "521603",
+        "521604"
+      ],
+      "notes": "Capped: Polymarket has conflicting tie provisions and a no-winner fallback; Kalshi’s supplied rules do not specify matching treatment. Same-country pair works both directions; each other country works one direction using Kalshi NO + Polymarket NO, assuming a sole winner. Candidates are separate alternatives.",
+      "reviewed_at": "2026-12-07T22:57:44.525376+00:00"
+    },
+    "KXEUROVISIONJURY-25-ICE": {
+      "decision": "capped",
+      "ids": [
+        "537586",
+        "537587",
+        "537588",
+        "537589",
+        "537590",
+        "537591",
+        "537592",
+        "537593",
+        "537594",
+        "537595",
+        "537596",
+        "537597",
+        "537598",
+        "537599",
+        "537600"
+      ],
+      "notes": "Each candidate is a separate alternative. For the 14 named countries, use Kalshi Iceland NO + Polymarket country NO. For another country, use Kalshi Iceland NO + Polymarket YES, assuming Iceland is included; the captured rules do not explicitly define the catch-all. Capped for tie and no-winner settlement differences; captured rules may have changed since the benchmark.",
+      "reviewed_at": "2026-12-08T03:21:44.343672+00:00"
+    },
+    "KXCANNDPSEATS-25-23.0": {
+      "decision": "capped",
+      "ids": [
+        "529251",
+        "529252",
+        "529253",
+        "529254",
+        "529255",
+        "529256"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. The matching 21–25 bracket works in both opposite YES/NO directions; all other brackets use Kalshi NO + Polymarket NO, assuming an agreed count. Polymarket specifies a 50–50 fallback if results are unknown by December 31; Kalshi uses CBC calls while Polymarket may use official Elections Canada results.",
+      "reviewed_at": "2026-12-08T01:44:39.880394+00:00"
+    },
+    "KXCANNDPSEATS-25-28.0": {
+      "decision": "capped",
+      "ids": [
+        "529251",
+        "529252",
+        "529253",
+        "529254",
+        "529255",
+        "529256"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. The matching 26–30 bracket works in both opposite YES/NO directions; all other brackets use Kalshi NO + Polymarket NO, assuming an agreed count. Polymarket specifies a 50–50 fallback if results are unknown by December 31; Kalshi uses CBC calls while Polymarket may use official Elections Canada results.",
+      "reviewed_at": "2026-12-08T01:44:26.184100+00:00"
+    },
+    "KXCHOPSTICKS-25": {
+      "decision": "rejected",
+      "ids": [
+        "513191"
+      ],
+      "notes": "Rejected: Candidate 513191 is the rejected comparison, not a qualifying hedge. Polymarket covers Flight 6 (November 19, 2024). Kalshi’s CHOPSTICKS filing lists the contract from November 28, 2024 and covers the first flight after issuance; Flight 7 followed on January 16, 2025. Catch outcomes on different flights can vary independently. Source: https://kalshi-public-docs.s3.us-east-1.amazonaws.com/regulatory/product-certifications/CHOPSTICKS.pdf",
+      "reviewed_at": "2026-12-08T02:55:07.891255+00:00"
+    },
+    "KXNEWROLEX-26JAN-JDOR": {
+      "decision": "capped",
+      "ids": [
+        "561593",
+        "561594",
+        "561595",
+        "561596",
+        "561597",
+        "561598",
+        "561599",
+        "561600",
+        "561601",
+        "561602",
+        "561603",
+        "561604",
+        "561605",
+        "561606",
+        "561607",
+        "561608",
+        "561609"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For the same person, opposite YES/NO directions cover an ordinary permanent appointment; for other names use Kalshi NO + Polymarket NO. Polymarket settles on the first announced permanent successor even if they never take office and excludes interim CEOs; Kalshi requires confirmation. Interim or successive appointments and different sources can break coverage.",
+      "reviewed_at": "2026-12-07T23:25:37.808014+00:00"
+    },
+    "KXNEWROLEX-26JAN-NBIE": {
+      "decision": "capped",
+      "ids": [
+        "561593",
+        "561594",
+        "561595",
+        "561596",
+        "561597",
+        "561598",
+        "561599",
+        "561600",
+        "561601",
+        "561602",
+        "561603",
+        "561604",
+        "561605",
+        "561606",
+        "561607",
+        "561608",
+        "561609"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For the same person, opposite YES/NO directions cover an ordinary permanent appointment; for other names use Kalshi NO + Polymarket NO. Polymarket settles on the first announced permanent successor even if they never take office and excludes interim CEOs; Kalshi requires confirmation. Interim or successive appointments and different sources can break coverage.",
+      "reviewed_at": "2026-12-07T23:25:22.116111+00:00"
+    },
+    "KXNEWROLEX-26JAN-SSAN": {
+      "decision": "capped",
+      "ids": [
+        "561593",
+        "561594",
+        "561595",
+        "561596",
+        "561597",
+        "561598",
+        "561599",
+        "561600",
+        "561601",
+        "561602",
+        "561603",
+        "561604",
+        "561605",
+        "561606",
+        "561607",
+        "561608",
+        "561609"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For the same person, opposite YES/NO directions cover an ordinary permanent appointment; for other names use Kalshi NO + Polymarket NO. Polymarket settles on the first announced permanent successor even if they never take office and excludes interim CEOs; Kalshi requires confirmation. Interim or successive appointments and different sources can break coverage.",
+      "reviewed_at": "2026-12-07T23:25:00.343462+00:00"
+    },
+    "KXSUPERBOWLHEADLINE-26-CHA": {
+      "decision": "rejected",
+      "ids": [
+        "555782"
+      ],
+      "notes": "Kalshi requires the person to headline the event while Polymarket only needs them to perform",
+      "reviewed_at": "2026-12-06T00:37:20.631760+00:00"
+    },
+    "KXSUPERBOWLHEADLINE-26-HAR": {
+      "decision": "rejected",
+      "ids": [
+        "555807"
+      ],
+      "notes": "Kalshi requires the person to headline the event while Polymarket only needs them to perform",
+      "reviewed_at": "2026-12-06T00:37:47.927352+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-1": {
+      "decision": "capped",
+      "ids": [
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Capped: Exceptional settlement treatment is not fully specified across venues; numbered Polymarket brackets are interpreted as exact counts. Each selected candidate is a separate alternative: 1 week uses Kalshi NO + Polymarket NO; 2–20+ uses Kalshi YES + Polymarket NO. Exclude 0: Polymarket assigns zero for a non-No. 1 debut, while Kalshi counts the first No. 1 streak. Captured rules may have changed since the benchmark.",
+      "reviewed_at": "2026-12-07T23:05:44.245762+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-4": {
+      "decision": "capped",
+      "ids": [
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Capped: Exceptional settlement treatment is not fully specified across venues; numbered Polymarket brackets are interpreted as exact counts. Each selected candidate is a separate alternative: 1–4 weeks uses Kalshi NO + Polymarket NO; 5–20+ uses Kalshi YES + Polymarket NO. Exclude 0: Polymarket assigns zero for a non-No. 1 debut, while Kalshi counts the first No. 1 streak. Captured rules may have changed since the benchmark.",
+      "reviewed_at": "2026-12-07T23:05:36.715589+00:00"
+    },
+    "KXTOPALBUMRECORDTLOASG-TLOASG-7": {
+      "decision": "capped",
+      "ids": [
+        "575508",
+        "575509",
+        "575510",
+        "575511",
+        "575512",
+        "575513",
+        "575514",
+        "575515",
+        "575516",
+        "575517",
+        "575518",
+        "575519",
+        "575520",
+        "575521",
+        "575522",
+        "575523",
+        "575524",
+        "575525",
+        "575526",
+        "575527"
+      ],
+      "notes": "Capped: Exceptional settlement treatment is not fully specified across venues; numbered Polymarket brackets are interpreted as exact counts. Each selected candidate is a separate alternative: 1–7 weeks uses Kalshi NO + Polymarket NO; 8–20+ uses Kalshi YES + Polymarket NO. Exclude 0: Polymarket assigns zero for a non-No. 1 debut, while Kalshi counts the first No. 1 streak. Captured rules may have changed since the benchmark.",
+      "reviewed_at": "2026-12-07T23:05:28.456377+00:00"
+    },
+    "KXOSCARINTLFILM-25-TSOTSF": {
+      "decision": "capped",
+      "ids": [
+        "524202",
+        "524203",
+        "524204",
+        "524205",
+        "524206"
+      ],
+      "notes": "Capped: Polymarket uses an alphabetical fallback for ties or no winner by June 30, while the supplied Kalshi rules do not specify the same treatment. The same-film pair works both ways; each other film works one way using Kalshi NO + Polymarket NO, assuming a single winner.",
+      "reviewed_at": "2026-12-07T22:49:02.788152+00:00"
+    },
+    "KXOSCARNOMBCASTING-26-ROB": {
+      "decision": "capped",
+      "ids": [
+        "615024"
+      ],
+      "notes": "The Kalshi YES condition is that Robin D. Cook is nominated, while the Polymarket rule resolves YES on Frankenstein being nominated",
+      "reviewed_at": "2026-12-06T00:43:34.127414+00:00"
+    },
+    "KXVOTEPERCENTCUOMO-25NOV04-27": {
+      "decision": "match",
+      "ids": [
+        "589093"
+      ],
+      "notes": "",
+      "reviewed_at": "2026-12-06T00:45:43.142624+00:00"
+    },
+    "KXVOTEPERCENTPIRATES-25OCT04": {
+      "decision": "capped",
+      "ids": [
+        "580918"
+      ],
+      "notes": "Kalshi resolves No if the election is postponed beyond its expiration, while Polymarket allows voting to occur through August 31, 2026",
+      "reviewed_at": "2026-12-06T00:46:09.725767+00:00"
+    },
+    "KXRTSMURFS-30": {
+      "decision": "rejected",
+      "ids": [
+        "551891",
+        "551892",
+        "551893",
+        "551894",
+        "551895",
+        "551896"
+      ],
+      "notes": "Rejected: Polymarket measures the Rotten Tomatoes score on July 18, 2025 at 10:00 a.m. ET; Kalshi measures it on July 21 at 10:00 a.m. ET. The score can change over opening weekend, so the outcomes do not provide guaranteed coverage.",
+      "reviewed_at": "2026-12-07T22:54:24.646180+00:00"
+    },
+    "KXRTSUPERMAN-80": {
+      "decision": "rejected",
+      "ids": [
+        "551885",
+        "551886",
+        "551887",
+        "551888",
+        "551889",
+        "551890"
+      ],
+      "notes": "Rejected: Polymarket measures the Rotten Tomatoes score on July 11, 2025 at 10:00 a.m. ET; Kalshi measures it on July 14 at 10:00 a.m. ET. The score can change over opening weekend, so the outcomes do not provide guaranteed coverage.",
+      "reviewed_at": "2026-12-07T22:54:31.187917+00:00"
+    },
+    "KXMCMETALGEARSOLIDDELTASNAKEEATER-69": {
+      "decision": "capped",
+      "ids": [
+        "570082",
+        "570083",
+        "570084",
+        "570085",
+        "570086"
+      ],
+      "notes": "Capped: Scores are measured seven days after release, at 10:00 AM ET on Kalshi and 11:59 PM ET on Polymarket; changes can break coverage. Polymarket has a non-release fallback not specified in supplied Kalshi rules. Each candidate is a separate alternative: below 70 uses Kalshi NO + Polymarket NO; 70+ uses Kalshi YES + Polymarket NO if scores agree.",
+      "reviewed_at": "2026-12-07T23:21:07.730646+00:00"
+    },
+    "KXMCMETALGEARSOLIDDELTASNAKEEATER-89": {
+      "decision": "capped",
+      "ids": [
+        "570082",
+        "570083",
+        "570084",
+        "570085",
+        "570086"
+      ],
+      "notes": "Capped: Scores are measured seven days after release, at 10:00 AM ET on Kalshi and 11:59 PM ET on Polymarket; changes can break coverage. Polymarket has a non-release fallback not specified in supplied Kalshi rules. Each candidate is a separate alternative: below 90 uses Kalshi NO + Polymarket NO; 90+ works in both opposite directions if scores agree.",
+      "reviewed_at": "2026-12-07T23:20:59.277855+00:00"
+    },
+    "KXFEDCHAIRNOM-29-DMAL": {
+      "decision": "capped",
+      "ids": [
+        "572469",
+        "572470",
+        "572471",
+        "572472",
+        "572473",
+        "572474",
+        "572475",
+        "572476",
+        "572477",
+        "572478",
+        "572479",
+        "572480",
+        "572481",
+        "572482",
+        "572483",
+        "572484",
+        "572485",
+        "572486",
+        "572487",
+        "572488",
+        "572489",
+        "572491"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For David Malpass use Kalshi YES + Polymarket NO; for other named candidates use NO + NO. Kalshi runs until January 20, 2029, while Polymarket ends December 31, 2026; formal-nomination wording and sources also differ.",
+      "reviewed_at": "2026-12-08T02:11:32.550223+00:00"
+    },
+    "KXFEDCHAIRNOM-29-LK": {
+      "decision": "capped",
+      "ids": [
+        "572469",
+        "572470",
+        "572471",
+        "572472",
+        "572473",
+        "572474",
+        "572475",
+        "572476",
+        "572477",
+        "572478",
+        "572479",
+        "572480",
+        "572481",
+        "572482",
+        "572483",
+        "572484",
+        "572485",
+        "572486",
+        "572487",
+        "572488",
+        "572489",
+        "572491"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For Larry Kudlow use Kalshi YES + Polymarket NO; for other named candidates use NO + NO. Kalshi runs until January 20, 2029, while Polymarket ends December 31, 2026; formal-nomination wording and sources also differ.",
+      "reviewed_at": "2026-12-08T02:11:18.283919+00:00"
+    },
+    "KXFEDCHAIRNOM-29-PJEF": {
+      "decision": "capped",
+      "ids": [
+        "572469",
+        "572470",
+        "572471",
+        "572472",
+        "572473",
+        "572474",
+        "572475",
+        "572476",
+        "572477",
+        "572478",
+        "572479",
+        "572480",
+        "572481",
+        "572482",
+        "572483",
+        "572484",
+        "572485",
+        "572486",
+        "572487",
+        "572488",
+        "572489",
+        "572491"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For Philip Jefferson use Kalshi YES + Polymarket NO; for other named candidates use NO + NO. Kalshi runs until January 20, 2029, while Polymarket ends December 31, 2026; formal-nomination wording and sources also differ.",
+      "reviewed_at": "2026-12-08T02:13:41.629849+00:00"
+    },
+    "KXFEDCHAIRNOM-29-SBES": {
+      "decision": "capped",
+      "ids": [
+        "572469",
+        "572470",
+        "572471",
+        "572472",
+        "572473",
+        "572474",
+        "572475",
+        "572476",
+        "572477",
+        "572478",
+        "572479",
+        "572480",
+        "572481",
+        "572482",
+        "572483",
+        "572484",
+        "572485",
+        "572486",
+        "572487",
+        "572488",
+        "572489",
+        "572491"
+      ],
+      "notes": "Capped: Each named candidate is a separate alternative. For Scott Bessent use Kalshi YES + Polymarket NO; for other named candidates use NO + NO. Kalshi runs until January 20, 2029, while Polymarket ends December 31, 2026; formal-nomination wording and sources also differ.",
+      "reviewed_at": "2026-12-08T02:13:26.196802+00:00"
+    },
+    "KXGABBARDCOUNT-25-B53": {
+      "decision": "capped",
+      "ids": [
+        "518104",
+        "518137",
+        "518138",
+        "518139",
+        "518140",
+        "518141",
+        "518142"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. For 53 votes, opposite YES/NO positions cover an ordinary first roll-call vote before August 1; for every other count use Kalshi NO + Polymarket NO. Kalshi requires the vote before August 1, 2025; Polymarket uses the first roll-call vote through December 31, 2025. A later 53-vote result can break Kalshi YES + Polymarket NO. Polymarket specifies no-vote, recess-appointment and alternate-nominee outcomes; Kalshi’s captured rules do not fully specify these cases.",
+      "reviewed_at": "2026-12-08T02:56:04.527103+00:00"
+    },
+    "KXEOCOUNTDAY1-25JAN20-1": {
+      "decision": "match",
+      "ids": [
+        "517888",
+        "517889",
+        "517890",
+        "517891",
+        "517892",
+        "517893",
+        "517894",
+        "517895"
+      ],
+      "notes": "Each selected candidate provides a one-directional hedge, assuming both venues count the same orders: for under 10, use Kalshi NO + Polymarket YES; for each other bracket, use Kalshi NO + Polymarket NO. These are separate alternatives, not a single basket. Kalshi starts at noon on inauguration day; Polymarket counts orders Trump issued as president on January 20, and his term began at noon.",
+      "reviewed_at": "2026-12-07T22:38:15.314468+00:00"
+    },
+    "KXEOCOUNTDAY1-25JAN20-15": {
+      "decision": "match",
+      "ids": [
+        "517888",
+        "517889",
+        "517890",
+        "517891",
+        "517892",
+        "517893",
+        "517894",
+        "517895"
+      ],
+      "notes": "Each selected candidate provides a one-directional hedge, assuming both venues count the same orders: for 15–19, use Kalshi NO + Polymarket YES; for each other bracket, use Kalshi NO + Polymarket NO. These are separate alternatives, not a single basket. Kalshi starts at noon on inauguration day; Polymarket counts orders Trump issued as president on January 20, and his term began at noon.",
+      "reviewed_at": "2026-12-07T22:38:35.900482+00:00"
+    },
+    "KXEOCOUNTDAY1-25JAN20-5": {
+      "decision": "match",
+      "ids": [
+        "517888",
+        "517889",
+        "517890",
+        "517891",
+        "517892",
+        "517893",
+        "517894",
+        "517895"
+      ],
+      "notes": "Each selected candidate provides a one-directional hedge, assuming both venues count the same orders: for under 10, use Kalshi NO + Polymarket YES; for each other bracket, use Kalshi NO + Polymarket NO. These are separate alternatives, not a single basket. Kalshi starts at noon on inauguration day; Polymarket counts orders Trump issued as president on January 20, and his term began at noon.",
+      "reviewed_at": "2026-12-07T22:38:25.518148+00:00"
+    },
+    "KXEOCOUNTDAY1B-25JAN20-17.0": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "Different observation periods prevent any nontrivial subset, superset, or complementary coverage relationship between the Kalshi contract and the supplied Polymarket candidates",
+      "reviewed_at": "2026-12-07T22:04:57.292351+00:00"
+    },
+    "KXEOCOUNTDAY3-25JAN22-5.0": {
+      "decision": "match",
+      "ids": [
+        "519413",
+        "519414",
+        "519415",
+        "519416",
+        "519417"
+      ],
+      "notes": "Each selected candidate provides a one-directional hedge, assuming both venues count the same orders: for 4–6, use Kalshi NO + Polymarket YES; for each other bracket, use Kalshi NO + Polymarket NO. These are separate alternatives, not a single basket. The listed market close times differ, but the displayed rules count orders issued on January 22.",
+      "reviewed_at": "2026-12-07T22:38:46.032203+00:00"
+    },
+    "KXOSCARCOUNTBRUTALIST-1": {
+      "decision": "capped",
+      "ids": [
+        "524015",
+        "524016",
+        "524017",
+        "524018",
+        "524019",
+        "524020"
+      ],
+      "notes": "Capped: Polymarket has a no-winners fallback deadline and alternative sources. The exact-1 pair works in both directions; the other brackets work only in one direction (Kalshi NO + Polymarket NO), assuming the same win count. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:42:26.996718+00:00"
+    },
+    "KXOSCARCOUNTBRUTALIST-2": {
+      "decision": "capped",
+      "ids": [
+        "524015",
+        "524016",
+        "524017",
+        "524018",
+        "524019",
+        "524020"
+      ],
+      "notes": "Capped: Polymarket has a no-winners fallback deadline and alternative sources. The exact-2 pair works in both directions; the other brackets work only in one direction (Kalshi NO + Polymarket NO), assuming the same win count. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:42:35.996021+00:00"
+    },
+    "KXOSCARCOUNTWICKED-8": {
+      "decision": "capped",
+      "ids": [
+        "524022",
+        "524023",
+        "524024",
+        "524025",
+        "524026",
+        "524027"
+      ],
+      "notes": "Capped: Polymarket has a no-winners fallback deadline and alternative sources. Each candidate works in only one direction: for 6+, use Kalshi NO + Polymarket YES; for the other brackets, use Kalshi NO + Polymarket NO, assuming the same win count. Each candidate is a separate alternative.",
+      "reviewed_at": "2026-12-07T22:42:45.314426+00:00"
+    },
+    "KXOSCARWIN-97-NB": {
+      "decision": "capped",
+      "ids": [
+        "524009",
+        "524010",
+        "524011",
+        "524012",
+        "524013",
+        "524063",
+        "524064"
+      ],
+      "notes": "Different tie-breaking and cancellation rules introduce additional settlement considerations. This market only works in 1 direction.",
+      "reviewed_at": "2026-12-07T22:47:48.501860+00:00"
+    },
+    "KXOSCARGUESTS-25-EMUS": {
+      "decision": "capped",
+      "ids": [
+        "525160"
+      ],
+      "notes": "Polymarket explicitly resolves NO if the ceremony is cancelled or postponed beyond March 31, 2025, while Kalshi has no such provision in the supplied rules.",
+      "reviewed_at": "2026-12-07T22:13:39.439021+00:00"
+    },
+    "KXOSCARGUESTS-25-KKAR": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "",
+      "reviewed_at": "2026-12-07T22:14:28.584120+00:00"
+    },
+    "KXOSCARGUESTS-25-KWES": {
+      "decision": "capped",
+      "ids": [
+        "525165"
+      ],
+      "notes": "Polymarket explicitly resolves NO if the ceremony is cancelled or postponed beyond March 31, 2025, while Kalshi has no such provision in the supplied rules.",
+      "reviewed_at": "2026-12-07T22:14:38.740868+00:00"
+    },
+    "KXOSCARGUESTS-25-TSWI": {
+      "decision": "capped",
+      "ids": [
+        "525161"
+      ],
+      "notes": "Polymarket explicitly resolves NO if the ceremony is cancelled or postponed beyond March 31, 2025, while Kalshi has no such provision in the supplied rules.",
+      "reviewed_at": "2026-12-07T22:14:46.965562+00:00"
+    },
+    "KXOSCARINTLFILM-25-TGWTN": {
+      "decision": "capped",
+      "ids": [
+        "524202",
+        "524203",
+        "524204",
+        "524205",
+        "524206"
+      ],
+      "notes": "Capped: Polymarket uses an alphabetical fallback if no winner is declared by June 30, 2025, or in a tie; the supplied Kalshi rules do not specify the same treatment.",
+      "reviewed_at": "2026-12-07T22:47:16.978923+00:00"
+    },
+    "KXOSCARNOMSBANIMATEDF-26-INY": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "",
+      "reviewed_at": "2026-12-07T22:15:22.783100+00:00"
+    },
+    "KXOSCARNOMSBANIMATEDF-26-ZOO": {
+      "decision": "no_match",
+      "ids": [],
+      "notes": "",
+      "reviewed_at": "2026-12-07T22:15:39.952944+00:00"
+    },
+    "KXRTCAPTAINAMERICA-45": {
+      "decision": "capped",
+      "ids": [
+        "520574",
+        "520575",
+        "520576",
+        "520577",
+        "520578"
+      ],
+      "notes": "Polymarket's fallback rule for unavailable data introduces exceptional settlement risk. This contract only works in one direction",
+      "reviewed_at": "2026-12-07T22:24:26.335010+00:00"
+    },
+    "KXRTCAPTAINAMERICA-70": {
+      "decision": "capped",
+      "ids": [
+        "520574",
+        "520575",
+        "520576",
+        "520578"
+      ],
+      "notes": "Polymarket's fallback rule for unavailable data introduces exceptional settlement risk. This contract only works in one direction",
+      "reviewed_at": "2026-12-07T22:24:11.087437+00:00"
+    },
+    "KXRTCAPTAINAMERICA-90": {
+      "decision": "capped",
+      "ids": [
+        "520574",
+        "520575",
+        "520576",
+        "520577",
+        "520578"
+      ],
+      "notes": "Polymarket's fallback rule for unavailable data introduces exceptional settlement risk. This contract only works in one direction",
+      "reviewed_at": "2026-12-07T22:25:57.989421+00:00"
+    },
+    "KXRTCAUGHTSTEALING-50": {
+      "decision": "capped",
+      "ids": [
+        "581727",
+        "581728",
+        "581729",
+        "581730",
+        "581731",
+        "581732"
+      ],
+      "notes": "Polymarket's fallback rule for unavailable data introduces exceptional settlement risk. The contracts only works in one direction",
+      "reviewed_at": "2026-12-07T22:22:33.679868+00:00"
+    },
+    "KXRTCAUGHTSTEALING-72": {
+      "decision": "capped",
+      "ids": [
+        "581727",
+        "581728",
+        "581730",
+        "581731",
+        "581732"
+      ],
+      "notes": "Polymarket's fallback rule for unavailable data introduces exceptional settlement risk. Each selected candidate can form a one-directional hedge: for scores below 65 or 65–69, use Kalshi NO and Polymarket NO; for 75–79, 80–84, or 85 and higher, use Kalshi YES and Polymarket NO. The 70–74 bracket straddles the Kalshi threshold and is excluded. This assumes the same score and settlement time.",
+      "reviewed_at": "2026-12-07T22:33:02.304308+00:00"
+    },
+    "KXCANGREENSEATS-25-1.0": {
+      "decision": "capped",
+      "ids": [
+        "529258",
+        "529259",
+        "529260",
+        "529261",
+        "529262",
+        "529263"
+      ],
+      "notes": "Capped: Each candidate is a separate alternative. For one seat, opposite YES/NO positions cover ordinary outcomes in either direction; for 0, 2, 3, 4 or 5+ seats use Kalshi NO + Polymarket NO. Polymarket resolves 50-50 if election results are unknown by December 31, 2025; the captured Kalshi rules do not specify an equivalent fallback.",
+      "reviewed_at": "2026-12-08T03:25:54.215702+00:00"
+    }
+  }
+}

@@ -1,1 +1,172 @@
-{}
+{
+ "2336d5fb8989e94f": {
+  "status": "approved",
+  "opposite_side_ok": true,
+  "verdict": "identical",
+  "confidence": 0.98,
+  "reasoning": "For a game played to an official result, including overtime, each market settles on which team wins. The Polymarket US YES side is East Carolina, so its NO side corresponds to Coastal Carolina. Thus the same-direction pair maps East Carolina YES to East Carolina YES, and the opposite-direction pair maps Coastal Carolina YES on Kalshi to NO on Polymarket US. Polymarket US specifies $0.50 for a tie while Kalshi is silent, but a completed women's college basketball game including overtime has a winner, so that contingency is outside the stated scope. Differences for postponement, cancellation, suspension, or other nonstandard completion are accepted risks.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES pays if the named team wins the East Carolina–Coastal Carolina women's college basketball game.",
+    "polyus": "YES pays on the winner of the East Carolina (W) vs Coastal Carolina (W) game; YES is labeled Pirates (East Carolina).",
+    "same": "yes",
+    "note": "Both are full-game winner markets. In the opposite-direction pair, Kalshi YES is Coastal Carolina and Polymarket US NO corresponds to Coastal Carolina winning. In the same-direction pair, both YES sides correspond to East Carolina winning."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "For the opposite pair, YES is Coastal Carolina; for the same pair, YES is East Carolina.",
+    "polyus": "YES is East Carolina (Pirates), so NO corresponds to Coastal Carolina.",
+    "same": "yes",
+    "note": "The stated mapping holds for either team winning. An official completed women's college basketball game, including overtime, has a winner; the tie contingency does not create an in-scope outcome."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a tie.",
+    "polyus": "If the game ends in a tie, the market settles to $0.50.",
+    "same": "yes",
+    "note": "This is a contingency difference in the text, but not an outcome of a game played to an official result including overtime: women's college basketball continues through overtime until there is a winner."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Does not expressly mention overtime; says a qualifying postponed game resolves based on the official final result.",
+    "polyus": "Explicitly says overtime is included if played.",
+    "same": "yes",
+    "note": "Under the supplied rule for sports contracts, Kalshi's official final result includes overtime absent text excluding it. No exclusion appears."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "The game winner; no separate period or scoring line is specified.",
+    "polyus": "The winner of the scheduled women's college basketball game; no separate period or scoring line is specified.",
+    "same": "yes",
+    "note": "Both describe the full-game winner."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the game originally scheduled for Dec 2, 2026.",
+    "polyus": "Identifies the game scheduled for Dec 2, 2026 at 6:00 PM ET, as of the listing of the event's first instrument.",
+    "same": "yes",
+    "note": "The scheduled game is the same; no in-scope timing or close difference is stated."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Says a qualifying postponed game resolves based on the official final result.",
+    "polyus": "Says the outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both refer to the official result; the different wording does not indicate a different result source."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but begun within 48 hours of the originally scheduled start, remains open and resolves on the official final result; if cancelled or not started within 48 hours, resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within two days of the original date and time, settles to the last fair market price.",
+    "same": "no",
+    "note": "The window and wording are not identical. This is an accepted risk and does not affect the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Specifies fair-price resolution if cancelled or not started within 48 hours; silent on suspension, shortening, and forfeits.",
+    "polyus": "Includes suspension in its beyond-two-days fair-price clause; silent on shortened games and forfeits, and does not separately specify cancellation.",
+    "same": "no",
+    "note": "These contingencies may be handled differently. They are accepted risks and do not affect the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "No other relevant settlement condition stated.",
+    "polyus": "No other relevant settlement condition stated.",
+    "same": "yes",
+    "note": "Generic affiliation/disclaimer language does not change the in-scope payout."
+   }
+  ],
+  "map_key": "wcbb_full_game_winner",
+  "n_pairs": 238,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "907f5476277896b2": {
+  "status": "approved",
+  "opposite_side_ok": true,
+  "verdict": "identical",
+  "confidence": 0.98,
+  "reasoning": "For every possible official final result of a WCBB game completed through overtime, the winner is the same on both rulebooks. Kalshi settles YES on the named team's win and bases settlement on the official final result; Poly US settles to the winner and expressly includes overtime. Therefore the same-direction pair pays YES on both for an Iona win, and the opposite-direction pair pays Kalshi YES and Poly US NO for a Dartmouth win. Poly US's $0.50 tie rule differs from Kalshi's silent tie treatment, but a basketball game played to an official result does not end tied after overtime, so that hypothetical is outside the verdict's scope. Postponement, cancellation, suspension, and shortening differences are accepted risks under desk policy.",
+  "human_review_question": "No human review is needed for the stated scope. The only payout difference identified is the hypothetical tie treatment, which does not apply to a WCBB game played to an official final result through overtime.",
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if the named team wins the Iona vs Dartmouth women's college basketball game.",
+    "polyus": "The market settles to the winner of the named game; YES is the listed team (Gaels/Iona).",
+    "same": "yes",
+    "note": "Both define the decisive outcome by which team wins."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "For the opposite-direction example, YES pays on Dartmouth winning; for the same-direction example, YES pays on Iona winning.",
+    "polyus": "YES pays on Iona (Gaels) winning; NO is the opposing side.",
+    "same": "yes",
+    "note": "On either decisive result, the code-stated mapping holds: Dartmouth/Kalshi YES corresponds to Poly US NO; Iona/Kalshi YES corresponds to Poly US YES. A tie is not an official final result for a basketball game completed through overtime."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on ties.",
+    "polyus": "If the game ends in a tie, the market settles to $0.50.",
+    "same": "no",
+    "note": "The rules differ for a hypothetical tie, but a WCBB game played to an official result includes overtime and does not end tied. This does not change the verdict within the stated scope."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Resolves based on the official final result; does not expressly mention overtime.",
+    "polyus": "Overtime is included if played.",
+    "same": "yes",
+    "note": "Under the stated standard, an official final result includes overtime unless the rule says otherwise; Kalshi does not exclude it."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "The game winner; no separate period or scoring line is specified.",
+    "polyus": "The winner of the game; no separate period or scoring line is specified.",
+    "same": "yes",
+    "note": "Both are full-game winner markets."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Refers to the Iona vs Dartmouth game originally scheduled for Dec 5, 2026.",
+    "polyus": "Refers to the game scheduled for Dec 5, 2026 at 11:00 AM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "The pair is code-verified as the same scheduled game; no in-scope timing difference is stated."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Resolves based on the official final result.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both refer to the official game result."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed and begun within 48 hours of the originally scheduled start, it remains open and resolves on the official final result; if cancelled or not started within 48 hours, it resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or rescheduled outside 48 hours of the originally scheduled date and time, it settles to the last fair market price.",
+    "same": "no",
+    "note": "Accepted risk: the stated handling is not identical in wording and triggers."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Says a cancelled game or one not started within 48 hours resolves to a fair price; silent on suspension or a shortened game.",
+    "polyus": "Mentions suspension, with a last-fair-price settlement when the resulting date and time is outside the 48-hour window; silent on cancellation and shortening specifically.",
+    "same": "no",
+    "note": "Accepted risk: these contingencies may be handled differently and do not drive the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "Includes a generic disclaimer that Kalshi is not affiliated with or endorsed by the NCAA.",
+    "polyus": "No other payout condition stated.",
+    "same": "yes",
+    "note": "The generic disclaimer does not affect settlement."
+   }
+  ],
+  "map_key": "wcbb_full_game_winner",
+  "n_pairs": 274,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ }
+}

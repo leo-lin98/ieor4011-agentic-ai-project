@@ -76,7 +76,7 @@ class Searcher:
         return True
 
     async def estimate(self, risk, quotes, category, titles, horizon, max_age_days) -> dict:
-        key = search_mod.SearchCache.key(risk['key'], horizon, self.client.name)
+        key = search_mod.risk_key(risk, horizon, self.client.name)   # one call per clause and strike
         if key not in self.inflight:
             async def go():
                 result = await search_mod.estimate(risk, quotes, category, titles, horizon, self.client, self.cache, max_age_days,
@@ -244,6 +244,52 @@ def _open(event: Event, now: int) -> Event | None:
     if not markets:
         return None
     return event if len(markets) == len(event.markets) else _sub(event, markets)
+
+
+TERMS_LABEL = "Contract terms (Kalshi's structured data for this market)"
+
+
+def contract_terms(strike_type, floor_strike, cap_strike, custom_strike) -> str | None:
+    """One line of a Kalshi market's structured strike fields, or None if it has none.
+
+    Kalshi's rule template sometimes drops a symbol: 19 of 20 Fed ">25bps" markets read "a Hike of   25bps" while the
+    market's custom_strike says {"Hike": ">25"}. The reviewer gets these terms so it can read such a rule; it decides."""
+    parts = []
+    try:
+        custom = json.loads(custom_strike) if custom_strike else None
+    except ValueError:
+        custom = None
+    if isinstance(custom, dict):
+        parts += [f'{k} {v}' for k, v in custom.items() if v not in (None, '')]
+    num = lambda x: None if x is None or x != x else (str(int(x)) if x == int(x) else repr(float(x)))   # exact, never rounded
+    lo, hi = num(floor_strike), num(cap_strike)
+    if strike_type and strike_type != 'custom' and (lo or hi):
+        bounds = f'{lo} to {hi}' if lo and hi else (lo or hi)
+        parts.append(f'strike type {strike_type}, strike {bounds}')
+    return '; '.join(parts) or None
+
+
+def with_terms(pairs: Iterable[EventPair], terms: dict[str, str]) -> list[EventPair]:
+    """The pairs with each Kalshi market's contract terms put before its rules, as their own first sentence."""
+    def add(m):
+        t = terms.get(m.market_uid)
+        return m if not t else m.model_copy(update={'rules': f'{TERMS_LABEL}: {t}.\n\n{(m.rules or "").lstrip()}'.rstrip()})
+    return [EventPair(_sub(p.kalshi, [add(m) for m in p.kalshi.markets]), p.polyus, p.rank, p.score) for p in pairs]
+
+
+def kalshi_terms(uids: set[str]) -> dict[str, str]:
+    """market_uid -> contract terms, from the current Kalshi catalog."""
+    from collector.store import read_catalog
+
+    cols = ['market_uid', 'strike_type', 'floor_strike', 'cap_strike', 'custom_strike']
+    cat = read_catalog('KALSHI', cols)
+    if cat is None:
+        return {}
+    out = {}
+    for u, st, lo, hi, cs in zip(*(cat.column(c).to_pylist() for c in cols)):
+        if u in uids and (t := contract_terms(st, lo, hi, cs)):
+            out[u] = t
+    return out
 
 
 def event_pairs(results: Iterable[RetrievalResult | InvalidRecord], per_query: int,

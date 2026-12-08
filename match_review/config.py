@@ -6,7 +6,7 @@ from proposer import config as proposer_config
 from proposer.llm import ReasoningEffortName
 
 REVIEW_VERSION = 'match-review-1'
-PROMPT_VERSION = 'match-review-prompt-4'
+PROMPT_VERSION = 'match-review-prompt-6'
 
 MODEL = proposer_config.MODEL
 REASONING_EFFORT: ReasoningEffortName = 'high'

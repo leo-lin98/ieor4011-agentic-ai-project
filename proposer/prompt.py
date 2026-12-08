@@ -56,11 +56,13 @@ def event_payload(event: Event) -> dict:
     }
 
 
-def build_messages(kalshi_event: Event, polyus_event: Event) -> list[Message]:
+def build_messages(
+    kalshi_event: Event, polyus_event: Event, *, system_prompt: str | None = None,
+) -> list[Message]:
     """Return the system message and a user message holding both events as one JSON document."""
     document = {'kalshi_event': event_payload(kalshi_event), 'polymarket_event': event_payload(polyus_event)}
     return [
-        {'role': 'system', 'content': SYSTEM_PROMPT},
+        {'role': 'system', 'content': SYSTEM_PROMPT if system_prompt is None else system_prompt},
         {'role': 'user', 'content': json.dumps(document, ensure_ascii=False)},
     ]
 

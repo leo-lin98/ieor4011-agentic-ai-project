@@ -1,4 +1,5 @@
 .venv/
+.langfuse/
 .env
 # Collector snapshots, logs, and generated embeddings stay local.
 data/*

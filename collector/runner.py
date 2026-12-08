@@ -57,6 +57,28 @@ def rss_mb():
         return ru // (1_000_000 if sys.platform == "darwin" else 1_000)
 
 
+def release_memory():
+    """Hand freed memory back to the OS after a tick. Each pricing tick builds ~220k row dicts and 50k-row Arrow
+    tables; the hourly catalog refresh streams the whole 280 MB catalog through Arrow. Neither allocator returns
+    that memory on its own: the collector sat at 3.9 GB RSS for a 0.7 GB working set on 2026-12-05 and starved the
+    nonsports pipeline (needs 3 GB free) every day. Arrow's pool is told to release, Python's heap is collected and
+    glibc is asked to trim. ARROW_DEFAULT_MEMORY_POOL=system (collector/__init__.py) and MALLOC_ARENA_MAX=2 in the
+    start command make the trim effective."""
+    import ctypes
+    import gc
+
+    import pyarrow as pa
+    gc.collect()
+    try:
+        pa.default_memory_pool().release_unused()
+    except Exception:  # noqa: BLE001  (older pyarrow)
+        pass
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):   # not glibc (macOS)
+        pass
+
+
 def next_boundary(interval_s):
     ms = now_ms()
     step = int(interval_s * 1000)
@@ -244,6 +266,7 @@ class Collector:
         cat.update(events=n_events, requests=self.p.requests - req0, seconds=round(time.monotonic() - t0, 1))
         log.info("polyus catalog: %s stale_flags=%d", cat, stale)
         await self.rebuild_profiles()
+        await asyncio.to_thread(release_memory)
         return cat
 
     async def rebuild_profiles(self):
@@ -269,6 +292,7 @@ class Collector:
                      tick_ts, r["platform"], r["open_markets"], r["open_events"], r["rows_written"],
                      r["sweep_requests"], r["sweep_throttles"], r["sweep_seconds"], r["sweep_mb"], rss_mb())
             out.append(r)
+        await asyncio.to_thread(release_memory)
         return out
 
     # ------------------------------------------------------------ order books (flagged markets)

@@ -1,1 +1,172 @@
-{}
+{
+ "52ecd4bdbde9f07f": {
+  "status": "approved",
+  "opposite_side_ok": true,
+  "verdict": "identical",
+  "confidence": 0.99,
+  "reasoning": "For a game played to an official result, both contracts settle on the winning team, and overtime is included. In same-direction pairs, Harvard YES matches Poly US YES. In opposite-direction pairs, New Hampshire YES matches Poly US NO. CBB overtime produces a winner, so Poly US's tie-price clause has no in-scope tied-final outcome to conflict with Kalshi's rules. Differences or omissions about postponement, cancellation, suspension, or other disrupted-game handling are accepted risks and do not affect the verdict.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if the named team (Harvard or New Hampshire, depending on the contract) wins the Harvard–New Hampshire men's college basketball game.",
+    "polyus": "The market settles to the winner of the Harvard–New Hampshire men's college basketball game; YES is Crimson (Harvard), so NO corresponds to New Hampshire.",
+    "same": "yes",
+    "note": "Both contracts pay on the winning team. In the opposite-direction example, Kalshi YES on New Hampshire corresponds to Poly US NO; in the same-direction example, Harvard YES corresponds to Poly US YES."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "For the opposite pair, YES is New Hampshire; for the same pair, YES is Harvard.",
+    "polyus": "YES is Crimson (Harvard); NO is the other team, New Hampshire.",
+    "same": "yes",
+    "note": "The stated same and opposite mappings hold for either team winning. A tied final is not an outcome of a completed CBB game with overtime included."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a tie.",
+    "polyus": "If the game ends in a tie, the market settles to $0.50.",
+    "same": "yes",
+    "note": "A CBB game played to an official final result cannot end tied: overtime determines a winner. Thus the Poly US tie provision does not create an in-scope differing payout."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "For a qualifying postponed game, resolves based on the official final result; it does not separately mention overtime.",
+    "polyus": "Explicitly says overtime is included if played.",
+    "same": "yes",
+    "note": "The desk's rule treats an official final sports result as including overtime unless the rules say otherwise. Kalshi has no contrary exclusion."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "The game result; no separate period or scoring statistic is specified.",
+    "polyus": "The winner of the game; no separate period or scoring statistic is specified.",
+    "same": "yes",
+    "note": "Both are full-game winner markets."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the game originally scheduled for Dec 2, 2026; no scheduled time is stated in the rules.",
+    "polyus": "Identifies the game scheduled for Dec 2, 2026 at 6:00 PM ET, using the first instrument's listing.",
+    "same": "yes",
+    "note": "The code-verified pair is the same scheduled game; the rules identify the same date, with Poly US providing the more specific time."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Resolves based on the official final result.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both refer to the official game result."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed but beginning within 48 hours of the originally scheduled start, remains open and resolves on the official final result. If cancelled or not started within 48 hours, resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within two days of the originally scheduled date and time, settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk only. The rules express the window differently (48 hours from the start versus within two days of the scheduled date and time), and the platform-specific fallback may differ. This does not affect the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Says a cancelled game or one not started within 48 hours resolves to a fair price; silent on suspension, shortening, and forfeits.",
+    "polyus": "Says a suspended game settles to the last fair market price if rescheduled outside the two-day window; silent on cancellation, shortening, and forfeits specifically.",
+    "same": "no",
+    "note": "Accepted risk only. The rules do not specify identical handling for these contingencies. This does not affect the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "Includes a general non-affiliation disclaimer concerning the NCAA.",
+    "polyus": "No other payout condition relevant to a game played to an official result.",
+    "same": "yes",
+    "note": "The disclaimer does not change settlement."
+   }
+  ],
+  "map_key": "cbb_full_game_winner",
+  "n_pairs": 206,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ },
+ "635e2301299058cc": {
+  "status": "approved",
+  "opposite_side_ok": true,
+  "verdict": "identical",
+  "confidence": 0.98,
+  "reasoning": "For a played men's college basketball game settled to an official final result, overtime is included. Each market pays YES on its named team's win. Thus the Providence pair is same-direction, while Rhode Island YES corresponds to Providence NO in the opposite-direction pair. The Polymarket US tie clause differs textually from Kalshi's silence, but a game played through overtime to an official result cannot end tied, so that clause does not create an in-scope payout mismatch. Postponement, cancellation, suspension, and shortening differences are accepted risks under desk policy.",
+  "human_review_question": null,
+  "checklist": [
+   {
+    "dimension": "outcome_definition",
+    "kalshi": "YES if the named team wins the men's college basketball game.",
+    "polyus": "The market settles to the game's winner; YES is Friars (Providence).",
+    "same": "yes",
+    "note": "The named teams match: Kalshi's Providence YES corresponds to Polymarket US YES; Kalshi's Rhode Island YES corresponds to Polymarket US NO."
+   },
+   {
+    "dimension": "direction_mapping",
+    "kalshi": "Providence market: YES if Providence wins. Rhode Island market: YES if Rhode Island wins.",
+    "polyus": "YES is Friars (Providence); NO is the other side of the winner market.",
+    "same": "yes",
+    "note": "For the same-direction pair, YES aligns with YES. For the opposite-direction pair, Rhode Island YES aligns with Providence NO in every decisive official result."
+   },
+   {
+    "dimension": "tie_or_draw",
+    "kalshi": "Silent on a tie.",
+    "polyus": "If the game ends in a tie, the market settles to $0.50.",
+    "same": "no",
+    "note": "The written tie treatments differ. However, a men's college basketball game played to an official result, including overtime, does not end tied; the tie clause therefore does not create an in-scope differing outcome."
+   },
+   {
+    "dimension": "overtime_and_game_completion",
+    "kalshi": "Says the market resolves based on the official final result if the game begins within the stated window; does not expressly mention overtime.",
+    "polyus": "Explicitly says overtime is included if played.",
+    "same": "yes",
+    "note": "An official final basketball result includes overtime, and Kalshi does not state an exception."
+   },
+   {
+    "dimension": "period_and_scoring",
+    "kalshi": "Full-game winner; no scoring line or separate period specified.",
+    "polyus": "Winner of the scheduled basketball game; no scoring line or separate period specified.",
+    "same": "yes",
+    "note": "Both are full-game winner markets, not a points or period-specific market."
+   },
+   {
+    "dimension": "timing_and_close",
+    "kalshi": "Identifies the game originally scheduled for Dec. 5, 2026; gives no specific start time.",
+    "polyus": "Identifies the game scheduled for Dec. 5, 2026 at 12:00 PM ET, as of the first instrument listing.",
+    "same": "yes",
+    "note": "The supplied pair data confirms these refer to the same scheduled game; no in-scope timing difference is stated."
+   },
+   {
+    "dimension": "resolution_source",
+    "kalshi": "Resolves based on the official final result.",
+    "polyus": "Outcome is sourced from the relevant governing body.",
+    "same": "yes",
+    "note": "Both point to the official game result."
+   },
+   {
+    "dimension": "postponement_or_rescheduling",
+    "kalshi": "If postponed and begun within 48 hours of the originally scheduled start, remains open and resolves on the official final result; if cancelled or not started within 48 hours, resolves to a fair price.",
+    "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time outside 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+    "same": "unsure",
+    "note": "Accepted risk: the wording and treatment are not fully identical, and Polymarket US does not specify the inside-48-hour treatment in this clause. This does not affect the verdict."
+   },
+   {
+    "dimension": "cancellation_suspension_shortened",
+    "kalshi": "Specifies fair-price resolution if cancelled or not started within 48 hours; silent on suspension or shortening.",
+    "polyus": "Specifies last-fair-market-price settlement for suspension or other rescheduling outside 48 hours; silent on a separate shortened-game rule.",
+    "same": "unsure",
+    "note": "Accepted risk: these contingencies may be treated differently under the platforms' rules and do not affect the verdict."
+   },
+   {
+    "dimension": "other",
+    "kalshi": "Includes a disclaimer that Kalshi is not affiliated with or endorsed by the NCAA.",
+    "polyus": "No comparable disclaimer in the supplied rule text.",
+    "same": "yes",
+    "note": "The disclaimer does not change settlement."
+   }
+  ],
+  "map_key": "cbb_full_game_winner",
+  "n_pairs": 286,
+  "reviewed_by": "llm:gpt-6-luna",
+  "prompt_version": "2026-11-25.4+sports.1",
+  "date": "2026-12-03"
+ }
+}

@@ -37,12 +37,17 @@ from collector import flags as F
 from collector.config import DATA
 from collector.store import read_catalog
 from collector.util import now_ms
+from nonsports import human as HUMAN
 
 SRC = NONSPORTS_SRC + "tier"
 RUNS = DATA / "non_sports_runs"
 REVIEWED_SOURCE = "rules_review_outcome_verifier"       # verification.outcome.SOURCE (not imported: that module pulls the judge)
 ACTIVE_STATUSES = ("eligible", "eligible_capped")
 MODES = ("strict", "accepted-risk")
+# An edge above this many cents per contract on a non-sports pair is more likely a rule difference the market prices
+# (Panama "above 200" vs "at least 200" at 9 cents, Fed ">25bps" vs "25bps" at 15 cents) than free money: the
+# trader skips it and logs it (arb/paper.py, edge_suspicious).
+MAX_EDGE_C = 5
 MAX_DAYS = 30
 DAY_MS = 86_400_000
 SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "max_risk", "decided_by",
@@ -143,25 +148,42 @@ def qualify(row, review, k, p, now, max_days, mode="strict"):
     return None
 
 
-def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict"):
-    """{pair_id: flag row} to activate, and Counter of reasons for the pairs left out."""
+def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict", human=None):
+    """{pair_id: flag row} to activate, and Counter of reasons for the pairs left out.
+
+    human: {pair_id: decision} (nonsports.human); a person's decision overrides the reviewer's while both venues'
+    rules are the ones they read. Closed and far-off pairs stay out either way."""
+    human = HUMAN.latest() if human is None else human
     k_info = catalog_info("KALSHI", {r["kalshi_market_uid"] for r in rows})
     p_info = catalog_info("POLYUS", {r["polyus_market_uid"] for r in rows})
     wanted, skipped = {}, Counter()
     for r in rows:
         k, p = k_info.get(r["kalshi_market_uid"]), p_info.get(r["polyus_market_uid"])
-        why = qualify(r, reviews.get(r["pair_id"], {}), k, p, now, max_days, mode)
+        h = human.get(r["pair_id"])
+        if h and not HUMAN.applies(h, r.get("kalshi_rules_hash"), r.get("polyus_rules_hash")):
+            skipped["human_decision_stale"] += 1   # a venue changed its rules since: the reviewer decides again
+            h = None
+        if h and h["decision"] == "reject":
+            skipped["human_rejected"] += 1
+            continue
+        if h:
+            r = {**r, "rules_review_status": "eligible" if h["decision"] == "approve" else "eligible_capped"}
+        why = qualify(r, reviews.get(r["pair_id"], {}), k, p, now, max_days, "strict" if h else mode)
         if why:
             skipped[why] += 1
             continue
         rev = reviews.get(r["pair_id"], {})
         cap = rev.get("size_cap")
         risk = rev.get("max_risk")                 # match review, edge-aware: arb/paper.py needs edge per contract > risk
+        if h:
+            cap, risk = (None, None) if h["decision"] == "approve" else (cap or HUMAN.DEFAULT_CAP, risk)
         category = (k or {}).get("category") or (p or {}).get("category") or rev.get("category") or "?"
         accepted = sorted({f.get("check") for f in rev.get("findings") or [] if f.get("tier") == "Material"}) if mode != "strict" else []
         note = (f"nonsports {str(category).lower().replace(' ', '_')} tier={r.get('judge_verdict')} elig={r['rules_review_status']}"
-                + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" mode={mode} run={Path(run).name}"
+                + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" max_edge={MAX_EDGE_C}"
+                + f" mode={mode} run={Path(run).name}"
                 + (f" accepted_risk={','.join(accepted)}" if accepted else "")
+                + (f" human={h['decision']} by={'_'.join(h['reviewer'].split())}" if h else "")
                 + f" | {((k or {}).get('title') or '')[:80]} <> {((p or {}).get('title') or '')[:80]}")
         wanted[r["pair_id"]] = {
             "pair_id": r["pair_id"], "kalshi_market_uid": r["kalshi_market_uid"], "polyus_market_uid": r["polyus_market_uid"],
@@ -169,7 +191,7 @@ def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict"):
             "proposer_explanation": r.get("proposer_explanation"),
             "judge_verdict": r.get("judge_verdict"), "numeric_checks_passed": r.get("numeric_checks_passed"),
             "rules_review_status": r["rules_review_status"],
-            "human_review_status": "human" if rev.get("decided_by") == "human" else None,
+            "human_review_status": "human" if h or rev.get("decided_by") == "human" else None,
             "kalshi_rules_hash": r.get("kalshi_rules_hash"), "polyus_rules_hash": r.get("polyus_rules_hash"),
             "flagged_ts": now, "updated_ts": now, "is_active": True, "source": SRC, "note": note,
         }
@@ -195,7 +217,8 @@ def run(run_dir=None, max_days=MAX_DAYS, write=True, mode="strict"):
             skipped["owned_by_other_source"] += 1      # a manual / sports flag on the same pair wins
         elif not prev.get("is_active") or prev.get("kalshi_rules_hash") != row["kalshi_rules_hash"] \
                 or prev.get("polyus_rules_hash") != row["polyus_rules_hash"] or prev.get("judge_verdict") != row["judge_verdict"] \
-                or prev.get("rules_review_status") != row["rules_review_status"]:
+                or prev.get("rules_review_status") != row["rules_review_status"] or prev.get("note") != row["note"] \
+                or prev.get("human_review_status") != row["human_review_status"]:      # the note carries cap, risk, max_edge, human
             row["flagged_ts"] = prev.get("flagged_ts") or now
             by_id[pid] = row
             updated += 1
