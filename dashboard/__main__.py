@@ -4,13 +4,20 @@ import json
 import shutil
 import threading
 import webbrowser
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import openai
 from arb.lane import LANES, MODELS
+from judge.core import openai_client
+from proposer.llm import InvalidResponseError
 
 from . import nonsports as NS
+from .analyst import config as analyst_config
+from .analyst.agent import OpenAIAnalystModel, investigate
+from .analyst.trace import langfuse_client
 from .data import Store, records
 from .pipeline import PipelineRuns
 
@@ -22,7 +29,8 @@ PAIR_COLS = ["pair_id", "source", "league", "map_key", "direction", "status", "e
              "match_key", "template_pair_id"]
 
 
-def make_handler(store: Store, runs: PipelineRuns):
+def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict], dict] | None = None):
+    """analyst: None serves every route but /api/analyst (tests that only need the data routes)."""
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
             pass
@@ -148,14 +156,38 @@ def make_handler(store: Store, runs: PipelineRuns):
                     return
             self._json({"error": "not found"}, 404)
 
+        def _ask_analyst(self):
+            if analyst is None:
+                return self._json({"error": "The analyst is not configured on this server."}, 503)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096:
+                    raise ValueError("Expected a request body of at most 4096 bytes.")
+                body = json.loads(self.rfile.read(size))
+                if not (isinstance(body, dict) and isinstance(body.get("question"), str) and body["question"]
+                        and isinstance(body.get("view"), dict)):
+                    raise ValueError('Expected {"question": a non-empty string, "view": an object}.')
+            except (ValueError, UnicodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            try:
+                return self._json(analyst(body["question"], body["view"]))
+            except (InvalidResponseError, openai.APIError) as error:
+                return self._json({"error": str(error)}, 502)
+            except SystemExit as error:  # openai_client() without a key
+                return self._json({"error": str(error)}, 503)
+            except Exception as error:  # the drawer always gets a JSON error (O10)
+                return self._json({"error": f"{type(error).__name__}: {error}"}, 500)
+
         def do_POST(self):
             path = urlparse(self.path).path
-            if path not in ("/api/non-sports", "/api/nonsports/human"):
+            if path not in ("/api/non-sports", "/api/nonsports/human", "/api/analyst"):
                 return self._json({"error": "not found"}, 404)
             if not self._local_request():
                 return self._json({"error": "Use the local dashboard."}, 403)
             if self.headers.get_content_type() != "application/json":
                 return self._json({"error": "Expected application/json."}, 415)
+            if path == "/api/analyst":
+                return self._ask_analyst()
             if path == "/api/nonsports/human":        # a person's approve / reject on a pair (nonsports/human.py)
                 try:
                     size = int(self.headers.get("Content-Length", "0"))
@@ -184,6 +216,19 @@ def make_handler(store: Store, runs: PipelineRuns):
     return H
 
 
+def _analyst(store: Store):
+    """analyst(question, view) for the handler; the OpenAI client is built per call so startup needs no key.
+    Langfuse is built once here: without its keys it warns at startup and the analyst runs untraced."""
+    langfuse = langfuse_client()
+
+    def analyst(question: str, view: dict) -> dict:
+        client = openai_client().with_options(timeout=analyst_config.API_TIMEOUT_S)
+        model = OpenAIAnalystModel(client, analyst_config.MODEL, analyst_config.REASONING_EFFORT,
+                                   analyst_config.MAX_OUTPUT_TOKENS, langfuse)
+        return investigate(question, view, model, store, analyst_config.MAX_TOOL_CALLS, langfuse)
+    return analyst
+
+
 def main():
     ap = argparse.ArgumentParser(prog="dashboard")
     ap.add_argument("--port", type=int, default=8787)
@@ -194,7 +239,7 @@ def main():
     m = store.markets
     print(f"  markets: Kalshi {int((m.platform == 'KALSHI').sum()):,}  Polymarket US {int((m.platform == 'POLYUS').sum()):,}"
           f"   candidate pairs: {len(store.pairs):,}")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(store, PipelineRuns()))
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(store, PipelineRuns(), _analyst(store)))
     url = f"http://127.0.0.1:{srv.server_port}/"
     print(f"dashboard at {url}  (Ctrl+C to stop)", flush=True)
     if not a.no_browser:

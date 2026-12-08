@@ -1,0 +1,218 @@
+"""Analyst tools (T3a): TOOL_SPECS, run_tool dispatch over a frozen paper sample, seen_ids.
+
+The sample (tests/fixtures/analyst_paper, 4 edge pairs, 2 traded) is a snapshot of data/paper from 2026-12-04; the live
+data/paper files change with every box commit, so tests must not read them. Store() cannot be built on the sample (no
+market catalog), so tools get a small stub with the same shapes."""
+import json
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+import arb.lane
+
+SAMPLE = Path(__file__).resolve().parent / "fixtures" / "analyst_paper"
+TOOLS = {"paper_trades", "trade_breakdown", "edges", "vanished", "metrics", "pair_detail", "pairs", "funnel"}
+NOTE = "rules no longer in catalog"
+
+
+def _read(name):
+    return [json.loads(line) for line in (SAMPLE / name).read_text().splitlines() if line.strip()]
+
+
+@pytest.fixture(autouse=True)
+def _sports_on_sample(monkeypatch):
+    """Pin the sports lane to the committed sample even if IEOR_COLLECTOR_DATA_DIR is set."""
+    monkeypatch.setitem(arb.lane.LANES["sports"], "paper", SAMPLE)
+
+
+class StubStore:
+    """What the tools need from dashboard.data.Store: pairs/templates frames, pair_detail, filter_pairs."""
+
+    def __init__(self, pairs, templates, details):
+        self.pairs, self.templates, self._details = pairs, templates, details
+
+    def pair_detail(self, pair_id):
+        return self._details.get(pair_id)
+
+    def filter_pairs(self, source=None, league=None, direction=None, status=None, map_key=None, q=None):
+        return self.pairs if status is None else self.pairs[self.pairs.status == status]
+
+
+def _empty_store():
+    return StubStore(pd.DataFrame(columns=["pair_id", "template_pair_id", "status"]),
+                     pd.DataFrame(columns=["template_pair_id", "verdict"]), {})
+
+
+def _find(obj, key):
+    """Every value under `key` anywhere in a nested dict/list."""
+    if isinstance(obj, dict):
+        return [v for k, v in obj.items() if k == key] + [x for v in obj.values() for x in _find(v, key)]
+    if isinstance(obj, list):
+        return [x for v in obj for x in _find(v, key)]
+    return []
+
+
+def test_tool_specs_are_the_eight_strict_tools():
+    from dashboard.analyst.tools import TOOL_SPECS
+    assert {s["name"] for s in TOOL_SPECS} == TOOLS and len(TOOL_SPECS) == 8
+    for s in TOOL_SPECS:
+        p = s["parameters"]
+        assert s["type"] == "function" and s["strict"] is True, s["name"]
+        assert p["additionalProperties"] is False, s["name"]
+        assert set(p["required"]) == set(p["properties"]) and "lane" in p["properties"], s["name"]
+
+
+def test_trade_breakdown_returns_the_sample_trades_numbers():
+    from dashboard.analyst.tools import run_tool
+    t = _read("trades.jsonl")[0]
+    b = run_tool("trade_breakdown", {"lane": "sports", "trade_id": t["trade_id"]}, _empty_store())
+    assert b["trade_id"] == t["trade_id"] and b["pair_id"] == t["pair_id"]
+    assert b["edge_c"] == t["edge_c"] and b["expected_pnl"] == t["locked_pnl"]
+    assert b["fees"] == pytest.approx(t["fee_k"] + t["fee_p"]) and b["rebate_expected"] == t["rebate_expected"]
+    assert b["settled_pnl"] == t["settled_pnl"] and b["gap"] == pytest.approx(t["settled_pnl"] - t["locked_pnl"])
+    assert b["skew_ms"] == t["skew_ms"] and b["confirm_latency_ms"] == t["confirm_latency_ms"]
+    missing = run_tool("trade_breakdown", {"lane": "sports", "trade_id": "no-such-trade"}, _empty_store())
+    assert set(missing) == {"error"} and missing["error"]
+
+
+def test_row_tools_cap_rows_and_report_total(monkeypatch):
+    import dashboard.analyst.config as config
+    import dashboard.analyst.tools as tools
+    monkeypatch.setattr(config, "MAX_TOOL_ROWS", 3)
+    monkeypatch.setattr(tools, "MAX_TOOL_ROWS", 3, raising=False)
+    trades = tools.run_tool("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, _empty_store())
+    edges = tools.run_tool("edges", {"lane": "sports", "pair_id": None, "start_ms": None, "end_ms": None},
+                           _empty_store())
+    assert len(trades["rows"]) == 3 and trades["total"] == len(_read("trades.jsonl"))
+    assert len(edges["rows"]) == 3 and edges["total"] == len(_read("edges.jsonl"))
+
+
+def test_vanished_by_stage_matches_manual_count():
+    from dashboard.analyst.tools import run_tool
+    v = run_tool("vanished", {"lane": "sports", "pair_id": None}, _empty_store())
+    assert v["by_stage"] == dict(Counter(r["stage"] for r in _read("vanished.jsonl")))
+
+
+def test_metrics_tool_matches_metrics_compute():
+    from dashboard import metrics
+    from dashboard.analyst.tools import run_tool
+    m = run_tool("metrics", {"lane": "sports"}, _empty_store())
+    want = metrics.compute(lane="sports")["totals"]
+    for k in ("trades", "locked_pnl", "settled_pnl", "fees", "fee_drag", "roi_turnover", "reconciliation_gap"):
+        assert m["totals"][k] == want[k], k
+
+
+def test_pair_detail_notes_a_side_missing_from_catalog():
+    from dashboard.analyst.tools import run_tool
+    pid = "KALSHI:K-1__POLYUS:9"
+    store = StubStore(pd.DataFrame({"pair_id": [pid], "template_pair_id": ["t1"], "status": ["enabled"]}),
+                      pd.DataFrame({"template_pair_id": ["t1"], "verdict": ["approved"]}),
+                      {pid: {"pair_id": pid, "kalshi_market_uid": "KALSHI:K-1", "polyus_market_uid": "POLYUS:9",
+                             "kalshi": {"market": "Team A wins", "rules": "Resolves YES if Team A wins."},
+                             "polyus": None}})
+    d = run_tool("pair_detail", {"lane": "sports", "pair_id": pid, "run": None}, store)
+    assert [s["rules"] for s in _find(d, "polyus")] == [NOTE]
+    assert [s["rules"] for s in _find(d, "kalshi")] == ["Resolves YES if Team A wins."]
+    missing = run_tool("pair_detail", {"lane": "sports", "pair_id": "KALSHI:X__POLYUS:0", "run": None}, store)
+    assert set(missing) == {"error"} and missing["error"]
+
+
+def test_funnel_sports_counts_each_stage(monkeypatch):
+    import dashboard.analyst.tools as tools
+    edge_ids = sorted({r["pair_id"] for r in _read("edges.jsonl")})          # 4 pairs in the sample
+    cand = edge_ids + ["KALSHI:EXTRA-1__POLYUS:1", "KALSHI:EXTRA-2__POLYUS:2"]
+    tpl = ["ta", "ta", "tb", "tc", "tc", "td"]
+    store = StubStore(pd.DataFrame({"pair_id": cand, "template_pair_id": tpl, "status": ["enabled"] * 6}),
+                      pd.DataFrame({"template_pair_id": ["ta", "tb", "tc", "td"],
+                                    "verdict": ["approved", "not_judged", "rejected", "not_judged"]}), {})
+    flags = [{"pair_id": cand[0], "source": "manual"}, {"pair_id": cand[2], "source": "candidates:x"},
+             {"pair_id": cand[3], "source": "manual"}]
+    fake = lambda lane: flags if lane == "sports" else []  # noqa: E731
+    monkeypatch.setattr(arb.lane, "active_flags", fake)
+    monkeypatch.setattr(tools, "active_flags", fake, raising=False)
+    f = tools.run_tool("funnel", {"lane": "sports", "run": None}, store)
+    stages = next(v for v in f.values() if isinstance(v, list))   # run_tool returns a dict; key name not fixed
+    assert [(s["stage"], s["pairs"]) for s in stages] == [
+        ("candidates", 6), ("judge", 4), ("flags", 3), ("edges", len(edge_ids)),
+        ("trades", len({r["pair_id"] for r in _read("trades.jsonl")}))]
+
+
+def test_unknown_tool_raises():
+    from dashboard.analyst.tools import UnknownToolError, run_tool
+    with pytest.raises(UnknownToolError):
+        run_tool("drop_tables", {"lane": "sports"}, _empty_store())
+
+
+def test_seen_ids_walks_nested_dicts_and_lists():
+    from dashboard.analyst.tools import seen_ids
+    result = {"pair_id": "p0", "rows": [{"trade_id": "t1", "legs": [{"pair_id": "p2"}]}, {"x": {"run": "r1"}}],
+              "nested": {"deep": [[{"run": "r2", "trade_id": None}]]}, "note": "p9"}
+    assert seen_ids(result) == (frozenset({"p0", "t1", "p2"}), frozenset({"r1", "r2"}))
+
+
+def test_nonsports_lane_and_pairs_tools(monkeypatch):
+    """Developer test (T3a implementor): nonsports paths via dashboard.nonsports, and the sports pairs tool."""
+    import dashboard.analyst.tools as tools
+    rows = [{"pair_id": "KALSHI:A__POLYUS:1", "tier": "Equivalent", "status": "eligible"},
+            {"pair_id": "KALSHI:B__POLYUS:2", "tier": None, "status": None}]
+    monkeypatch.setattr(tools, "latest_run", lambda: Path("run-1"))
+    monkeypatch.setattr(tools.nonsports, "pairs",
+                        lambda run: {"run": "run-1", "rows": rows} if run in (None, "run-1") else {"run": None, "rows": []})
+    monkeypatch.setattr(tools.nonsports, "review", lambda run, pid: {"pair_id": pid, "run": run, "kalshi_rules": "",
+                        "polyus_rules": "Resolves YES if A."} if (run, pid) == ("run-1", rows[0]["pair_id"]) else None)
+    monkeypatch.setattr(tools, "active_flags", lambda lane: [{"pair_id": rows[0]["pair_id"]}] if lane == "nonsports" else [])
+    p = tools.run_tool("pairs", {"lane": "nonsports", "run": None, "status": "eligible"}, _empty_store())
+    assert (p["run"], p["total"], [r["pair_id"] for r in p["rows"]]) == ("run-1", 1, [rows[0]["pair_id"]])
+    assert set(tools.run_tool("pairs", {"lane": "nonsports", "run": "nope", "status": None}, _empty_store())) == {"error"}
+    d = tools.run_tool("pair_detail", {"lane": "nonsports", "pair_id": rows[0]["pair_id"], "run": None}, _empty_store())
+    assert (d["kalshi_rules"], d["polyus_rules"]) == (NOTE, "Resolves YES if A.")
+    assert set(tools.run_tool("pair_detail", {"lane": "nonsports", "pair_id": "x", "run": None}, _empty_store())) == {"error"}
+    f = tools.run_tool("funnel", {"lane": "nonsports", "run": None}, _empty_store())
+    assert [s["pairs"] for s in f["stages"]][:3] == [2, 1, 1]
+    store = StubStore(pd.DataFrame({"pair_id": ["p1", "p2"], "template_pair_id": ["t", "t"], "status": ["enabled", "off"]}),
+                      pd.DataFrame(columns=["template_pair_id", "verdict"]), {})
+    s = tools.run_tool("pairs", {"lane": "sports", "run": None, "status": "enabled"}, store)
+    assert (s["total"], s["rows"]) == (1, [{"pair_id": "p1", "template_pair_id": "t", "status": "enabled"}])
+
+
+def test_row_tools_are_newest_first():
+    """Developer test (T3a correction B1): row tools match the Paper tab (Store.paper), newest line first."""
+    from dashboard.analyst.tools import run_tool
+    t = run_tool("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, _empty_store())
+    e = run_tool("edges", {"lane": "sports", "pair_id": None, "start_ms": None, "end_ms": None}, _empty_store())
+    v = run_tool("vanished", {"lane": "sports", "pair_id": None}, _empty_store())
+    assert t["rows"][0] == _read("trades.jsonl")[-1]
+    assert e["rows"][0] == _read("edges.jsonl")[-1]
+    assert v["rows"][0] == _read("vanished.jsonl")[-1]
+
+
+def test_paper_trades_filters_and_metrics_drops_growing_lists():
+    """Developer test (T3a correction B2): pair_id/status filters vs a manual filter; metrics omits per-trade lists."""
+    from dashboard.analyst.tools import run_tool
+    sample = _read("trades.jsonl")[::-1]
+    pid = sample[0]["pair_id"]
+
+    def call(pair_id, status):
+        return run_tool("paper_trades", {"lane": "sports", "pair_id": pair_id, "status": status}, _empty_store())
+
+    want = [t for t in sample if t["pair_id"] == pid and t["status"] == "settled"]
+    assert 0 < len(want) < len(sample) and call(pid, "settled")["rows"] == want
+    assert call(None, "open")["total"] == len([t for t in sample if t["status"] == "open"])
+    assert not {"series", "trades_small"} & set(run_tool("metrics", {"lane": "sports"}, _empty_store()))
+
+
+def test_sports_tools_survive_column_less_frames(monkeypatch):
+    """Developer test (final fix F1): load_pairs/load_templates return pd.DataFrame() with no candidate data."""
+    from dashboard.analyst.tools import run_tool
+    from dashboard.data import Store
+
+    class ColumnLess(StubStore):
+        pair_detail = Store.pair_detail
+
+    store = ColumnLess(pd.DataFrame(), pd.DataFrame(), {})
+    f = run_tool("funnel", {"lane": "sports", "run": None}, store)
+    assert [s["pairs"] for s in f["stages"]][:2] == [0, 0]
+    assert run_tool("pairs", {"lane": "sports", "run": None, "status": None}, store)["rows"] == []
+    assert set(run_tool("pair_detail", {"lane": "sports", "pair_id": "x", "run": None}, store)) == {"error"}

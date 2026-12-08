@@ -1,0 +1,206 @@
+"""The analyst's investigation loop: the model calls read-only tools, then answers with a checked Finding and ViewSpec."""
+import json
+from dataclasses import dataclass
+from typing import Protocol
+
+from langfuse import Langfuse, propagate_attributes
+from openai import OpenAI
+from openai.types.shared_params import Reasoning
+from pydantic import ValidationError
+
+from dashboard.analyst.charts import build_charts
+from dashboard.analyst.tools import TOOL_SPECS, run_tool, seen_ids
+from dashboard.analyst.view import TABS, AnalystAnswer, InvalidViewError, ViewSpec, validate_view
+from dashboard.data import Store
+from proposer.llm import InvalidResponseError, ReasoningEffortName
+
+INSTRUCTIONS = f"""You are a read-only analyst for a prediction-market arbitrage dashboard. You answer the user's
+question about paper trades, edges, costs and the pair pipeline by calling the tools; you cannot change anything.
+
+Evidence:
+- Every number you state must come from a tool result. Each claim lists the tool_call_ids that support it.
+- Each tool result arrives as {{"tool_call_id": "t1", "result": ...}}. Cite and chart with that id exactly (t1, t2,
+  ...); never invent an id or use the API's call ids.
+- Row tools return rows newest first, capped, with `total` = the uncut row count. When `total` exceeds the rows
+  returned, say that rows were cut and that your claim covers only the returned rows.
+- Write `plan` as the steps you actually followed.
+
+What the data cannot answer. Do not guess; put each one that bears on the question in open_questions:
+- Resolution mismatch: both legs settle from Kalshi's result, so a pair that resolved differently on the two
+  platforms never shows up in the data.
+- Trends over time: there are few trades, and edges.jsonl only logs moments with a positive edge, so periods
+  with no arbitrage leave no record.
+- Rules for old markets: the catalog drops markets not seen for 2 days, so pair_detail may report
+  "rules no longer in catalog" for a settled trade.
+
+Three paper books (DECISIONS.md D13). One detection stream feeds three execution models that differ only in how
+orders fill, never in which edges are found:
+- instant: both legs fill at the fire-time book with zero latency. This is an upper bound, not an estimate of real
+  P&L: almost all of its trades are in play and snipe a stale Polymarket US quote right after Kalshi repriced.
+- measured: each leg is an FOK order arriving after a measured latency (about 30 ms Kalshi, 40 ms Polymarket US) and
+  fills against the book at arrival, or misses.
+- hold3s: as measured, plus a 3,000 ms hold on the Polymarket US leg (Polymarket global's in-play sports rule).
+  Expect little or nothing to survive.
+In measured and hold3s a trade is filled (both legs), hedged (one leg missed, the filled leg bought back at a loss)
+or naked (unhedged depth carried at its worst case). Break-even is about an 80% Polymarket fill rate.
+Your tools read only the instant book. When a question is about real or realistic P&L, fill rates, hedged or naked
+trades, or the measured or hold3s books, say that instant is an upper bound, that you cannot see the other two
+books, and point the user to the book switch on the Paper and Metrics tabs; put this in open_questions.
+
+view_spec points the dashboard at what supports your answer:
+- lane is "sports" or "nonsports"; tab must be one of that lane's tab ids: {TABS}.
+- sel is a pair_id or trade_id and run a non-sports run name, each exactly as it appeared in a tool result
+  of this investigation; otherwise null.
+
+charts (0 to 3) are drawn in the drawer from your tool results; you never supply numbers. Add one only when the
+shape of the data matters to the answer (a distribution, a comparison across groups, a relationship, a sequence);
+otherwise leave charts empty. Each chart names a tool_call_id and fields of that call's rows (row tools: `rows`;
+funnel: `stages` with fields stage and pairs):
+- bar: x is a category field. aggregate "count" with y null counts rows; "sum" or "mean" needs a numeric y.
+- histogram: x is a numeric field binned into ranges; y and aggregate null.
+- scatter: numeric x and y, one dot per row; aggregate null.
+- line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
+color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
+Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
+metrics returns totals only, with no rows to chart. For questions about trading performance, also call paper_trades
+and chart from its rows: for example locked_pnl summed by pair_id, or locked_pnl over fired_ms as a line.
+"""
+SKIPPED = {"error": "not executed: tool-call budget spent"}
+BUDGET_SPENT = ("The tool-call budget is spent; no more tools can be called. Answer now from the results above, "
+                "and say in open_questions what you could not check.")
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    call_id: str
+    name: str
+    arguments: str  # JSON text, as the model sent it
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One model response: tool calls to run, or the final answer. items are echoed back as input next turn."""
+
+    calls: list[ToolCall]
+    answer: AnalystAnswer | None
+    items: list
+
+
+class AnalystModel(Protocol):
+    def respond(self, input_items: list, tools: list[dict]) -> Turn:
+        ...
+
+
+class OpenAIAnalystModel:
+    """Calls the Responses API with function tools and AnalystAnswer as the structured output. No temperature.
+    Each call is traced as a Langfuse generation (input, output, model, usage); a rejected response is level ERROR."""
+
+    def __init__(self, client: OpenAI, model: str, reasoning_effort: ReasoningEffortName, max_output_tokens: int,
+                 langfuse: Langfuse):
+        self._client = client
+        self._model = model
+        self._effort: ReasoningEffortName = reasoning_effort
+        self._max_output_tokens = max_output_tokens
+        self._langfuse = langfuse
+
+    def respond(self, input_items: list, tools: list[dict]) -> Turn:
+        with self._langfuse.start_as_current_observation(
+                as_type="generation", name="analyst-turn", model=self._model, input=input_items,
+                model_parameters={"reasoning_effort": self._effort, "max_output_tokens": self._max_output_tokens},
+                metadata={"tools_offered": [t["name"] for t in tools]}) as generation:
+            try:
+                return self._respond(input_items, tools, generation)
+            except InvalidResponseError as exc:
+                generation.update(level="ERROR", status_message=str(exc))
+                raise
+
+    def _respond(self, input_items: list, tools: list[dict], generation) -> Turn:
+        try:
+            response = self._client.responses.parse(
+                model=self._model,
+                input=input_items,
+                tools=tools,
+                text_format=AnalystAnswer,
+                reasoning=Reasoning(effort=self._effort),
+                max_output_tokens=self._max_output_tokens,
+            )
+        except ValidationError as exc:
+            raise InvalidResponseError(f"the response does not match the schema: {exc}") from exc
+        usage = response.usage
+        generation.update(output=response.output, usage_details={
+            "input": usage.input_tokens, "output": usage.output_tokens, "total": usage.total_tokens,
+            "output_reasoning": usage.output_tokens_details.reasoning_tokens})
+        if response.status == "incomplete":
+            reason = response.incomplete_details.reason if response.incomplete_details else None
+            raise InvalidResponseError(f"the response is incomplete: {reason}")
+        for item in response.output:
+            if item.type == "message":
+                for part in item.content:
+                    if part.type == "refusal":
+                        raise InvalidResponseError(f"the model refused: {part.refusal}")
+        calls = [ToolCall(i.call_id, i.name, i.arguments) for i in response.output if i.type == "function_call"]
+        if not calls and response.output_parsed is None:
+            raise InvalidResponseError("the model returned neither tool calls nor parsed output")
+        return Turn(calls=calls, answer=response.output_parsed, items=list(response.output))
+
+
+def investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int,
+                langfuse: Langfuse) -> dict:
+    """Let the model call tools until it answers; return its plan, the tool calls made, the finding and the view.
+    Traced as one Langfuse agent observation with a tool observation per call (skipped calls are level WARNING)."""
+    with langfuse.start_as_current_observation(as_type="agent", name="analyst-investigate",
+                                               input={"question": question, "current_view": view}) as root, \
+            propagate_attributes(trace_name="analyst-investigate", tags=["dashboard-analyst"]):
+        out = _investigate(question, view, model, store, max_tool_calls, langfuse)
+        root.update(output=out, metadata={"stop_reason": out["stop_reason"]})
+        return out
+
+
+def _investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int,
+                 langfuse: Langfuse) -> dict:
+    items: list = [{"role": "developer", "content": INSTRUCTIONS},
+                   {"role": "user", "content": json.dumps({"question": question, "current_view": view})}]
+    tool_calls: list[dict] = []
+    stop_reason = "answer"
+    turn = model.respond(items, TOOL_SPECS)
+    while turn.answer is None:
+        if not turn.calls:
+            raise InvalidResponseError("the model returned neither tool calls nor an answer")
+        items = items + turn.items
+        for call in turn.calls:
+            # Calls past the budget still need an output: the API rejects a function_call echoed without one.
+            # Models do not copy the API's long call ids back reliably, so results carry a short id to cite.
+            arguments = json.loads(call.arguments)
+            tool_id = f"t{len(tool_calls) + 1}"
+            with langfuse.start_as_current_observation(as_type="tool", name=call.name, input=arguments,
+                                                       metadata={"call_id": call.call_id}) as tool:
+                output = SKIPPED
+                if len(tool_calls) < max_tool_calls:
+                    result = run_tool(call.name, arguments, store)
+                    tool_calls.append({"id": tool_id, "name": call.name, "arguments": arguments, "result": result})
+                    output = {"tool_call_id": tool_id, "result": result}
+                tool.update(output=output, **({"level": "WARNING", "status_message": SKIPPED["error"]}
+                                              if output is SKIPPED else {}))
+            items.append({"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(output)})
+        if len(tool_calls) >= max_tool_calls:
+            items.append({"role": "user", "content": BUDGET_SPENT})
+            turn = model.respond(items, [])
+            if turn.calls or turn.answer is None:
+                raise InvalidResponseError("the model gave no final answer after the tool-call budget was spent")
+            stop_reason = "budget"
+            break
+        turn = model.respond(items, TOOL_SPECS)
+    answer = turn.answer
+    return {"plan": answer.plan, "tool_calls": tool_calls, "finding": answer.finding.model_dump(),
+            "stop_reason": stop_reason, **_checked_view(answer.view_spec, tool_calls),
+            **build_charts(answer.charts, tool_calls)}
+
+
+def _checked_view(spec: ViewSpec, tool_calls: list[dict]) -> dict:
+    """{"view_spec": ...} if spec passes validate_view against ids seen in these tool results, else {"view_error": ...}."""
+    seen = [seen_ids(t["result"]) for t in tool_calls]
+    ids, runs = frozenset().union(*(i for i, _ in seen)), frozenset().union(*(r for _, r in seen))
+    try:
+        return {"view_spec": validate_view(spec, ids, runs).model_dump()}
+    except InvalidViewError as err:
+        return {"view_error": str(err)}
