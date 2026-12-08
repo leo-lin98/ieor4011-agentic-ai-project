@@ -1,0 +1,36 @@
+{
+  "review_verified_date": "2026-12-04",
+  "description": "60 unique non-sports Polymarket event queries against frozen Kalshi candidate pool; reviewed labels are event-level.",
+  "profile_snapshot": "evaluation/retrieval/frozen/v3/contracts.parquet",
+  "evaluation": "evaluation/retrieval/frozen/v3/evaluation.csv",
+  "source_snapshot": "data/embeddings/evaluation-profile-snapshot.parquet",
+  "snapshot_as_of_ms": 1794954983163,
+  "snapshot_note": "Older Kalshi-first and newer Polymarket-first report contract collections matched this snapshot on all 316667 IDs and shared contract fields. Rewritten with Zstandard level 19; all data values and schema verified equal to source.",
+  "contracts_by_platform": {
+    "KALSHI": 179719,
+    "POLYUS": 136948
+  },
+  "contract_deduplication": "Unique by platform and market_uid; source snapshot had zero duplicates.",
+  "query_count": 60,
+  "outcomes": {
+    "found_top10": 53,
+    "in_collection_not_top10": 1,
+    "not_in_collection": 1,
+    "not_on_platform": 5
+  },
+  "query_platform": "POLYUS",
+  "candidate_platform": "KALSHI",
+  "scope": "non-sports",
+  "mapping_sha256": "ffca44f2c861d3eea76a096378824ec0dc851cba08a6424dc142a451758c68ed",
+  "baseline_model": "google/embeddinggemma-300m",
+  "baseline_revision": "57c266a740f537b4dc058e1b0cda161fd15afa75",
+  "baseline_representation": "title",
+  "files_sha256": {
+    "evaluation/retrieval/frozen/v3/evaluation.csv": "21343fa28d01884c28cc649f2b1d7cf6a81cc2b728b2e41f0583767146e1c83e",
+    "evaluation/retrieval/frozen/v3/additional-reviews.csv": "dd4439673674e96e401764eead7d0810b541cb1701dce1674007b9be2ea69732",
+    "evaluation/retrieval/frozen/v3/baseline-metrics.json": "1ea5448d26bda0b5c59f7d8942f729e1bc9239db8ec263ce3579d41390384cd8",
+    "evaluation/retrieval/frozen/v3/contracts.parquet": "7454a9de5a8facc1a6dcbb8adb633dc6a5a3b13630a7ba4806606038d3ac429b",
+    "evaluation/retrieval/frozen/v3/categories.json": "a4c1992773c3ba3be58e30ffaf9e1c4c0692d8c2af164a3e02eaf4f41d0f9715",
+    "evaluation/retrieval/frozen/v3/sports.json": "5669a6a2350f0b28fc0e1e741ae612bbf6f6edb84b579a763c723c85446a048c"
+  }
+}

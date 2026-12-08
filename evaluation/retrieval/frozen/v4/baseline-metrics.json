@@ -1,0 +1,967 @@
+{
+  "set_id": "retrieval-v4",
+  "set_ids": [
+    "retrieval-v4"
+  ],
+  "events": 75,
+  "outcomes": {
+    "found_top10": 66,
+    "in_collection_not_top10": 1,
+    "not_in_collection": 2,
+    "not_on_platform": 6
+  },
+  "reviewed_events": 75,
+  "missing_query_ids": [],
+  "proposed_labels_included": false,
+  "case_origins": {
+    "unspecified": 75
+  },
+  "source": "retrieval run",
+  "candidate_pool_verified": true,
+  "metrics": {
+    "likely_exact": {
+      "events_with_labels": 67,
+      "events_with_targets_in_pool": 67,
+      "events_with_all_targets_in_pool": 67,
+      "events_with_targets_outside_pool": 0,
+      "events_with_any_target_in_top_10": 66,
+      "events_with_any_target_in_top_5": 66,
+      "events_with_any_target_in_top_3": 65,
+      "event_hit_rate_at_10": 0.9850746268656716,
+      "event_hit_rate_at_5": 0.9850746268656716,
+      "event_hit_rate_at_3": 0.9701492537313433
+    },
+    "possible": {
+      "events_with_labels": 0,
+      "events_with_targets_in_pool": 0,
+      "events_with_all_targets_in_pool": 0,
+      "events_with_targets_outside_pool": 0,
+      "events_with_any_target_in_top_10": 0,
+      "events_with_any_target_in_top_5": 0,
+      "events_with_any_target_in_top_3": 0,
+      "event_hit_rate_at_10": null,
+      "event_hit_rate_at_5": null,
+      "event_hit_rate_at_3": null
+    }
+  },
+  "examples": [
+    {
+      "query_uid": "POLYUS:110011",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGDPYEAR-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGDPYEAR-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:250353",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGGNOM-TVCACTR26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGGNOM-TVCACTR26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:162157",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGRAMMY-BCS69"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGRAMMY-BCS69"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94458",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-TX23D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-TX23D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:53724",
+      "outcome": "in_collection_not_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXLEADERSOUT-27JAN01"
+        ],
+        "outside_pool": [],
+        "top_10_ids": []
+      }
+    },
+    {
+      "query_uid": "POLYUS:282340",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXXRPD-26NOV1718"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXXRPD-26NOV1718"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:266917",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXETHD-26NOV2017"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXETHD-26NOV2017"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94419",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-PA13R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-PA13R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:79008",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHOUSERACE-UT04-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHOUSERACE-UT04-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:199638",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXPRESSTATE-TX-28"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXPRESSTATE-TX-28"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:86752",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-NHSEND"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-NHSEND"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93505",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-NC09D",
+          "KALSHI:KXMIDTERMMOV-NC09R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-NC09D",
+          "KALSHI:KXMIDTERMMOV-NC09R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:86671",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-RISEN"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-RISEN"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:151243",
+      "outcome": "not_in_collection"
+    },
+    {
+      "query_uid": "POLYUS:78644",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHOUSERACE-FL07-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHOUSERACE-FL07-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94491",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-VA04D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-VA04D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:250384",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGGWINNER-SACTR27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGGWINNER-SACTR27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:78558",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:HOUSEAZ2-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:HOUSEAZ2-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:160732",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXOSCARSCORE-27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXOSCARSCORE-27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94363",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-OH01D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-OH01D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:250387",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGGWINNER-TVCACTR27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGGWINNER-TVCACTR27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93352",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-IL08D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-IL08D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94433",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-TN02R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-TN02R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:250369",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGGNOM-TVL26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGGNOM-TVL26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:276484",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHIGHLAX-26NOV18"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHIGHLAX-26NOV18"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:101200",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-CA05R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-CA05R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:278304",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:148029",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:272804",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXRAIN-26NOV17"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXRAIN-26NOV17"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:277201",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:259058",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXPRESSTATE-KY-28"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXPRESSTATE-KY-28"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:255635",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:GOVPARTYLA-27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:GOVPARTYLA-27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:86896",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-SCGOVR"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-SCGOVR"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93295",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-CT02D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-CT02D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93412",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-MN06R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-MN06R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:276480",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXLOWTNYC-26NOV18"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXLOWTNYC-26NOV18"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93432",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-MT02R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-MT02R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:250381",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXGGWINNER-DIR27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXGGWINNER-DIR27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:86806",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-CAGOV"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-CAGOV"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:238961",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:86692",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-FLSENR"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-FLSENR"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:81102",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXPRESNOMD-28"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXPRESNOMD-28"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:78802",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHOUSERACE-NC03-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHOUSERACE-NC03-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:44784",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXSAVEACT-27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXSAVEACT-27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:15710",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXAKSENATE-26NOV03",
+          "KALSHI:SENATEAK-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:SENATEAK-26",
+          "KALSHI:KXAKSENATE-26NOV03"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:122355",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXFEDDECISION-26DEC"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXFEDDECISION-26DEC"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93301",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-FL01R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-FL01R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:47848",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXISRAELPM-26OCT27"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXISRAELPM-26OCT27"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:44404",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXLLM1-26DEC31"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXLLM1-26DEC31"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:81090",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXPRESPERSON-28"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXPRESPERSON-28"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:17700",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:GTA6"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:GTA6"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:81103",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXPRESNOMR-28"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXPRESNOMR-28"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:81380",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHOUSERACE-WA05-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHOUSERACE-WA05-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:44388",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHEGSETHOUT-26APR"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHEGSETHOUT-26APR"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:132499",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXCMA-FVOTY26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXCMA-FVOTY26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:60954",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMUSKNW-26DEC31"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMUSKNW-26DEC31"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:132404",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXCLOSERAKTXSEN-26DEC07"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXCLOSERAKTXSEN-26DEC07"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93367",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-KS04R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-KS04R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:281384",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:94320",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-NJ06D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-NJ06D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93403",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-MI04D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-MI04D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93254",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-AZ04D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-AZ04D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93356",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-IL12R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-IL12R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:199612",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXAAAGASMAXCA-26DEC31"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXAAAGASMAXCA-26DEC31"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:278861",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXTGT-26NOVCOMP"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXTGT-26NOVCOMP"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94335",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-NV03D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-NV03D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:280367",
+      "outcome": "not_in_collection"
+    },
+    {
+      "query_uid": "POLYUS:86556",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-IASEN"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMVOTETURN-IASEN"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:101198",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-CA01D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-CA01D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:93309",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-FL17R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-FL17R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94421",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-RI01D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-RI01D"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:78618",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXHOUSERACE-CO04-26"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXHOUSERACE-CO04-26"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:94443",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-TX06R"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-TX06R"
+        ]
+      }
+    },
+    {
+      "query_uid": "POLYUS:266603",
+      "outcome": "not_on_platform"
+    },
+    {
+      "query_uid": "POLYUS:94340",
+      "outcome": "found_top10",
+      "likely_exact": {
+        "known_ids": [
+          "KALSHI:KXMIDTERMMOV-NY05D"
+        ],
+        "outside_pool": [],
+        "top_10_ids": [
+          "KALSHI:KXMIDTERMMOV-NY05D"
+        ]
+      }
+    }
+  ],
+  "note": "Hit rates use reviewed queries present in the run with a labeled target in the candidate pool.",
+  "run": {
+    "model": "google/embeddinggemma-300m",
+    "resolved_revision": "57c266a740f537b4dc058e1b0cda161fd15afa75",
+    "representation": "title",
+    "mapping_sha256": "ffca44f2c861d3eea76a096378824ec0dc851cba08a6424dc142a451758c68ed",
+    "scope": "non-sports",
+    "top_k": 10,
+    "input_snapshot": {
+      "path": "/Users/kasparsoukup/Documents/__Fulbright/_Columbia/Studies/3rd Semester/Agentic AI/Final Project/ieor4011-agentic-ai-project/evaluation/retrieval/frozen/v3/contracts.parquet",
+      "sha256": "7454a9de5a8facc1a6dcbb8adb633dc6a5a3b13630a7ba4806606038d3ac429b"
+    }
+  }
+}
