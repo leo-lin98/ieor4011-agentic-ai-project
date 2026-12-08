@@ -4,7 +4,8 @@ Kalshi   wss://external-api-ws.kalshi.com/trade-api/ws/v2, channel orderbook_del
          then deltas with a contiguous `seq`. Bids only (yes_dollars_fp / no_dollars_fp); asks are derived:
          YES ask = 100 - NO bid, NO ask = 100 - YES bid. A seq gap triggers a fresh snapshot.
 Polymarket US  wss://api.polymarket.us/v1/ws/markets, SUBSCRIPTION_TYPE_MARKET_DATA: full book per update
-         (bids / offers on the YES side, px.value dollars, qty decimal), <= 100 slugs per subscription.
+         (bids / offers on the YES side, px.value dollars, qty decimal), <= 100 slugs per subscription and about
+         1,000 markets per connection, so PolyusStreams opens one connection per POLYUS_MAX_PER_CONN markets.
 
 Every book exposes asks(side) -> [(price_c, qty)] ascending, plus local receive time and the exchange's own
 timestamp, so the edge calculator can measure skew between the two legs.
@@ -28,6 +29,7 @@ POLYUS_WS = "wss://api.polymarket.us/v1/ws/markets"
 OPEN_TIMEOUT_S = 30          # handshake; the default 10 s failed in a loop on 2026-12-03 while the box was CPU-bound
 SUBSCRIBE_SPACING_S = 0.25   # between 100-slug subscription chunks
 POLYUS_WS_PATH = "/v1/ws/markets"
+POLYUS_MAX_PER_CONN = 900    # the exchange refused the chunk that took one connection past ~1,000 markets (2026-12-08)
 
 
 def _c(dollars):
@@ -251,10 +253,12 @@ class PolyusStream:
         return set(new)
 
     def _mark_stale(self):
-        """Disconnected: every Polymarket US book is unusable until the next snapshot. Without this (until
-        2026-12-03) a frozen book kept quoting through a 20-minute outage and the Live tab showed 40c edges."""
-        for b in self.books.by_uid.values():
-            if b.platform == "POLYUS":
+        """Disconnected: every Polymarket US book on this connection is unusable until the next snapshot. Without
+        this (until 2026-12-03) a frozen book kept quoting through a 20-minute outage and the Live tab showed 40c
+        edges. Books on the other connections (PolyusStreams) are left alone."""
+        for uid in self.slug_to_uid.values():
+            b = self.books.by_uid.get(uid)
+            if b is not None and b.platform == "POLYUS":
                 b.stale = True
 
     async def run(self):
@@ -292,7 +296,7 @@ class PolyusStream:
             self.ws, self.subscribed = ws, set()
             self.to_add.clear()
             await self._subscribe(self.slug_to_uid)
-            log.info("polyus ws connected, %d markets", len(self.slug_to_uid))
+            log.info("polyus ws connected, %d markets on this connection", len(self.slug_to_uid))
             async for raw in ws:
                 recv = now_ms()
                 m = json.loads(raw)
@@ -321,8 +325,60 @@ class PolyusStream:
                     await self._subscribe(new)
 
 
+class PolyusStreams:
+    """Polymarket US refuses more than about 1,000 market subscriptions on one connection ("max subscriptions per
+    connection reached", seen 2026-12-08 when every bet type went live and 2,653 markets were added at once). Slugs
+    are spread over as many PolyusStream connections as needed, POLYUS_MAX_PER_CONN each; a new connection is opened
+    when every existing one is full. Same add() / to_add / _mark_stale() / run() surface as one stream."""
+
+    def __init__(self, books: Books, slug_to_uid, signer, per_conn=None):
+        self.books, self.signer, self.per_conn = books, signer, per_conn or POLYUS_MAX_PER_CONN
+        self.slug_to_uid = {}
+        self.conns = []
+        self._tasks = {}
+        self.add(slug_to_uid)
+
+    def add(self, slug_to_uid):
+        new = {s: u for s, u in slug_to_uid.items() if s not in self.slug_to_uid}
+        self.slug_to_uid.update(new)
+        items = sorted(new.items())
+        while items:
+            conn = next((c for c in self.conns if len(c.slug_to_uid) < self.per_conn), None)
+            if conn is None:
+                conn = PolyusStream(self.books, {}, self.signer)
+                self.conns.append(conn)
+            room = self.per_conn - len(conn.slug_to_uid)
+            conn.add(dict(items[:room]))
+            items = items[room:]
+        return set(new)
+
+    @property
+    def to_add(self):
+        return set().union(*(c.to_add for c in self.conns)) if self.conns else set()
+
+    @property
+    def connected(self):
+        return sum(1 for c in self.conns if c.ws is not None)
+
+    def _mark_stale(self):
+        for c in self.conns:
+            c._mark_stale()
+
+    async def run(self):
+        """One task per connection; connections added later (by add() on the live stream) are started within a second."""
+        try:
+            while True:
+                for c in self.conns:
+                    if c not in self._tasks:
+                        self._tasks[c] = asyncio.create_task(c.run())
+                await asyncio.sleep(1)
+        finally:
+            for t in self._tasks.values():
+                t.cancel()
+
+
 def make_streams(books, kalshi_tickers, polyus_slug_to_uid):
     k, p, problems = signers()
     if problems:
         raise SystemExit("API keys: " + "; ".join(problems))
-    return KalshiStream(books, kalshi_tickers, k), PolyusStream(books, polyus_slug_to_uid, p)
+    return KalshiStream(books, kalshi_tickers, k), PolyusStreams(books, polyus_slug_to_uid, p)

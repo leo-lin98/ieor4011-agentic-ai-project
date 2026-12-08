@@ -40,6 +40,20 @@ def test_polyus_add_and_stale_leave_kalshi_books_alone():
     assert ps.ws is None
 
 
+def test_polyus_markets_are_spread_over_connections_of_at_most_per_conn():
+    bks = _books_with("POLYUS", 7)
+    ps = B.PolyusStreams(bks, {f"s{i}": f"POLYUS:{i}" for i in range(5)}, _Signer(), per_conn=2)
+    assert [len(c.slug_to_uid) for c in ps.conns] == [2, 2, 1] and len(ps.slug_to_uid) == 5
+    assert ps.add({"s5": "POLYUS:5", "s0": "POLYUS:0"}) == {"s5"}             # fills the connection with room first
+    assert [len(c.slug_to_uid) for c in ps.conns] == [2, 2, 2] and ps.to_add == {f"s{i}" for i in range(6)}
+    assert ps.add({"s6": "POLYUS:6"}) == {"s6"} and len(ps.conns) == 4         # all full: a new connection
+    assert ps.conns[3].slug_to_uid == {"s6": "POLYUS:6"} and ps.connected == 0
+    ps.conns[0]._mark_stale()                                                   # a dropped connection only stales its own books
+    assert not bks.by_uid["POLYUS:0"].tradeable and bks.by_uid["POLYUS:2"].tradeable
+    ps._mark_stale()
+    assert not any(b.tradeable for b in bks.by_uid.values())
+
+
 def test_run_loop_clears_ws_and_marks_stale_on_failure():
     bks = _books_with("POLYUS", 1)
     ps = B.PolyusStream(bks, {"a": "POLYUS:0"}, _Signer())

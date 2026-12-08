@@ -225,7 +225,8 @@ async def main(a):
             now = time.monotonic()
             if now - last_state >= 1.0:
                 clock = books.clock_report()
-                engine.stream_stats = {**dict(books.stats), "kalshi_connected": ks.ws is not None, "polyus_connected": ps.ws is not None,
+                engine.stream_stats = {**dict(books.stats), "kalshi_connected": ks.ws is not None, "polyus_connected": ps.connected > 0,
+                                      "polyus_connections": f"{ps.connected}/{len(ps.conns)}",
                                        "clock_offset_ms": clock}
                 engine.write_state(engine.live_rows())
                 last_state = now

@@ -572,7 +572,7 @@ async function loadLive() {
   const d = await api("/api/live", { lane: state.lane });
   const s = d.stream || {};
   $("l_status").innerHTML = `<span class="dot ${d.running ? "on" : ""}"></span><b>${laneName()} lane</b> · ${d.running ? "monitor running" : `monitor not running (python -m arb --lane ${state.lane})`} · ` +
-    `Kalshi ws <span class="${s.kalshi_connected ? "k" : "muted"}">${s.kalshi_connected ? "connected" : "down"}</span> · Polymarket ws <span class="${s.polyus_connected ? "p" : "muted"}">${s.polyus_connected ? "connected" : "down"}</span>` +
+    `Kalshi ws <span class="${s.kalshi_connected ? "k" : "muted"}">${s.kalshi_connected ? "connected" : "down"}</span> · Polymarket ws <span class="${s.polyus_connected ? "p" : "muted"}">${s.polyus_connected ? "connected" : "down"}${s.polyus_connections ? ` (${esc(s.polyus_connections)} connections)` : ""}</span>` +
     ` · ${fmt(s.updates)} book updates · books with depth K ${d.books?.KALSHI ?? 0} / P ${d.books?.POLYUS ?? 0} · ${d.pairs ?? 0} pairs · pending ${d.pending ?? 0} · state ${d.age_ms == null ? "" : (d.age_ms / 1000).toFixed(1) + "s old"}`;
   let rows = d.rows || [];
   const q = $("l_q").value.trim().toLowerCase();
