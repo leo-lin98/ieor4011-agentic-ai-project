@@ -156,26 +156,6 @@
 </header>
 <div class="bar" id="an_banner" hidden>View set by analyst <button onclick="backToMyView()">Back to my view</button></div>
 
-<section id="v1">
-  <div class="bar">
-    <select id="m_platform"><option value="">Both platforms</option><option value="KALSHI">Kalshi</option><option value="POLYUS">Polymarket US</option></select>
-    <select id="m_category"><option value="">All categories</option></select>
-    <select id="m_sport"><option value="">All sports</option></select>
-    <select id="m_league"><option value="">All leagues</option></select>
-    <select id="m_bet"><option value="">All bet types</option></select>
-    <input type="text" id="m_q" placeholder="search title / market / uid">
-    <label class="chk"><input type="checkbox" id="m_window"> closes within 7 days</label>
-    <label class="chk"><input type="checkbox" id="m_scope"> NFL + NBA only</label>
-    <button onclick="resetMarkets()">Clear</button>
-    <span class="n" id="m_n"></span>
-  </div>
-  <table>
-    <thead><tr><th>Platform</th><th>Category / sport / league</th><th>Event</th><th>Market</th><th>YES means</th><th>Bet type</th><th>Line</th><th>Game start</th><th>Closes</th></tr></thead>
-    <tbody id="m_rows"></tbody>
-  </table>
-  <div class="pager" id="m_pager"></div>
-</section>
-
 <section id="v2" hidden>
   <div class="bar">
     <select id="p_source"><option value="">All candidate sets</option></select>
@@ -337,14 +317,14 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 1, lane: "sports", model: "instant", run: "", mpage: 1, ppage: 1, sel: null, review_open: null };
+let state = { tab: 2, lane: "sports", model: "instant", run: "", ppage: 1, sel: null, review_open: null };
 const MODELS = [["instant", "Instant"], ["measured", "Measured latency"], ["hold3s", "Measured + 3 s hold"]];
 const modelName = m => (MODELS.find(x => x[0] === m) || [m, m])[1];
 function modelBar(id) { $(id).innerHTML = MODELS.map(([m, n]) => `<button class="${state.model === m ? "on" : ""}" onclick="setModel('${m}')">${n}</button>`).join(""); }
 function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
-const TABS = { sports: [[1, "Markets"], [2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
+const TABS = { sports: [[2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
                nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
-const ALL_TABS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const ALL_TABS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 const tabLabel = (n, name) => n === 7 && state.review_open ? `${name} <span class="pill hold" style="margin-left:4px">${state.review_open}</span>` : name;
 const laneName = () => state.lane === "sports" ? "Sports" : "Non-sports";
 const debounce = (f, t) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => f(...a), t); }; };
@@ -392,38 +372,13 @@ function fillSelect(sel, opts, first) {
   if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
 }
 
-// ------------------------------------------------------------ tab 1
-function marketParams() {
-  const league = $("m_scope").checked ? ($("m_league").value && ["nfl","nba"].includes($("m_league").value) ? $("m_league").value : "nfl,nba") : $("m_league").value;
-  return { platform: $("m_platform").value, category: $("m_category").value, sport: $("m_sport").value, league,
-           bet: $("m_bet").value, q: $("m_q").value, window: $("m_window").checked, page: state.mpage, size: 100 };
-}
-async function loadMarkets() {
-  const d = await api("/api/markets", marketParams());
-  fillSelect($("m_category"), d.options.category, "All categories");
-  fillSelect($("m_sport"), d.options.sport, "All sports");
-  fillSelect($("m_league"), d.options.league, "All leagues");
-  fillSelect($("m_bet"), d.options.bet_type, "All bet types");
-  $("m_n").innerHTML = `${fmt(d.total)} markets · <span class="k">${fmt(d.by_platform.KALSHI)}</span> / <span class="p">${fmt(d.by_platform.POLYUS)}</span>`;
-  $("m_rows").innerHTML = d.rows.map(r => `<tr class="${plat(r.platform)}">
-    <td><span class="pill ${plat(r.platform)}">${platName(r.platform)}</span><div class="mono muted">${esc(r.market_uid)}</div></td>
-    <td>${esc(r.category)}<div class="sub">${esc([r.sport, r.league].filter(Boolean).join(" · "))}</div></td>
-    <td>${esc(r.event_title)}</td>
-    <td>${r.market_url ? `<a href="${esc(r.market_url)}" target="_blank" style="color:inherit">${esc(r.market)}</a>` : esc(r.market)}</td>
-    <td>${esc(r.yes)}</td><td class="sub">${esc(r.bet_type)}</td><td>${r.line == null ? "" : r.line}</td>
-    <td class="sub">${ts(r.game_start_ms)}</td><td class="sub">${ts(r.close_ms)}</td></tr>`).join("");
-  pager($("m_pager"), d, p => { state.mpage = p; loadMarkets(); });
-}
+// ------------------------------------------------------------ shared
 function pager(el, d, go) {
   const last = Math.max(1, Math.ceil(d.total / d.size));
   el.innerHTML = `<button ${d.page <= 1 ? "disabled" : ""} id="pg_prev">‹ prev</button><span>page ${d.page} of ${fmt(last)}</span><button ${d.page >= last ? "disabled" : ""} id="pg_next">next ›</button>`;
   el.querySelector("#pg_prev").onclick = () => go(d.page - 1);
   el.querySelector("#pg_next").onclick = () => go(d.page + 1);
 }
-function resetMarkets(reload = true) { for (const id of ["m_platform","m_category","m_sport","m_league","m_bet"]) $(id).value = ""; $("m_q").value = ""; $("m_window").checked = false; $("m_scope").checked = false; state.mpage = 1; if (reload) loadMarkets(); }
-for (const id of ["m_platform","m_category","m_sport","m_league","m_bet","m_window","m_scope"]) $(id).addEventListener("change", () => { state.mpage = 1; loadMarkets(); });
-$("m_q").addEventListener("input", debounce(() => { state.mpage = 1; loadMarkets(); }, 250));
-
 // ------------------------------------------------------------ tab 2
 function pairParams() {
   return { source: $("p_source").value, league: $("p_league").value, map_key: $("p_map").value, direction: $("p_direction").value,
@@ -748,7 +703,7 @@ const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
 const num = (x, d = 2) => x == null ? "—" : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
 function lineChart(svg, series, t0, t1) {
   const W = 1000, H = 300, L = 60, R = 16, T = 14, B = 28;
-  const all = [].concat(...Object.values(series).map(s => s.map(p => p[1])), [0]);
+  const all = [].concat(...Object.values(series).filter(Array.isArray).map(s => s.map(p => p[1])), [0]);   // series also carries t0/t1
   const ymin = Math.min(...all), ymax = Math.max(...all) || 1;
   const x = t => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0);
   const y = v => T + (H - T - B) * (1 - (v - ymin) / Math.max(1e-9, ymax - ymin));
@@ -1074,7 +1029,7 @@ $("an_form").addEventListener("submit", async event => {
 if (location.hash === "#nonsports") { state.lane = "nonsports"; state.tab = 8; }
 window.addEventListener("hashchange", () => setLane(location.hash === "#nonsports" ? "nonsports" : "sports"));
 const _setLane = setLane; setLane = l => { _setLane(l); history.replaceState(null, "", l === "nonsports" ? "#nonsports" : location.pathname); };
-tab(state.tab); summary(); if (state.tab !== 1) loadMarkets();
+tab(state.tab); summary();
 </script>
 </body>
 </html>

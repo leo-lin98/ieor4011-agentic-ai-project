@@ -99,11 +99,11 @@ def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatc
     calls1 = [_call("c1", "paper_trades", {"lane": "sports", "pair_id": None, "status": None}),
               _call("c2", "metrics", {"lane": "sports"})]
     calls2 = [_call("c3", "trade_breakdown", {"lane": "sports", "trade_id": "T1"})]
-    answer = _answer("sports", 1, "T1", None)
+    answer = _answer("sports", 2, "T1", None)
     t1, t2, t3 = _calls_turn(*calls1), _calls_turn(*calls2), _answer_turn(answer)
     model = ScriptedModel([t1, t2, t3])
 
-    out = investigate("why did T1 lose?", {"lane": "sports", "tab": 1}, model, STORE, 8, LF)
+    out = investigate("why did T1 lose?", {"lane": "sports", "tab": 2}, model, STORE, 8, LF)
 
     assert log == [("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, STORE),
                    ("metrics", {"lane": "sports"}, STORE),
@@ -135,7 +135,7 @@ def test_budget_stops_tool_execution_and_forces_final_answer(monkeypatch):
     answer = _answer("sports", 2, None, None)
     model = LoopingModel(_answer_turn(answer))
 
-    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 3, LF)
+    out = investigate("q", {"lane": "sports", "tab": 2}, model, STORE, 3, LF)
 
     assert len(log) == 3  # turn 2's second call is beyond the budget and is not executed
     assert [t["id"] for t in out["tool_calls"]] == ["t1", "t2", "t3"]
@@ -157,7 +157,7 @@ def test_final_turn_without_answer_raises(monkeypatch, final):
     bad = (_calls_turn(_call("x1", "metrics", {"lane": "sports"})) if final == "still_calls"
            else Turn(calls=[], answer=None, items=[]))
     with pytest.raises(InvalidResponseError):
-        investigate("q", {"lane": "sports", "tab": 1}, LoopingModel(bad), STORE, 2, LF)
+        investigate("q", {"lane": "sports", "tab": 2}, LoopingModel(bad), STORE, 2, LF)
 
 
 @pytest.mark.parametrize("lane,tab,sel,run,ok", [
@@ -236,7 +236,7 @@ def test_openai_model_maps_calls_and_answer_and_sends_expected_params():
                           ToolCall("c2", "funnel", '{"lane": "nonsports", "run": null}')]
     assert turn.answer is None
 
-    answer = _answer("sports", 1, None, None)
+    answer = _answer("sports", 2, None, None)
     client2, sent2 = _fake_client(_response([_msg(SimpleNamespace(type="output_text", text="{}"))], answer, "completed", None))
     turn2 = OpenAIAnalystModel(client2, "m-1", "low", 123, LF).respond(items, [])
     assert turn2.calls == [] and turn2.answer == answer
@@ -286,9 +286,9 @@ def test_dev_tool_phase_turn_with_no_calls_and_no_answer_raises(monkeypatch):
     from proposer.llm import InvalidResponseError
     _fake_run_tool(monkeypatch, [])
     empty = Turn(calls=[], answer=None, items=[])
-    model = ScriptedModel([empty, empty, _answer_turn(_answer("sports", 1, None, None))])
+    model = ScriptedModel([empty, empty, _answer_turn(_answer("sports", 2, None, None))])
     with pytest.raises(InvalidResponseError):
-        investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 8, LF)
+        investigate("q", {"lane": "sports", "tab": 2}, model, STORE, 8, LF)
     assert len(model.received) == 1
 
 
@@ -297,9 +297,9 @@ def test_dev_over_budget_call_gets_skipped_output_and_is_not_listed(monkeypatch)
     log = _fake_run_tool(monkeypatch, [{"n": 0}])
     model = ScriptedModel([_calls_turn(_call("c1", "metrics", {"lane": "sports"}),
                                        _call("c2", "metrics", {"lane": "sports"})),
-                           _answer_turn(_answer("sports", 1, None, None))])
+                           _answer_turn(_answer("sports", 2, None, None))])
 
-    out = investigate("q", {"lane": "sports", "tab": 1}, model, STORE, 1, LF)
+    out = investigate("q", {"lane": "sports", "tab": 2}, model, STORE, 1, LF)
 
     assert len(log) == 1
     assert [t["id"] for t in out["tool_calls"]] == ["t1"]
@@ -367,7 +367,7 @@ def test_investigate_traces_an_agent_with_tool_children(monkeypatch, traced):
     model = ScriptedModel([_calls_turn(_call("c1", "paper_trades", {"lane": "sports", "pair_id": None, "status": None}),
                                        _call("c2", "metrics", {"lane": "sports"})),
                            _answer_turn(_answer("sports", 5, "T1", None))])
-    investigate("why did T1 lose?", {"lane": "sports", "tab": 1}, model, STORE, 1, lf)
+    investigate("why did T1 lose?", {"lane": "sports", "tab": 2}, model, STORE, 1, lf)
     got = spans()
     root, tool, skipped = got["analyst-investigate"], got["paper_trades"], got["metrics"]
     assert root.attributes["langfuse.observation.type"] == "agent"
