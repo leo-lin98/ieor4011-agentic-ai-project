@@ -23,7 +23,8 @@ GAME_START_TOLERANCE_MIN = 90
 # Bet types written to candidate_pairs, as (period, bet) from ../bets.py. None = every recognised bet type.
 # Initial build-out (2026-11-25): full-game moneylines only. Everything else is still matched and counted in
 # the report ("bet filter" line), so widening this set is the only change needed to add bet types.
-BETS = {("full_game", "winner")}
+BETS = None   # every recognised bet type (decided 2026-12-08, DECISIONS D15): the judge's verdict per template
+              # decides what trades; candidates.flag caps every non-winner bet type per trade (cap= in the flag note)
 
 # Futures series on both platforms (see ../futures.py). Every football future checked on 2026-11-05
 # closes beyond the 7-day window (season awards, conference titles, playoffs), so none are mapped yet.

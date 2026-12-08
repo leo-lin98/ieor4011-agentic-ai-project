@@ -515,7 +515,7 @@ function reviewCard(d) {
   const decided = h ? `<span class="pill ${h.decision === "reject" ? "excluded" : "eligible"}">decided: ${h.decision === "reject" ? "not identical" : "identical"} · ${esc(h.reviewer)} · ${ts(h.ts_ms)}</span>` : "";
   let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
   return `<div class="card ${h ? "decided" : ""}" data-id="${esc(d.template_pair_id)}" data-source="${esc(d.source)}" data-dirs="${esc(dirs.join(","))}">
-    <div class="ch"><b>${esc(d.league)}</b> · ${esc(d.map_key)} ${vpill(d.verdict)} <span class="sub">confidence ${d.confidence ?? "—"} · covers ${fmt(d.n_pairs)} market pairs</span> ${decided}
+    <div class="ch"><b>${esc(d.league)}</b> · ${esc(d.map_key)} ${vpill(d.verdict)} <span class="sub">confidence ${d.confidence ?? "—"} · covers ${fmt(d.n_pairs)} market pairs${h ? "" : ` · <b>Identical sends all of them to paper trading within the hour</b>`}</span> ${decided}
       <span class="n">${dirs.map(x => `<span class="pill ${esc(x)}" title="${esc(DIR_TXT[x] || "")}">${esc(x)}</span>`).join(" ")} <span class="mono">${esc(d.template_pair_id)}</span></span></div>
     <div class="mk">${market("kalshi", "Market 1 · Kalshi", "K")}${market("polyus", "Market 2 · Polymarket US", "P")}</div>
     <div class="why"><div class="lbl sub" style="text-transform:uppercase;letter-spacing:.04em">Why the judge is not sure</div>
@@ -789,7 +789,8 @@ async function loadMetrics() {
   $("mt_tables").innerHTML =
     table("By phase (pre-game vs in-play)", d.by.phase, cols) + table("By fill (filled / hedged / naked)", d.by.kind, cols) +
     table("By price regime (lock_in = asks sum ≥ 98¢)", d.by.regime, cols) + table("By direction (same vs opposite should look alike)", d.by.direction, cols) +
-    table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols) + table("By day (UTC)", d.by.day, cols) +
+    table(state.lane === "sports" ? "By league" : "By category", d.by.league, cols) +
+    (state.lane === "sports" ? table("By bet type (full-game winners vs everything enabled on 2026-12-08)", d.by.bet || [], cols) : "") + table("By day (UTC)", d.by.day, cols) +
     table(state.lane === "sports" ? "By game (top 25)" : "By event (top 25)", d.by.game, cols);
 }
 setInterval(() => { if (state.tab === 6) loadMetrics(); }, 5000);

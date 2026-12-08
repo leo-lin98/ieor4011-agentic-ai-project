@@ -70,6 +70,15 @@ def _league(note):
     return (words[0] if words else "") or "?"
 
 
+def _bet(note):
+    """Second word of a sports flag note: the bet type (nfl_full_game_winner, nba_full_game_player_points, ...).
+    Nonsports notes have no bet type."""
+    words = (note or "").split(" ")
+    if not words or words[0] == "nonsports" or len(words) < 2 or "=" in words[1]:
+        return "?"
+    return words[1]
+
+
 def _rows(trades, now):
     rows = []
     for t in trades:
@@ -79,7 +88,7 @@ def _rows(trades, now):
         hold_h = max(0.0, (end - t["fired_ms"]) / 3_600_000)
         rows.append({**t, "kind": kind, "phase": t.get("phase") or "unknown", "gross_gap": gross, "fees": t["fee_k"] + t["fee_p"], "hold_h": hold_h,
                      "regime": kind if kind != "filled" else ("lock_in" if t["sum_c"] >= LOCK_IN_SUM_C else "mid"),
-                     "league": _league(t.get("note")), "game": _game(t["pair_id"]), "day": _day(t["fired_ms"])})
+                     "league": _league(t.get("note")), "bet": _bet(t.get("note")), "game": _game(t["pair_id"]), "day": _day(t["fired_ms"])})
     return rows
 
 
@@ -212,7 +221,7 @@ def compute(start_cash_total=200_000.0, lane="sports", model="instant"):
                  "fee_drag": round(d["fees"] / d["gross"], 3) if d["gross"] else None}
                 for k, d in sorted(g.items(), key=lambda kv: -kv[1]["pnl"])]
 
-    out["by"] = {"regime": group("regime"), "league": group("league"), "direction": group("direction"), "phase": group("phase"),
+    out["by"] = {"regime": group("regime"), "league": group("league"), "bet": group("bet"), "direction": group("direction"), "phase": group("phase"),
                  "kind": group("kind"), "day": sorted(group("day"), key=lambda d: d["key"]), "game": group("game")[:25]}
     out["fills"] = _fills(orders, all_rows)
     out["survival"] = _survival(survival)

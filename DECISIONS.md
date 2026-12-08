@@ -371,6 +371,29 @@ Mirrors the non-sports human review (nonsports/human.py), at the sports lane's u
    evaluated on human-settled templates later. Not planned now; the data is simply kept (and mirrored to the laptop
    with the rest of `data/`).
 
+## D15. Every sports bet type trades, with a small cap on everything but the winner (added 2026-12-08)
+
+Until today each league config's `BETS` kept only full-game winners (the 2026-11-25 scope decision); the matcher and
+the judge already covered every bet type, so the other templates were judged but never traded. Decided 2026-12-08:
+
+1. **Scope.** `BETS = None` in the NFL, NBA and CFB configs: every bet type the matcher recognises (spreads, totals,
+   team totals, half and quarter markets, player props, first touchdown, race-to) flows to candidate_pairs. The
+   other leagues only have winner markets. On 2026-12-08 this adds about 2,300 pairs on templates the judge had
+   already approved, with 825 more waiting for a person and 1,325 rejected.
+2. **Same gates as before.** A pair trades only when its template is approved: by the judge with a confident
+   identical verdict, or by a person in the Review tab. A person's Identical covers every pair on the template
+   (the rules text is the same for all of them) and reaches trading at the next hourly refresh; the Review card
+   now says so. Unsure stays untraded; not identical never trades.
+3. **Cap on non-winner bets.** `candidates.flag` writes `cap=250` into the flag note of every pair whose bet type
+   is not the full-game winner; the engine already honours it (per leg per trade and cumulative per pair). A
+   changed cap rewrites the flag so the engine picks it up within 60 s. Winners keep the engine's own caps.
+   Reason: thinner books and rules the judge was less sure about; a wrong template is limited to small money.
+4. **Known limit.** Paper settlement uses Kalshi's result for both legs, so a wrongly approved template is not
+   visible in paper P&L. Prop rules (player did not play, stat corrections, pushes) are where that risk lives,
+   which is why the cap is small and why the Review tab asks the reviewer to read the full rules text.
+5. **Reporting.** The Metrics tab splits trades by bet type (from the flag note), so winners and the newly
+   enabled bets are reported separately; the three paper books were not reset.
+
 ---
 
 ## Open items (to verify before or during build)

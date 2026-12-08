@@ -23,6 +23,16 @@ from collector.config import DATA, ROOT
 from collector.util import now_ms
 
 SRC = "candidates:"
+# Every bet type trades since 2026-12-08 (DECISIONS D15). Full-game winners keep the engine's own caps ($1,000 per leg
+# per trade, $10,000 per leg per game); every other bet type is held to this many dollars per leg per trade and
+# cumulative per pair, through the cap=<dollars> note the engine honours (arb/paper.py note_cap). Props have thinner
+# books and rules the judge was less sure about, so a wrong template is limited to small money.
+NON_WINNER_CAP = 250.0
+
+
+def note_cap(map_key):
+    """' cap=250' for every bet type but the full-game winner, '' for the winner."""
+    return "" if str(map_key).endswith("_full_game_winner") else f" cap={NON_WINNER_CAP:g}"
 
 
 def _judge_summary(source, template_pair_id):
@@ -57,7 +67,8 @@ def run(sources=None, write=True):
                 "kalshi_rules_hash": r.kalshi_rules_hash, "polyus_rules_hash": r.polyus_rules_hash,
                 "flagged_ts": now, "updated_ts": now, "is_active": True,
                 "source": SRC + source,
-                "note": f"{r.league} {r.map_key} direction={r.direction} key={r.match_key} template={r.template_pair_id}",
+                "note": f"{r.league} {r.map_key} direction={r.direction} key={r.match_key} template={r.template_pair_id}"
+                        + note_cap(r.map_key),
             }
     existing = F.load_flags()
     by_id = {f["pair_id"]: f for f in existing}
@@ -68,7 +79,8 @@ def run(sources=None, write=True):
             by_id[pid] = row
             added += 1
         elif not prev.get("is_active") or prev.get("kalshi_rules_hash") != row["kalshi_rules_hash"] \
-                or prev.get("polyus_rules_hash") != row["polyus_rules_hash"] or prev.get("judge_verdict") != row["judge_verdict"]:
+                or prev.get("polyus_rules_hash") != row["polyus_rules_hash"] or prev.get("judge_verdict") != row["judge_verdict"] \
+                or prev.get("note") != row["note"]:                      # a changed cap must reach the engine
             row["flagged_ts"] = prev.get("flagged_ts") or now
             by_id[pid] = row
             updated += 1
