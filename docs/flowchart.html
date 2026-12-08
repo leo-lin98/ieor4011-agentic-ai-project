@@ -7,47 +7,44 @@
 <style>
   :root {
     /* The slide is 16:9. The diagram itself retains the reference image's proportions. */
-    --slide-width: 1920px; --slide-height: 1080px; --diagram-scale: .86;
+    --slide-width: 1920px; --slide-height: 1080px; --diagram-scale: .78;
     --ink: #111; --line: #555; --panel: #f7f7f9; --card: #fbfbfc;
     --card-border: #d7d7da; --group-border: #b8b8bb;
     --red: #ff304b; --green: #188d18; --red-bg: #fee4e6; --green-bg: #defbd9;
     --heading-size: 38px; --card-title-size: 27px; --body-size: 23px; --label-size: 20px;
-    --panel-radius: 27px; --card-radius: 23px; --card-padding: 26px 34px;
+    --panel-radius: 27px; --card-radius: 23px; --card-padding: 20px 28px;
     --card-shadow: 0 5px 10px #00000014, 0 1px 2px #00000016;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: #e9e9eb; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
   .viewport { overflow: auto; }
   .slide { position: relative; width: var(--slide-width); height: var(--slide-height); overflow: hidden; background: #fff; }
-  .diagram { position: absolute; width: 2172px; height: 724px; left: 26px; top: 228px; transform: scale(var(--diagram-scale)); transform-origin: top left; }
-  .stage { position: absolute; top: 66px; height: 626px; border-radius: var(--panel-radius); background: var(--panel); }
+  .diagram { position: absolute; width: 2172px; height: 724px; left: 267px; top: 100px; transform: scale(var(--diagram-scale)); transform-origin: top left; }
+  .stage { position: absolute; top: 66px; height: 700px; border-radius: var(--panel-radius); background: var(--panel); }
   .stage--collect { left: 51px; width: 345px; }
-  .stage--identify { left: 419px; width: 989px; }
-  .stage--trade { left: 1429px; width: 340px; }
-  .stage--analyze { left: 1789px; width: 338px; }
+  .stage--identify { left: 419px; width: 950px; }
+  .stage--trade { left: 1389px; width: 340px; }
+  .stage--analyze { left: 51px; top: 800px; width: 1678px; height: 250px; }
   .stage-title { position: absolute; top: 19px; left: 27px; display: flex; align-items: center; gap: 15px; margin: 0; font-size: var(--heading-size); line-height: 1; letter-spacing: -1px; }
   .stage-icon { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #fff, #e9e9eb); }
   .stage-icon svg { width: 38px; height: 38px; }
   .connections { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .connections path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .connections .access { stroke-dasharray: 8 7; }
   .connections .red { stroke: var(--red); } .connections .green { stroke: var(--green); }
   .group { position: absolute; border: 2px dashed var(--group-border); border-radius: 23px; }
   .group-label { position: absolute; left: 16px; top: -21px; padding: 7px 19px; border-radius: 30px; background: #ededf0; font-size: 19px; font-weight: 700; line-height: 1; }
-  .card { position: absolute; padding: var(--card-padding); border: 2px solid var(--card-border); border-radius: var(--card-radius); background: linear-gradient(#fff, #f8f8fa); box-shadow: var(--card-shadow); }
+  .card { display: block; position: absolute; padding: var(--card-padding); border: 2px solid var(--card-border); border-radius: var(--card-radius); background: linear-gradient(#fff, #f8f8fa); box-shadow: var(--card-shadow); }
   .card--ai { border: 2px solid transparent; background: linear-gradient(#fff, #faf9fb) padding-box, linear-gradient(120deg, #087bff 8%, #c225ff 43%, #ff344b 78%, #ff8d00 100%) border-box; }
-  .card h3 { margin: 3px 45px 4px 0; font-size: var(--card-title-size); line-height: 1.08; letter-spacing: -.8px; }
+  .card h3 { margin: 0 50px 4px 0; min-height: 36px; font-size: var(--card-title-size); line-height: 36px; letter-spacing: -.8px; white-space: nowrap; }
   .card p { margin: 0; font-size: var(--body-size); line-height: 1.16; letter-spacing: -.35px; }
   .card strong { font-weight: 700; }
-  .card-icon { position: absolute; right: 13px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid #d8d8dc; border-radius: 50%; background: #fff; }
-  .card-icon svg { width: 29px; height: 29px; }
+  .card-icon { position: absolute; right: 28px; top: 20px; width: 36px; height: 36px; display: grid; place-items: center; border: 1.5px solid #d8d8dc; border-radius: 50%; background: #fff; }
+  .card-icon svg { width: 24px; height: 24px; }
   .card-icon--ai { border-color: #ff8ae5; box-shadow: 0 0 0 1px #b185ff; }
-  .card-icon--ai svg { width: 27px; height: 27px; }
+  .card-icon--ai svg { width: 23px; height: 23px; }
   .pill { position: absolute; display: inline-block; padding: 9px 23px; border-radius: 30px; font-size: var(--label-size); font-weight: 700; line-height: 1; white-space: nowrap; }
   .pill--red { color: #a90000; background: var(--red-bg); } .pill--green { color: #08610d; background: var(--green-bg); }
-  .card--compact { padding: 18px 25px; }
-  .card--compact h3 { margin-top: 0; }
-  .card--approved { padding: 18px 25px; }
-  .card--approved p { font-size: 22px; line-height: 1.23; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -76,36 +73,63 @@
   <section class="stage stage--identify" aria-label="Identify"><h2 class="stage-title"><span class="stage-icon"><svg><use href="#search"/></svg></span>Identify</h2></section>
   <section class="stage stage--trade" aria-label="Trade"><h2 class="stage-title"><span class="stage-icon"><svg><use href="#trade"/></svg></span>Trade</h2></section>
   <section class="stage stage--analyze" aria-label="Analyze"><h2 class="stage-title"><span class="stage-icon"><svg><use href="#bars"/></svg></span>Analyze</h2></section>
-  <div class="group" style="left:458px;top:188px;width:587px;height:157px"><span class="group-label">Sports</span></div>
-  <div class="group" style="left:458px;top:375px;width:587px;height:165px"><span class="group-label">Non-sports</span></div>
+  <div class="group" style="left:458px;top:188px;width:591px;height:176px"><span class="group-label">Sports</span></div>
+  <div class="group" style="left:458px;top:394px;width:591px;height:358px"><span class="group-label">Non-sports</span></div>
   <svg class="connections" viewBox="0 0 2172 724" aria-hidden="true">
-    <path d="M366 329h45q15 0 15-15v-31q0-16 16-16h32" marker-end="url(#arrow)"/><path d="M411 329q15 0 15 15v100q0 16 16 16h32" marker-end="url(#arrow)"/>
-    <path d="M730 267h45" marker-end="url(#arrow)"/><path d="M730 460h48" marker-end="url(#arrow)"/>
-    <path d="M1026 267h22q19 0 19 19v84q0 16 16 16h41" marker-end="url(#arrow)"/><path d="M1028 460h21q18 0 18-18v-40q0-16 16-16"/>
-    <path d="M1374 390h90" marker-end="url(#arrow)"/><path d="M1241 437v104" class="red" marker-end="url(#arrow-red)"/>
-    <path d="M986 591H618q-24 0-24-24v-45" class="red" marker-end="url(#arrow-red)"/>
-    <path d="M1302 591h116q21 0 21-20v-106q0-20 26-20" class="green" marker-end="url(#arrow-green)"/>
-    <path d="M1602 343v-45" marker-end="url(#arrow)"/><path d="M1602 463v77" marker-end="url(#arrow)"/><path d="M1744 400h72" marker-end="url(#arrow)"/>
-    <path d="M1964 298v-36q0-24-25-24h-198" marker-end="url(#arrow)"/>
-    <path d="M228 660q1 14 20 14h1194q23 0 34-18" marker-end="url(#arrow)"/>
+    <path d="M366 329h45q15 0 15-15v-31q0-16 16-16h32" marker-end="url(#arrow)"/><path d="M411 329q15 0 15 15v115q0 16 16 16h32" marker-end="url(#arrow)"/>
+    <path d="M730 267h45" marker-end="url(#arrow)"/><path d="M730 475h48" marker-end="url(#arrow)"/>
+    <!-- Sports bypasses assessment and goes directly to human review. -->
+    <path d="M1026 267h190q22 0 22 22v86" marker-end="url(#arrow)"/>
+    <!-- An approved sports review goes directly to tracked contracts. -->
+    <path d="M1026 255h13q18 0 18-18v-62q0-20 20-20h308q20 0 20 20v415q0 20 22 20" class="green" marker-end="url(#arrow-green)"/>
+    <!-- Non-sports review goes through assessment before human review. -->
+    <path d="M905 551v44" marker-end="url(#arrow)"/>
+    <path d="M1031 654h185q22 0 22-22V508" class="red" marker-end="url(#arrow-red)"/>
+    <path d="M1380 441h46" class="green" marker-end="url(#arrow-green)"/>
+    <path d="M1380 465h20q16 0 16 16v153q0 16 11 16" class="green" marker-end="url(#arrow-green)"/>
+    <path d="M1562 342v-33" marker-end="url(#arrow)"/><path d="M1562 475v65" marker-end="url(#arrow)"/>
+    <!-- Dashed arrows point to the results the Review Agent can access. -->
+    <path d="M1114 949h624q22 0 22-22V260q0-22-22-22h-37" class="access" marker-end="url(#arrow)"/>
+    <path d="M800 870v-26q0-19 19-19h218q23 0 23-23V290q0-23-24-23h-10" class="access" marker-end="url(#arrow)"/>
+    <path d="M890 870v-9q0-17 17-17h103q23 0 23-23V475h-4" class="access" marker-end="url(#arrow)"/>
+    <path d="M228 663v62q0 24 24 24h1150q23 0 34-18v-31" marker-end="url(#arrow)"/>
   </svg>
-  <article class="card" style="left:85px;top:243px;width:282px;height:167px"><span class="card-icon"><svg><use href="#database"/></svg></span><h3>Scrape</h3><p>Open contracts from<br><strong>Polymarket US<br>and Kalshi</strong></p></article>
-  <article class="card" style="left:85px;top:530px;width:282px;height:132px"><span class="card-icon"><svg><use href="#chart"/></svg></span><h3>Stream</h3><p>Pricing data for<br>tracked contracts</p></article>
-  <article class="card card--compact" style="left:477px;top:207px;width:254px;height:119px"><span class="card-icon"><svg><use href="#filter"/></svg></span><h3>Filter</h3><p>Rule-based<br>matching</p></article>
-  <article class="card card--compact card--ai" style="left:778px;top:207px;width:248px;height:119px"><span class="card-icon card-icon--ai"><svg><use href="#sparkle"/></svg></span><h3>Review</h3><p>Rules of<br>contracts</p></article>
-  <article class="card card--compact card--ai" style="left:477px;top:399px;width:254px;height:123px"><span class="card-icon card-icon--ai"><svg><use href="#sparkle"/></svg></span><h3>Embeddings</h3><p>Find using<br>embeddings</p></article>
-  <article class="card card--compact card--ai" style="left:782px;top:399px;width:247px;height:123px"><span class="card-icon card-icon--ai"><svg><use href="#sparkle"/></svg></span><h3>Review</h3><p>Rules of<br>contracts</p></article>
-  <article class="card card--ai" style="left:1126px;top:288px;width:249px;height:150px;padding:23px 39px"><span class="card-icon card-icon--ai"><svg><use href="#sparkle"/></svg></span><h3>Assess</h3><p>Exceptional<br>risks &amp; rule<br>differences</p></article>
-  <article class="card card--compact" style="left:986px;top:541px;width:317px;height:96px;padding:10px 36px"><span class="card-icon"><svg><use href="#person"/></svg></span><h3>Human Review</h3><p>Review contested<br>contracts</p></article>
-  <article class="card card--compact" style="left:1462px;top:176px;width:279px;height:122px;padding:18px 29px"><span class="card-icon"><svg><use href="#database"/></svg></span><h3>Store</h3><p>Open positions,<br>closed trades, PnL</p></article>
-  <article class="card card--compact" style="left:1466px;top:342px;width:278px;height:122px;padding:18px 34px"><span class="card-icon"><svg><use href="#bolt"/></svg></span><h3>Simulate</h3><p>Trades using<br>3 types of delays</p></article>
-  <article class="card card--approved" style="left:1467px;top:540px;width:284px;height:121px"><span class="card-icon"><svg><use href="#layers"/></svg></span><p>Approved contracts<br>and their prices<br>to find arbitrage</p></article>
-  <article class="card card--ai" style="left:1819px;top:297px;width:288px;height:177px;padding:31px 33px"><span class="card-icon card-icon--ai"><svg><use href="#sparkle"/></svg></span><h3>Review Agent</h3><p>Explain recent<br>trades, positions,<br>and performance</p></article>
-  <span class="pill pill--red" style="left:1121px;top:475px">Flag / Uncertain</span>
-  <span class="pill pill--red" style="left:705px;top:572px">Reject / Exclude</span>
-  <span class="pill pill--green" style="left:1330px;top:572px">Approve</span>
+  <flow-card class="card" style="left:85px;top:243px;width:282px" icon="database"><h3>Scrape</h3><p>Open contracts from<br><strong>Polymarket US<br>and Kalshi</strong></p></flow-card>
+  <flow-card class="card" style="left:85px;top:530px;width:282px" icon="chart"><h3>Stream</h3><p>Pricing data for<br>tracked contracts</p></flow-card>
+  <flow-card class="card" style="left:477px;top:207px;width:254px" icon="filter"><h3>Filter</h3><p>Rule-based<br>matching</p></flow-card>
+  <flow-card class="card card--ai" style="left:778px;top:207px;width:248px" icon="sparkle"><h3>Review</h3><p>Rules of<br>contracts</p></flow-card>
+  <flow-card class="card card--ai" style="left:477px;top:414px;width:254px" icon="sparkle"><h3>Embeddings</h3><p>Find using<br>embeddings</p></flow-card>
+  <flow-card class="card card--ai" style="left:782px;top:414px;width:247px" icon="sparkle"><h3>Review</h3><p>Rules of<br>contracts</p></flow-card>
+  <flow-card class="card card--ai" style="left:782px;top:595px;width:249px" icon="sparkle"><h3>Assess</h3><p>Exceptional risks &amp;<br>rule differences</p></flow-card>
+  <flow-card class="card" style="left:1080px;top:375px;width:300px" icon="person"><h3>Human Review</h3><p>Review contested<br>contracts</p></flow-card>
+  <flow-card class="card" style="left:1422px;top:176px;width:279px" icon="database"><h3>Store</h3><p>Open positions,<br>closed trades, PnL</p></flow-card>
+  <flow-card class="card" style="left:1426px;top:342px;width:278px" icon="bolt"><h3>Simulate</h3><p>Trades using<br>3 types of delays</p></flow-card>
+  <flow-card class="card" style="left:1427px;top:540px;width:284px" icon="layers"><h3>Track</h3><p>Approved contracts<br>and their prices<br>to find arbitrage</p></flow-card>
+  <flow-card class="card card--ai" style="left:666px;top:870px;width:448px" icon="sparkle"><h3>Review Agent</h3><p>Explain recent<br>trades, positions,<br>and performance</p></flow-card>
+  <span class="pill pill--red" style="left:1050px;top:218px">Flag / Uncertain</span>
+  <span class="pill pill--green" style="left:1245px;top:136px">Approve</span>
+  <span class="pill pill--red" style="left:1045px;top:611px">Flag / Uncertain</span>
+  <span class="pill pill--green" style="left:1350px;top:510px">Approve</span>
 </div>
 </main>
 </div>
+<script>
+  // Shared card component: set its icon attribute and supply a heading and body.
+  class FlowCard extends HTMLElement {
+    connectedCallback() {
+      if (this.querySelector('.card-icon')) return;
+      const icon = document.createElement('span');
+      icon.className = `card-icon${this.classList.contains('card--ai') ? ' card-icon--ai' : ''}`;
+      icon.setAttribute('aria-hidden', 'true');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', `#${this.getAttribute('icon')}`);
+      svg.append(use);
+      icon.append(svg);
+      this.prepend(icon);
+    }
+  }
+  customElements.define('flow-card', FlowCard);
+</script>
 </body>
 </html>
