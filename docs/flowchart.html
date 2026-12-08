@@ -11,6 +11,7 @@
     --ink: #111; --line: #555; --panel: #f7f7f9; --card: #fbfbfc;
     --card-border: #d7d7da; --group-border: #b8b8bb;
     --red: #ff304b; --green: #188d18; --red-bg: #fee4e6; --green-bg: #defbd9;
+    --yellow-bg: #fff0bc; --yellow-ink: #725400;
     --heading-size: 38px; --card-title-size: 27px; --body-size: 23px; --label-size: 20px;
     --panel-radius: 27px; --card-radius: 23px; --card-padding: 20px 28px;
     --card-icon-inset: 10px;
@@ -21,11 +22,11 @@
   .viewport { overflow: auto; }
   .slide { position: relative; width: var(--slide-width); height: var(--slide-height); overflow: hidden; background: #fff; }
   .diagram { position: absolute; width: 2172px; height: 724px; left: 267px; top: 100px; transform: scale(var(--diagram-scale)); transform-origin: top left; }
-  .stage { position: absolute; top: 66px; height: 700px; border-radius: var(--panel-radius); background: var(--panel); }
-  .stage--collect { left: 51px; width: 345px; }
+  .stage { position: absolute; top: 66px; height: 722px; border-radius: var(--panel-radius); background: var(--panel); }
+  .stage--collect { left: 51px; width: 348px; }
   .stage--identify { left: 419px; width: 950px; }
-  .stage--trade { left: 1389px; width: 340px; }
-  .stage--analyze { left: 51px; top: 800px; width: 1678px; height: 145px; }
+  .stage--trade { left: 1389px; width: 350px; }
+  .stage--analyze { left: 51px; top: 808px; width: 1688px; height: 131px; }
   .stage-title { position: absolute; top: 19px; left: 27px; display: flex; align-items: center; gap: 15px; margin: 0; font-size: var(--heading-size); line-height: 1; letter-spacing: -1px; }
   .stage-icon { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #fff, #e9e9eb); }
   .stage-icon svg { width: 38px; height: 38px; }
@@ -46,6 +47,13 @@
   .card-icon--ai svg { width: 23px; height: 23px; }
   .pill { position: absolute; display: inline-block; padding: 9px 23px; border-radius: 30px; font-size: var(--label-size); font-weight: 700; line-height: 1; white-space: nowrap; }
   .pill--red { color: #a90000; background: var(--red-bg); } .pill--green { color: #08610d; background: var(--green-bg); }
+  .pill--yellow { color: var(--yellow-ink); background: var(--yellow-bg); }
+  .legend { position: absolute; left: 51px; top: 975px; display: flex; align-items: center; gap: 34px; font-size: var(--label-size); color: #48484d; }
+  .legend-item { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+  .legend-swatch { width: 32px; height: 26px; border: 2px solid var(--card-border); border-radius: 7px; background: var(--card); }
+  .legend-icon { position: static; flex: none; width: 32px; height: 32px; }
+  .legend-icon svg { width: 21px; height: 21px; }
+
 </style>
 </head>
 <body>
@@ -64,6 +72,7 @@
       <symbol id="filter" viewBox="0 0 32 32"><path d="M5 7h22l-8 10v8l-6 3V17L5 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
       <symbol id="bolt" viewBox="0 0 32 32"><path d="M18 3 7 18h8l-1 11 11-16h-8l1-10Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
       <symbol id="person" viewBox="0 0 32 32"><circle cx="16" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 25v-2c0-4 3-6 8-6s8 2 8 6v2H8Z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+      <symbol id="agent" viewBox="0 0 32 32"><path d="M16 15 9 8m8 7 7-6m-8 8v7" fill="none" stroke="url(#sparkle-gradient)" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="4" fill="url(#sparkle-gradient)"/><circle cx="7.5" cy="6.5" r="3" fill="#1685ff"/><circle cx="25" cy="7.5" r="3" fill="#ce38ec"/><circle cx="16" cy="26" r="3" fill="#ef579c"/></symbol>
       <symbol id="sparkle" viewBox="0 0 32 32"><path d="M16 2c1 8 4 11 12 13-8 2-11 5-12 13-2-8-5-11-13-13C11 13 14 10 16 2Z" fill="url(#sparkle-gradient)"/><path d="M25 2c.5 3 1.5 4 4.5 4.5C26.5 7 25.5 8 25 11c-.5-3-1.5-4-4.5-4.5C23.5 6 24.5 5 25 2Z" fill="#ff9ac6"/></symbol>
       <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#555" stroke="none"/></marker>
       <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#ff304b" stroke="none"/></marker>
@@ -75,7 +84,7 @@
   <section class="stage stage--trade" aria-label="Trade"><h2 class="stage-title"><span class="stage-icon"><svg><use href="#trade"/></svg></span>Trade</h2></section>
   <section class="stage stage--analyze" aria-label="Analyze"><h2 class="stage-title"><span class="stage-icon"><svg><use href="#bars"/></svg></span>Analyze</h2></section>
   <div class="group" style="left:458px;top:188px;width:591px;height:176px"><span class="group-label">Sports</span></div>
-  <div class="group" style="left:458px;top:394px;width:591px;height:358px"><span class="group-label">Non-sports</span></div>
+  <div class="group" style="left:458px;top:394px;width:591px;height:370px"><span class="group-label">Non-sports</span></div>
   <svg class="connections" viewBox="0 0 2172 724" aria-hidden="true">
     <path d="M366 329h45q15 0 15-15v-31q0-16 16-16h32" marker-end="url(#arrow)"/><path d="M411 329q15 0 15 15v115q0 16 16 16h32" marker-end="url(#arrow)"/>
     <path d="M730 267h45" marker-end="url(#arrow)"/><path d="M730 475h48" marker-end="url(#arrow)"/>
@@ -83,33 +92,41 @@
     <path d="M1026 267h190q22 0 22 22v86" class="red" marker-end="url(#arrow-red)"/>
     <!-- An approved sports review goes directly to tracked contracts. -->
     <path d="M1026 255h13q18 0 18-18v-62q0-20 20-20h308q20 0 20 20v413q0 20 20 20h2" class="green" marker-end="url(#arrow-green)"/>
-    <!-- Non-sports review goes through assessment before human review. -->
-    <path d="M905 551v44" marker-end="url(#arrow)"/>
+    <!-- Review feeds assessment; assessment and research exchange information. -->
+    <path d="M905 551v56" marker-end="url(#arrow)"/>
+    <path d="M731 675h51" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
     <!-- Non-sports approvals join the route to Track. -->
     <path d="M1029 530h14q16 0 16 16v4q0 16 16 16h330" class="green"/>
-    <path d="M1031 665h344q20 0 20-20v-17q0-20 20-20" class="green"/>
-    <path d="M1031 654h185q22 0 22-22V508" class="red" marker-end="url(#arrow-red)"/>
+    <path d="M1031 677h344q20 0 20-20v-29q0-20 20-20" class="green"/>
+    <path d="M1031 666h185q22 0 22-22V508" class="red" marker-end="url(#arrow-red)"/>
     <path d="M1350 465h55" class="green"/>
-    <path d="M1562 358v-45" marker-end="url(#arrow)"/><path d="M1562 495v45" marker-end="url(#arrow)"/>
+    <path d="M1562 358v-45" marker-end="url(#arrow)"/><path d="M1562 540v-45" marker-end="url(#arrow)"/>
     <!-- Dashed arrows show access to each section as a whole. -->
-    <path d="M755 810V766" class="access" marker-end="url(#arrow)"/>
-    <path d="M1556 810V766" class="access" marker-end="url(#arrow)"/>
-    <path d="M228 663v62q0 24 24 24h1293q23 0 23-23v-49" marker-end="url(#arrow)"/>
+    <path d="M755 818V788" class="access" marker-end="url(#arrow)"/>
+    <path d="M1556 818V788" class="access" marker-end="url(#arrow)"/>
+    <path d="M228 663v89q0 24 24 24h1293q23 0 23-23v-76" marker-end="url(#arrow)"/>
   </svg>
   <flow-card class="card" style="left:85px;top:243px;width:282px" icon="database"><h3>Scrape</h3><p>Open contracts from<br><strong>Polymarket US<br>and Kalshi</strong></p></flow-card>
   <flow-card class="card" style="left:85px;top:530px;width:282px" icon="chart"><h3>Stream</h3><p>Pricing data for<br>tracked contracts</p></flow-card>
   <flow-card class="card" style="left:477px;top:207px;width:254px" icon="filter"><h3>Filter</h3><p>Rule-based<br>matching</p></flow-card>
   <flow-card class="card card--ai" style="left:778px;top:207px;width:248px" icon="sparkle"><h3>Review</h3><p>Rules of<br>contracts</p></flow-card>
-  <flow-card class="card card--ai" style="left:477px;top:414px;width:254px" icon="sparkle"><h3>Find</h3><p>Potentially relevant<br>contracts using<br>embeddings</p></flow-card>
+  <flow-card class="card card--ai" style="left:477px;top:414px;width:254px" icon="sparkle"><h3>Find</h3><p>Relevant contracts<br>using embeddings</p></flow-card>
   <flow-card class="card card--ai" style="left:782px;top:414px;width:247px" icon="sparkle"><h3>Review</h3><p>Rules of<br>contracts</p></flow-card>
-  <flow-card class="card card--ai" style="left:782px;top:595px;width:249px" icon="sparkle"><h3>Assess</h3><p>Exceptional risks &amp;<br>rule differences</p></flow-card>
+  <flow-card class="card card--ai" style="left:477px;top:607px;width:254px" icon="agent"><h3>Research</h3><p>Web research to<br>assess risk</p></flow-card>
+  <flow-card class="card card--ai" style="left:782px;top:607px;width:249px" icon="agent"><h3>Assess</h3><p>Exceptional risks &amp;<br>rule differences</p></flow-card>
   <flow-card class="card" style="left:1080px;top:375px;width:270px" icon="person"><h3>Human</h3><p>Review contested<br>contracts</p></flow-card>
   <flow-card class="card" style="left:1422px;top:176px;width:279px" icon="database"><h3>Store</h3><p>Open positions,<br>closed trades, PnL</p></flow-card>
   <flow-card class="card" style="left:1426px;top:358px;width:278px" icon="bolt"><h3>Simulate</h3><p>Trades using<br>3 types of delays</p></flow-card>
   <flow-card class="card" style="left:1427px;top:540px;width:284px" icon="layers"><h3>Track</h3><p>Approved contracts<br>and their prices</p></flow-card>
-  <flow-card class="card card--ai" style="left:400px;top:810px;width:1250px" icon="sparkle"><h3>Review Agent</h3><p>Explain recent trades, positions, and performance</p></flow-card>
+  <flow-card class="card card--ai" style="left:400px;top:818px;width:1250px" icon="agent"><h3>Q&amp;A Agent</h3><p>Explain trades, performance, and accepted / rejected contract counts</p></flow-card>
+  <span class="pill pill--yellow" style="left:848px;top:560px">Escalate</span>
   <span class="pill pill--red" style="left:1150px;top:225px">Flag / Uncertain</span>
   <span class="pill pill--green" style="left:1350px;top:510px">Approve</span>
+  <div class="legend" aria-label="Legend">
+    <span class="legend-item"><span class="legend-swatch" aria-hidden="true"></span>Deterministic</span>
+    <span class="legend-item"><span class="card-icon card-icon--ai legend-icon" aria-hidden="true"><svg><use href="#sparkle"/></svg></span>LLM-enabled</span>
+    <span class="legend-item"><span class="card-icon card-icon--ai legend-icon" aria-hidden="true"><svg><use href="#agent"/></svg></span>Agentic</span>
+  </div>
 </div>
 </main>
 </div>
