@@ -680,12 +680,12 @@
   "date": "2026-12-03"
  },
  "ef625ca17148a545": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.91,
-  "reasoning": "The rules match on the first-half period and scoring basis, and they refer to the same scheduled game. The unresolved in-scope issue is a tied first half: ties are possible in a half market, and PolyUS explicitly says the market settles to Tie without specifying how that outcome pays on the binary Liberty YES/NO contract. Kalshi says YES pays if Liberty wins but does not expressly state the tie payout. The postponement and other game-interruption differences are accepted risks and do not determine this verdict.",
-  "human_review_question": "For this PolyUS binary Liberty first-half market, when the first half is tied and the rules say the market settles to Tie, does Liberty YES settle as a loss (and NO pay), or is there a different payout such as a refund, push, or separate Tie outcome? Also confirm how Kalshi settles YES/NO on a tied first half.",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -760,9 +760,101 @@
   ],
   "map_key": "cfb_half1_winner",
   "n_pairs": 20,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-12-03"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765699502,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.91,
+   "reasoning": "The rules match on the first-half period and scoring basis, and they refer to the same scheduled game. The unresolved in-scope issue is a tied first half: ties are possible in a half market, and PolyUS explicitly says the market settles to Tie without specifying how that outcome pays on the binary Liberty YES/NO contract. Kalshi says YES pays if Liberty wins but does not expressly state the tie payout. The postponement and other game-interruption differences are accepted risks and do not determine this verdict.",
+   "human_review_question": "For this PolyUS binary Liberty first-half market, when the first half is tied and the rules say the market settles to Tie, does Liberty YES settle as a loss (and NO pay), or is there a different payout such as a refund, push, or separate Tie outcome? Also confirm how Kalshi settles YES/NO on a tied first half.",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Liberty wins the first half; only points scored during the first half count.",
+     "polyus": "Settles to the first-half winner; if the teams score the same number of first-half points, settles to Tie.",
+     "same": "unsure",
+     "note": "Both identify a first-half result, but PolyUS does not state in this text how a Tie outcome maps to the binary YES/NO payout for Liberty."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "YES pays if Liberty wins the first half.",
+     "polyus": "YES is for the question of whether Liberty wins the first half; the tie rule says the market settles to Tie.",
+     "same": "unsure",
+     "note": "The mapping appears to match when either team wins. The text does not establish whether a first-half tie makes PolyUS YES lose, produces some other payout, or is handled another way."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "Silent on what happens if the first half is tied; it says YES resolves if Liberty wins.",
+     "polyus": "If both teams score the same number of points in the first half, the market settles to Tie.",
+     "same": "unsure",
+     "note": "A first-half tie is possible. A human must verify the payout of the Liberty binary YES/NO contract when PolyUS settles the market to Tie."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Only points scored during the first half count.",
+     "polyus": "Settles to the winner of the first half.",
+     "same": "yes",
+     "note": "Neither rule makes later play or overtime part of the first-half result."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "First half; points scored during the first half count.",
+     "polyus": "Winner of the first half; a tie is based on both teams scoring the same number of points in the first half.",
+     "same": "yes",
+     "note": "Both use the first-half score in points."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "The Jacksonville St. vs Liberty game originally scheduled for Dec. 4, 2026.",
+     "polyus": "The Jacksonville State vs Liberty game scheduled for Dec. 4, 2026 at 6:00 PM ET, as of the event's first instrument listing.",
+     "same": "yes",
+     "note": "The rules refer to the same scheduled game and date; the supplied event time is consistent with the listed schedule."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Does not name a resolution source; its postponement clause refers to the official final result.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "yes",
+     "note": "The wording is not identical, but both point to the official game result / governing body for the result."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "If postponed but begun within 48 hours of the originally scheduled start, remains open and resolves based on the official final result; if not started within 48 hours, resolves to a fair price.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time not within 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "no",
+     "note": "Accepted risk: the triggers and wording are not exactly the same, though both specify a 48-hour window and a fair-price outcome outside it. This does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent on cancellation, suspension, or a shortened game, apart from its postponed-game rule.",
+     "polyus": "Mentions suspension in its 48-hour rescheduling rule; silent on a shortened game or other cancellation handling.",
+     "same": "unsure",
+     "note": "Accepted risk: these contingencies may be handled differently, and do not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Includes a generic non-affiliation disclaimer.",
+     "polyus": "No other potentially payout-changing rule stated.",
+     "same": "yes",
+     "note": "No additional in-scope payout difference identified."
+    }
+   ],
+   "map_key": "cfb_half1_winner",
+   "n_pairs": 20,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-12-03"
+  }
  },
  "a8e2a0824d0eb9a7": {
   "status": "unsure",

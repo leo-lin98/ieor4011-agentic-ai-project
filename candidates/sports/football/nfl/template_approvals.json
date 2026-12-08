@@ -595,12 +595,12 @@
   "date": "2026-11-26"
  },
  "2009d362120eb3c0": {
-  "status": "unsure",
-  "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.79,
-  "reasoning": "The receiving-yards threshold, game, and direction match on their face. However, Polymarket US expressly gives a fair-price settlement when the player takes no qualifying snap, while Kalshi only expressly provides that treatment for a player who is active but does not appear in a live play. Kalshi's treatment of an inactive player is not stated, so the rules do not establish identical payouts for that in-scope player-participation outcome. The discrepancy in postponement and other game-status rules is an accepted risk and does not affect the verdict.",
-  "human_review_question": "For Kalshi, how does this player-prop market settle if the player is inactive and takes no snap: NO, or the fair market price? Also confirm whether Kalshi uses the official box score at game conclusion and how it treats stat corrections enforced after settlement.",
+  "status": "approved",
+  "opposite_side_ok": false,
+  "verdict": "identical",
+  "confidence": null,
+  "reasoning": "Markets settle at the last fair price",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -675,9 +675,101 @@
   ],
   "map_key": "nfl_full_game_player_receiving_yards",
   "n_pairs": 619,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796766049691,
+   "decision": "approve_same_only",
+   "reviewer": "Stefan",
+   "note": "Markets settle at the last fair price",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.79,
+   "reasoning": "The receiving-yards threshold, game, and direction match on their face. However, Polymarket US expressly gives a fair-price settlement when the player takes no qualifying snap, while Kalshi only expressly provides that treatment for a player who is active but does not appear in a live play. Kalshi's treatment of an inactive player is not stated, so the rules do not establish identical payouts for that in-scope player-participation outcome. The discrepancy in postponement and other game-status rules is an accepted risk and does not affect the verdict.",
+   "human_review_question": "For Kalshi, how does this player-prop market settle if the player is inactive and takes no snap: NO, or the fair market price? Also confirm whether Kalshi uses the official box score at game conclusion and how it treats stat corrections enforced after settlement.",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Matthew Golden records 30+ receiving yards in the named game.",
+     "polyus": "YES if Matthew Golden records 30 or more receiving yards in the named game.",
+     "same": "yes",
+     "note": "The stated receiving-yards threshold matches."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "The threshold condition pays YES; the rule also says an active player who does not appear in a live play settles to the fair market price.",
+     "polyus": "The threshold condition pays YES; if the player takes no snap on offense, defense, or special teams, the market settles to the last fair market price.",
+     "same": "unsure",
+     "note": "The rules do not clearly establish what Kalshi does if the player is inactive. If Kalshi treats that case as NO while Polymarket US uses a fair price, YES=YES would not hold for every outcome."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "Silent on a tied game.",
+     "polyus": "Silent on a tied game.",
+     "same": "yes",
+     "note": "Neither rule gives a tie-specific settlement; the receiving-yards threshold remains the stated criterion."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Says the player must record the yards in the named game; does not expressly mention overtime.",
+     "polyus": "Explicitly says overtime is included if played and settles based on the official box score at the conclusion of the game.",
+     "same": "yes",
+     "note": "Kalshi does not exclude overtime; the desk convention treats the official game result/stat line as including overtime unless the rules say otherwise."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "Receiving yards in the named game; no separate period or scoring definition is stated.",
+     "polyus": "Receiving yards in the game; the threshold is 30 or more, based on the official box score at game conclusion.",
+     "same": "yes",
+     "note": "Both describe full-game receiving yards and the same threshold."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "Refers to the game originally scheduled for Nov. 25, 2026.",
+     "polyus": "Refers to the game scheduled for Nov. 25, 2026 at 8:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "The supplied pair identification establishes these as the same scheduled game."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent on a specific statistical source.",
+     "polyus": "Uses the official box score at game conclusion and says the outcome is sourced from the relevant governing body.",
+     "same": "unsure",
+     "note": "PolyUS expressly excludes stat corrections enforced after settlement; Kalshi is silent on its source and correction treatment."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent on a postponement or rescheduling window.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled outside 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "unsure",
+     "note": "Accepted risk; this does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent on cancellation, suspension, shortening, or forfeiture; it does specify a fair-price settlement for an active player who does not appear in any live play.",
+     "polyus": "Specifies a fair-price settlement for the player taking no qualifying snap, and for a game delayed, postponed, suspended, or rescheduled outside the stated 48-hour window. Silent on shortening and forfeits.",
+     "same": "unsure",
+     "note": "Accepted game-status risks do not drive the verdict. The player-participation wording is separately relevant to the unresolved inactive-player case."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Says an active player who does not appear in any live play settles to the fair market price; once the player appears in at least one live play, even if nullified by penalty, settlement is based on receiving yards recorded.",
+     "polyus": "Requires at least one snap on offense, defense, or special teams, counting a snap nullified by penalty; otherwise settles to the last fair market price.",
+     "same": "unsure",
+     "note": "The rules do not say what Kalshi does when the player is inactive. A human must confirm whether Kalshi settles that case NO or at a fair price; the latter would match PolyUS more closely. Kalshi also does not state whether post-settlement stat corrections count."
+    }
+   ],
+   "map_key": "nfl_full_game_player_receiving_yards",
+   "n_pairs": 619,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "5aa82cbacb171f08": {
   "status": "approved",
@@ -9435,12 +9527,12 @@
   "date": "2026-12-01"
  },
  "37bc76e5eb26b0cd": {
-  "status": "unsure",
-  "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.86,
-  "reasoning": "The pair matches on game and stated same-direction YES labels, and overtime is included by Polymarket US and not excluded by Kalshi. However, Polymarket US explicitly excludes passing touchdowns while Kalshi does not define whether its “touchdowns recorded” includes them. The text therefore does not establish that YES pays identically in every played-game outcome. Postponement, cancellation, suspension, and shortening differences are accepted risks and do not affect the verdict.",
-  "human_review_question": "Confirm with Kalshi whether a passing touchdown credited to Carnell Tate counts toward this market's “at least 1+ touchdowns” threshold. Also confirm whether Kalshi uses the official box score at game conclusion and how it treats official post-settlement stat corrections and offensive fake-punt/field-goal touchdowns.",
+  "status": "approved",
+  "opposite_side_ok": false,
+  "verdict": "identical",
+  "confidence": null,
+  "reasoning": "Overtime included in the market as a bet winning.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -9515,9 +9607,101 @@
   ],
   "map_key": "nfl_full_game_player_touchdowns",
   "n_pairs": 67,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-12-01"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765828975,
+   "decision": "approve_same_only",
+   "reviewer": "Stefan",
+   "note": "Overtime included in the market as a bet winning.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.86,
+   "reasoning": "The pair matches on game and stated same-direction YES labels, and overtime is included by Polymarket US and not excluded by Kalshi. However, Polymarket US explicitly excludes passing touchdowns while Kalshi does not define whether its “touchdowns recorded” includes them. The text therefore does not establish that YES pays identically in every played-game outcome. Postponement, cancellation, suspension, and shortening differences are accepted risks and do not affect the verdict.",
+   "human_review_question": "Confirm with Kalshi whether a passing touchdown credited to Carnell Tate counts toward this market's “at least 1+ touchdowns” threshold. Also confirm whether Kalshi uses the official box score at game conclusion and how it treats official post-settlement stat corrections and offensive fake-punt/field-goal touchdowns.",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Carnell Tate scores at least one touchdown; settlement is based on touchdowns recorded. The rules do not expressly exclude passing touchdowns.",
+     "polyus": "YES if Tate records one or more touchdowns, expressly excluding passing touchdowns. It counts rushing, receiving, return, and fumble-recovery touchdowns.",
+     "same": "unsure",
+     "note": "The rules leave unclear whether Kalshi counts a passing touchdown credited to Tate. That could produce a played-game outcome where YES pays on Kalshi but not on Polymarket US."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "The stated direction is same: YES pays if Tate reaches the applicable touchdown threshold.",
+     "polyus": "The stated direction is same: YES pays if Tate reaches the applicable touchdown threshold, excluding passing touchdowns.",
+     "same": "unsure",
+     "note": "The YES=YES mapping depends on whether Kalshi's touchdown definition includes passing touchdowns."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "Silent on a tie. The rules condition settlement on Tate's touchdowns, not the game's winner.",
+     "polyus": "Silent on a tie. The rules condition settlement on Tate's touchdowns, not the game's winner.",
+     "same": "yes",
+     "note": "A tied NFL result does not change the stated player-touchdown threshold."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Silent on overtime; says settlement is based on touchdowns recorded.",
+     "polyus": "“Overtime is included if played”; settles based on the official box score at the conclusion of the game.",
+     "same": "yes",
+     "note": "Under the applicable scope, the official final result includes overtime unless the rules say otherwise. Kalshi does not exclude overtime."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "The game is identified, and the threshold is at least one touchdown; the rules say touchdowns are recorded but do not define whether passing touchdowns count.",
+     "polyus": "Full game; at least one touchdown, excluding passing touchdowns. Rushing, receiving, return, and fumble-recovery touchdowns count.",
+     "same": "unsure",
+     "note": "The full-game period matches, but the scoring definition may not: Kalshi does not state the express passing-touchdown exclusion found in Polymarket US."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "Refers to the Washington vs Tennessee game originally scheduled for December 6, 2026.",
+     "polyus": "Refers to the Washington Commanders vs Tennessee Titans game scheduled for December 6, 2026 at 1:00 PM ET, as of the first instrument listing.",
+     "same": "yes",
+     "note": "The code-verified pair is the same scheduled game; no in-scope timing difference is apparent."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent on a specific resolution source; says settlement is based on touchdowns recorded.",
+     "polyus": "Uses the official box score at the conclusion of the game and says the outcome is sourced from the relevant governing body.",
+     "same": "yes",
+     "note": "No source conflict is stated; the remaining uncertainty is what touchdown types Kalshi counts and whether it honors later corrections."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent on a postponement or rescheduling window; identifies the game by its original scheduled date.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time not within 48 hours of the original schedule, settles to the last fair market price.",
+     "same": "no",
+     "note": "Accepted risk only; this difference does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "If Tate is active but does not appear in any live play, settles to the fair market price before game start. Silent on cancellation, suspension, shortening, and forfeits generally.",
+     "polyus": "If Tate does not take at least one snap on offense, defense, or special teams, settles to the last fair market price; a snap nullified by penalty counts. Also states a 48-hour rescheduling condition. Silent on other cancellation, suspension, shortening, and forfeit cases.",
+     "same": "no",
+     "note": "Accepted risk only; differences in these exceptional settlement cases do not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Says touchdowns on fake punts or field goals by the offensive team do not count as a special teams touchdown. Silent on post-settlement stat corrections.",
+     "polyus": "Lists return and fumble-recovery touchdowns among those that count; says stat corrections enforced after settlement do not count.",
+     "same": "unsure",
+     "note": "The rules do not make clear how Kalshi treats a player touchdown on an offensive fake punt or field-goal play, or whether it honors official stat corrections after settlement. The primary human check is Kalshi's treatment of passing touchdowns; also confirm these two details if material."
+    }
+   ],
+   "map_key": "nfl_full_game_player_touchdowns",
+   "n_pairs": 67,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-12-01"
+  }
  },
  "4b73e002e2bd416c": {
   "status": "rejected",

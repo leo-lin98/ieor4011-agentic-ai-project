@@ -2465,12 +2465,12 @@
   "date": "2026-11-26"
  },
  "80bef7e415a5b608": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.94,
-  "reasoning": "The contracts use the same first-half period and points, and agree that YES pays when Miami wins. The unresolved in-scope case is a tied first half. Kalshi says YES pays if Miami wins, but does not expressly state the tie settlement; Polymarket says the market settles to Tie without saying how that maps to its binary Yes/No payouts. Since a tie can occur at halftime, the rules do not establish whether the stated same-direction mapping holds in every outcome. Postponement and suspension differences are accepted risks and do not affect this verdict.",
-  "human_review_question": "For this binary Polymarket US market, when the first half is tied and the rules say it settles to Tie, what are the actual Yes and No payouts? Confirm whether that tie settlement matches Kalshi's settlement when Miami does not win the first half.",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -2545,9 +2545,101 @@
   ],
   "map_key": "nba_half1_winner",
   "n_pairs": 18,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765635511,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.94,
+   "reasoning": "The contracts use the same first-half period and points, and agree that YES pays when Miami wins. The unresolved in-scope case is a tied first half. Kalshi says YES pays if Miami wins, but does not expressly state the tie settlement; Polymarket says the market settles to Tie without saying how that maps to its binary Yes/No payouts. Since a tie can occur at halftime, the rules do not establish whether the stated same-direction mapping holds in every outcome. Postponement and suspension differences are accepted risks and do not affect this verdict.",
+   "human_review_question": "For this binary Polymarket US market, when the first half is tied and the rules say it settles to Tie, what are the actual Yes and No payouts? Confirm whether that tie settlement matches Kalshi's settlement when Miami does not win the first half.",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Miami wins the first half; only first-half points count.",
+     "polyus": "Settles to the winner of the first half; if the teams score the same number of points, it settles to Tie.",
+     "same": "unsure",
+     "note": "On a tie, Polymarket names a Tie outcome but does not explain how that outcome maps to the binary Yes/No payouts."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "YES pays if Miami wins the first half.",
+     "polyus": "YES is for the question of whether Miami wins the first half; the rules separately say a tied half settles to Tie.",
+     "same": "unsure",
+     "note": "The mapping agrees on a Miami win and appears to agree on a Miami loss. The rules do not establish whether Kalshi YES equals Polymarket YES or NO in the tied-half outcome."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "Silent on a tied first half.",
+     "polyus": "If both teams score the same number of points in the first half, the market settles to Tie.",
+     "same": "unsure",
+     "note": "A first half can end tied even though an NBA game cannot end tied after overtime. The payout for Polymarket's Tie outcome is not specified."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Only points scored during the first half count.",
+     "polyus": "Market settles to the winner of the first half.",
+     "same": "yes",
+     "note": "Both concern the first-half result, so later overtime does not change that result."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "First half; points scored during the first half count.",
+     "polyus": "Winner of the first half, determined by the teams' points in that half.",
+     "same": "yes",
+     "note": "Same period and scoring measure."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "The Miami vs Philadelphia game originally scheduled for November 25, 2026.",
+     "polyus": "The game scheduled for November 25, 2026 at 5:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "The listed date is the same; the supplied code has already verified the game and scheduled start."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "unsure",
+     "note": "The Kalshi rules do not name a resolution source."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent.",
+     "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "unsure",
+     "note": "Accepted risk only; this does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent.",
+     "polyus": "A suspended game is included in the clause that settles to the last fair market price if it is not within 48 hours of the originally scheduled date and time. Cancellation and shortened-game treatment are silent.",
+     "same": "unsure",
+     "note": "Accepted risk only; this does not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Includes a disclaimer that Kalshi is not affiliated with or officially connected to the governing league.",
+     "polyus": "Silent on other payout conditions relevant to a played game.",
+     "same": "yes",
+     "note": "The Kalshi disclaimer does not establish a different result or payout."
+    }
+   ],
+   "map_key": "nba_half1_winner",
+   "n_pairs": 18,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "ec6ed450f8e9e1e7": {
   "status": "approved",
@@ -2720,12 +2812,12 @@
   "date": "2026-11-26"
  },
  "61733b70cd5b003b": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.91,
-  "reasoning": "The rules match for a second-half win or loss, use the same points and period, and both include overtime. However, a basketball second half can end tied. Kalshi makes YES conditional on Philadelphia winning, while PolyUS says the market settles to Tie without explaining how that maps to the binary YES/NO payouts. Since the tie is an in-scope outcome and its payout mapping is unclear, the contracts cannot be certified as identical from these rules alone. Postponement, suspension, and other exceptional-game differences are accepted risks and do not drive this verdict.",
-  "human_review_question": "For the PolyUS binary contract, when the second half is tied, does the Tie settlement pay NO (and not YES), or does it have a different payout treatment?",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -2800,17 +2892,109 @@
   ],
   "map_key": "nba_half2_winner",
   "n_pairs": 18,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765663807,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.91,
+   "reasoning": "The rules match for a second-half win or loss, use the same points and period, and both include overtime. However, a basketball second half can end tied. Kalshi makes YES conditional on Philadelphia winning, while PolyUS says the market settles to Tie without explaining how that maps to the binary YES/NO payouts. Since the tie is an in-scope outcome and its payout mapping is unclear, the contracts cannot be certified as identical from these rules alone. Postponement, suspension, and other exceptional-game differences are accepted risks and do not drive this verdict.",
+   "human_review_question": "For the PolyUS binary contract, when the second half is tied, does the Tie settlement pay NO (and not YES), or does it have a different payout treatment?",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Philadelphia wins the second half, including overtime. Only points scored during the second half, including overtime, count.",
+     "polyus": "Settles to the winner of the second half; if the teams score the same number of points in the second half, it settles to Tie. Overtime is included if played.",
+     "same": "unsure",
+     "note": "The win condition and scoring period align, but PolyUS does not specify what the Tie settlement means for the binary YES/NO payout."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "YES is Philadelphia winning the second half.",
+     "polyus": "YES is the PHI 76ers winning the second half.",
+     "same": "unsure",
+     "note": "The mapping aligns when the second half has a winner. It is unclear whether the PolyUS Tie settlement pays YES or NO, so the mapping is not established for every possible second-half outcome."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "No tie rule stated. Because YES requires Philadelphia to win, a tie does not meet the stated YES condition; binary NO is implied.",
+     "polyus": "If both teams score the same number of points in the second half, the market settles to Tie.",
+     "same": "unsure",
+     "note": "Second halves can end tied even in the NBA. Human review must establish how PolyUS's Tie settlement maps to the binary contract's YES and NO payouts."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Second-half points including overtime count.",
+     "polyus": "Overtime is included if played.",
+     "same": "yes",
+     "note": "Both include overtime in the second-half result."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "Second half; points scored during the second half, including overtime, count.",
+     "polyus": "Second half; compares the teams' points in the second half, with overtime included if played.",
+     "same": "yes",
+     "note": "Same period and scoring basis."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "The Miami vs Philadelphia game originally scheduled for November 25, 2026.",
+     "polyus": "The MIA vs PHI game scheduled for November 25, 2026 at 5:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "Both refer to the same scheduled game. The supplied code verification establishes the game match."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "No specific result source stated; it refers to the game's points and includes a generic league-affiliation disclaimer.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "yes",
+     "note": "The Kalshi text does not name a source, but both plainly concern the official game result; source wording is not driving the verdict."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time not within 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "unsure",
+     "note": "Accepted risk; this does not affect the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent on cancellation, suspension, shortening, and forfeits.",
+     "polyus": "For delay, postponement, suspension, or rescheduling outside the 48-hour window, settles to the last fair market price; silent on shortening and forfeits.",
+     "same": "unsure",
+     "note": "Accepted risk; these cases do not affect the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "States that Kalshi is not affiliated with or endorsed by the governing league.",
+     "polyus": "No other payout-relevant condition stated.",
+     "same": "yes",
+     "note": "No additional in-scope difference identified."
+    }
+   ],
+   "map_key": "nba_half2_winner",
+   "n_pairs": 18,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "57d739bb2f8e4779": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.88,
-  "reasoning": "For a played game, both contracts use Philadelphia's second-quarter points to determine whether Philadelphia wins, and both refer to the same period. However, a second quarter can end tied. Kalshi specifies YES for a Philadelphia win, while Polymarket US says the market settles to Tie without explaining how that result pays in this binary YES/NO instrument. Since that tie outcome is in scope and could affect whether the contracts pay identically, the verdict is unsure. Postponement and disruption differences are accepted risks and do not affect the verdict.",
-  "human_review_question": "For the Polymarket US YES/NO instrument, when the second quarter is tied and the rules say the market settles to Tie, does NO pay (so neither Philadelphia-win YES contract pays), or is Tie a separate outcome or settlement with a different payout?",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -2885,17 +3069,109 @@
   ],
   "map_key": "nba_quarter2_winner",
   "n_pairs": 18,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765689332,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.88,
+   "reasoning": "For a played game, both contracts use Philadelphia's second-quarter points to determine whether Philadelphia wins, and both refer to the same period. However, a second quarter can end tied. Kalshi specifies YES for a Philadelphia win, while Polymarket US says the market settles to Tie without explaining how that result pays in this binary YES/NO instrument. Since that tie outcome is in scope and could affect whether the contracts pay identically, the verdict is unsure. Postponement and disruption differences are accepted risks and do not affect the verdict.",
+   "human_review_question": "For the Polymarket US YES/NO instrument, when the second quarter is tied and the rules say the market settles to Tie, does NO pay (so neither Philadelphia-win YES contract pays), or is Tie a separate outcome or settlement with a different payout?",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Philadelphia wins the second quarter; only points scored during the second quarter count.",
+     "polyus": "Settles to the winner of the second quarter; if both teams score the same number of points, settles to Tie.",
+     "same": "unsure",
+     "note": "The win condition matches. The rules do not establish how the Polymarket US binary YES/NO instrument pays when the quarter is tied."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "YES pays if Philadelphia wins the second quarter.",
+     "polyus": "YES asks whether Philadelphia wins the second quarter; the rules separately specify a Tie result for an equal score.",
+     "same": "unsure",
+     "note": "The mapping matches for a Philadelphia win, and appears to match for a loss. Whether it holds on a tie depends on how the Polymarket US Tie result maps to YES/NO payouts."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "No tie clause; YES is specified for a Philadelphia quarter win.",
+     "polyus": "If both teams score the same number of points in the second quarter, the market settles to Tie.",
+     "same": "unsure",
+     "note": "NBA quarter markets can end level. The Kalshi condition implies YES does not pay on a tie, but the Polymarket US text does not say whether NO pays, a distinct Tie outcome pays, or another settlement applies."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Only points scored during the second quarter count.",
+     "polyus": "Settles to the winner of the second quarter.",
+     "same": "yes",
+     "note": "Both specify the second-quarter result, not the full-game result. Later overtime does not change that quarter's score."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "Second quarter; points scored during that quarter only.",
+     "polyus": "Winner of the second quarter; teams' points in that quarter determine a tie.",
+     "same": "yes",
+     "note": "Same period and scoring measure."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "Miami vs. Philadelphia game originally scheduled for November 25, 2026.",
+     "polyus": "Game scheduled for November 25, 2026 at 5:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "The supplied pair information identifies the same scheduled game; no conflicting date or time condition appears."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent on a resolution source in the provided rules.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "unsure",
+     "note": "The source language differs or is unstated, but this does not affect the verdict for a game played to an official result."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent in the provided rules.",
+     "polyus": "If delayed, postponed, suspended, or otherwise rescheduled to a date and time not within 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "no",
+     "note": "Accepted risk: the provided rules differ or are silent on Kalshi's treatment. This does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent in the provided rules on cancellation, suspension, or a shortened game.",
+     "polyus": "The rule gives a last-fair-market-price treatment for a suspension or other listed disruption if the game is moved outside the 48-hour window; it does not specify a separate shortened-game rule.",
+     "same": "no",
+     "note": "Accepted risk: the provided rules do not give matching disruption terms. These cases do not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Includes a disclaimer that Kalshi is not affiliated with or officially connected to the governing league.",
+     "polyus": "No other payout condition identified in the provided rules.",
+     "same": "yes",
+     "note": "The affiliation disclaimer does not change settlement."
+    }
+   ],
+   "map_key": "nba_quarter2_winner",
+   "n_pairs": 18,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "bc26311bfc85795c": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.94,
-  "reasoning": "The rules match for an outright Philadelphia third-quarter win and use the same period and points. A quarter can end tied, however, and Polymarket explicitly says the market settles to Tie without explaining how that outcome pays in this Yes/No instrument. Kalshi only makes Philadelphia's win a YES outcome. Because the tie is an in-scope outcome and Polymarket's payout for it is unclear, the rules do not establish identical settlement. Postponement, suspension, and other accepted risks do not affect this verdict.",
-  "human_review_question": "For this Polymarket Yes/No instrument, when the third quarter is tied, does the Tie settlement pay NO (the same as Kalshi), or does it produce a different payout or settlement? ಪರಿಶ",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -2970,9 +3246,101 @@
   ],
   "map_key": "nba_quarter3_winner",
   "n_pairs": 18,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765680056,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.94,
+   "reasoning": "The rules match for an outright Philadelphia third-quarter win and use the same period and points. A quarter can end tied, however, and Polymarket explicitly says the market settles to Tie without explaining how that outcome pays in this Yes/No instrument. Kalshi only makes Philadelphia's win a YES outcome. Because the tie is an in-scope outcome and Polymarket's payout for it is unclear, the rules do not establish identical settlement. Postponement, suspension, and other accepted risks do not affect this verdict.",
+   "human_review_question": "For this Polymarket Yes/No instrument, when the third quarter is tied, does the Tie settlement pay NO (the same as Kalshi), or does it produce a different payout or settlement? ಪರಿಶ",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Philadelphia wins the third quarter; only points scored during the third quarter count.",
+     "polyus": "The market settles to the winner of the third quarter; if the teams score the same number of points, it settles to Tie.",
+     "same": "unsure",
+     "note": "Both define the quarter result using points in the third quarter, but Polymarket's stated Tie outcome is not mapped to a YES or NO payout."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "YES pays if Philadelphia wins the third quarter.",
+     "polyus": "YES is for Philadelphia winning the third quarter.",
+     "same": "unsure",
+     "note": "The mapping agrees when Philadelphia wins or does not win outright. The tie outcome is not sufficiently specified for the Yes/No payout comparison."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "No tie rule stated. YES is conditioned on Philadelphia winning the quarter.",
+     "polyus": "If both teams score the same number of points in the third quarter, the market settles to Tie.",
+     "same": "unsure",
+     "note": "A third quarter can end tied. Check how Tie settles in this Polymarket Yes/No instrument; Kalshi's win-only YES condition indicates Philadelphia does not win, but Polymarket does not state whether Tie pays NO, has a separate payout, or is handled another way."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "Only points scored during the third quarter count.",
+     "polyus": "The market is for the winner of the third quarter.",
+     "same": "yes",
+     "note": "Neither makes overtime part of the third-quarter score; overtime does not change the quarter result."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "Third quarter; points scored during that quarter only.",
+     "polyus": "Third quarter; compares the teams' points in that quarter.",
+     "same": "yes",
+     "note": "Same period and scoring measure."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "Miami vs Philadelphia game originally scheduled for November 25, 2026.",
+     "polyus": "MIA vs PHI game scheduled for November 25, 2026 at 5:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "The supplied pair identifies the same scheduled game; no relevant timing difference is stated."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent on a resolution source.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "unsure",
+     "note": "Kalshi does not name a source. This source wording does not drive the verdict; the unresolved issue is the payout for a tied quarter."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled to a date and time more than 48 hours from the originally scheduled date and time, settles to the last fair market price.",
+     "same": "unsure",
+     "note": "Accepted risk under desk policy; any difference in handling does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent.",
+     "polyus": "Suspension beyond the stated 48-hour rescheduling condition is covered by the last-fair-market-price rule; cancellation and shortened-game handling are not otherwise stated.",
+     "same": "unsure",
+     "note": "Accepted risk under desk policy; these contingencies do not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Generic disclaimer that Kalshi is not affiliated with the governing league.",
+     "polyus": "No other relevant rule stated.",
+     "same": "yes",
+     "note": "No additional payout difference identified."
+    }
+   ],
+   "map_key": "nba_quarter3_winner",
+   "n_pairs": 18,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "152e35e9cbcb33ad": {
   "status": "rejected",
@@ -3145,12 +3513,12 @@
   "date": "2026-11-26"
  },
  "740f96792fff7aac": {
-  "status": "unsure",
+  "status": "rejected",
   "opposite_side_ok": null,
-  "verdict": "unsure",
-  "confidence": 0.95,
-  "reasoning": "Both contracts measure points in the fourth quarter only and exclude overtime. Their YES outcomes match when Philadelphia wins. However, a fourth quarter can end tied, and Poly US says the market settles to Tie without specifying how that outcome pays in the binary YES/NO contract. Kalshi is also silent on the tie settlement. The text therefore does not establish whether the contracts pay identically on this in-scope outcome. Postponement and suspension differences are accepted risks and do not affect the verdict.",
-  "human_review_question": "For a tied fourth quarter, does Poly US's Tie settlement make the PHI YES contract pay NO, and does Kalshi settle its Philadelphia-wins contract to NO? Confirm the binary payout on both platforms for that outcome.",
+  "verdict": "not_identical",
+  "confidence": null,
+  "reasoning": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+  "human_review_question": null,
   "checklist": [
    {
     "dimension": "outcome_definition",
@@ -3225,9 +3593,101 @@
   ],
   "map_key": "nba_quarter4_winner",
   "n_pairs": 18,
-  "reviewed_by": "llm:gpt-6-luna",
-  "prompt_version": "2026-11-25.4+sports.1",
-  "date": "2026-11-26"
+  "reviewed_by": "human:Stefan",
+  "prompt_version": null,
+  "date": "2026-12-08",
+  "human": {
+   "ts_ms": 1796765694765,
+   "decision": "reject",
+   "reviewer": "Stefan",
+   "note": "Market settles at .50 for both markets rather than getting your bet back. Could add unnecessary risk.",
+   "llm_verdict": "unsure"
+  },
+  "llm": {
+   "status": "unsure",
+   "opposite_side_ok": null,
+   "verdict": "unsure",
+   "confidence": 0.95,
+   "reasoning": "Both contracts measure points in the fourth quarter only and exclude overtime. Their YES outcomes match when Philadelphia wins. However, a fourth quarter can end tied, and Poly US says the market settles to Tie without specifying how that outcome pays in the binary YES/NO contract. Kalshi is also silent on the tie settlement. The text therefore does not establish whether the contracts pay identically on this in-scope outcome. Postponement and suspension differences are accepted risks and do not affect the verdict.",
+   "human_review_question": "For a tied fourth quarter, does Poly US's Tie settlement make the PHI YES contract pay NO, and does Kalshi settle its Philadelphia-wins contract to NO? Confirm the binary payout on both platforms for that outcome.",
+   "checklist": [
+    {
+     "dimension": "outcome_definition",
+     "kalshi": "YES if Philadelphia wins the fourth quarter, excluding overtime. The rules do not expressly state the settlement for a tie.",
+     "polyus": "The market settles to the fourth-quarter winner; if both teams score the same number of points, it settles to Tie. The rules do not explain how that Tie outcome maps to the binary YES/NO contracts.",
+     "same": "unsure",
+     "note": "The win condition matches, but the payout on a tied quarter is not explicit on both sides."
+    },
+    {
+     "dimension": "direction_mapping",
+     "kalshi": "The stated direction is same: YES pays if Philadelphia wins the fourth quarter.",
+     "polyus": "YES is for the PHI 76ers winning the fourth quarter; the rules separately state that a tie settles to Tie.",
+     "same": "unsure",
+     "note": "YES=YES when Philadelphia wins, but the text does not establish whether the two YES contracts pay the same on a tied quarter."
+    },
+    {
+     "dimension": "tie_or_draw",
+     "kalshi": "Silent on a tie in the fourth quarter.",
+     "polyus": "If both teams score the same number of points in the fourth quarter, the market settles to Tie.",
+     "same": "unsure",
+     "note": "A fourth quarter can end tied even if the NBA game later goes to overtime. The Poly US rules do not say how its Tie settlement pays out in the binary contract."
+    },
+    {
+     "dimension": "overtime_and_game_completion",
+     "kalshi": "The fourth quarter is explicitly counted excluding overtime.",
+     "polyus": "Overtime is not included if played.",
+     "same": "yes",
+     "note": "Both measure the fourth quarter only, not overtime."
+    },
+    {
+     "dimension": "period_and_scoring",
+     "kalshi": "Only points scored during the fourth quarter, excluding overtime, count.",
+     "polyus": "The market is for the winner of the fourth quarter; equal points in that quarter settle to Tie.",
+     "same": "yes",
+     "note": "Both use fourth-quarter points."
+    },
+    {
+     "dimension": "timing_and_close",
+     "kalshi": "The Miami vs Philadelphia game originally scheduled for Nov 25, 2026.",
+     "polyus": "The MIA vs PHI game scheduled for November 25, 2026 at 5:00 PM ET, as of the listing of the event's first instrument.",
+     "same": "yes",
+     "note": "The scheduled game and date match the supplied pair details."
+    },
+    {
+     "dimension": "resolution_source",
+     "kalshi": "Silent on a resolution source.",
+     "polyus": "Outcome sourced from the relevant governing body.",
+     "same": "unsure",
+     "note": "The source wording differs or is absent, but this is not the basis for the verdict."
+    },
+    {
+     "dimension": "postponement_or_rescheduling",
+     "kalshi": "Silent on a postponement window or whether a moved game counts.",
+     "polyus": "If delayed, postponed, suspended, or rescheduled to outside 48 hours of the originally scheduled date and time, settles to the last fair market price.",
+     "same": "no",
+     "note": "Accepted risk under desk policy; this does not drive the verdict."
+    },
+    {
+     "dimension": "cancellation_suspension_shortened",
+     "kalshi": "Silent on cancellation, suspension, shortening, or forfeits in the supplied rules.",
+     "polyus": "The supplied rules say a delayed, postponed, suspended, or otherwise rescheduled game outside the 48-hour window settles to the last fair market price; silent on shortening and forfeits.",
+     "same": "no",
+     "note": "Accepted risk under desk policy; this does not drive the verdict."
+    },
+    {
+     "dimension": "other",
+     "kalshi": "Includes a disclaimer that Kalshi is not affiliated with or officially connected to the governing league.",
+     "polyus": "No other relevant settlement condition stated.",
+     "same": "yes",
+     "note": "The disclaimer does not affect the quarter-winner payout."
+    }
+   ],
+   "map_key": "nba_quarter4_winner",
+   "n_pairs": 18,
+   "reviewed_by": "llm:gpt-6-luna",
+   "prompt_version": "2026-11-25.4+sports.1",
+   "date": "2026-11-26"
+  }
  },
  "76f6a5e60a24e665": {
   "status": "approved",
