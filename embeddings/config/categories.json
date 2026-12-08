@@ -1,0 +1,17 @@
+{
+  "kalshi": {
+    "sports": ["sports"],
+    "non-sports": [
+      "politics", "elections", "financials", "economics", "entertainment",
+      "science and technology", "climate and weather", "crypto", "mentions",
+      "commodities", "companies", "business", "social"
+    ]
+  },
+  "polyus": {
+    "sports": ["sports"],
+    "non-sports": [
+      "politics", "geopolitics", "macro", "finance", "technology", "climate",
+      "science", "culture", "crypto"
+    ]
+  }
+}

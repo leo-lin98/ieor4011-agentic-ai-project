@@ -1,0 +1,11 @@
+httpx>=0.27
+pyarrow>=14
+pandas>=2.0
+sentence-transformers>=5.0
+numpy>=1.24
+openai>=3.59
+pydantic>=2.14
+cryptography>=42      # request signing (collector/auth.py)
+websockets>=13        # live order books (arb/books.py)
+pypdf>=5              # extract settlement evidence from filed product terms (verification/)
+pyyaml>=6             # shared settlement-risk policy (policy/settlement_risk.yaml)
