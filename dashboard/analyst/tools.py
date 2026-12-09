@@ -29,7 +29,9 @@ TOOL_SPECS = [
           {"lane": _LANE, "pair_id": _STR_OR_NULL, "start_ms": _INT_OR_NULL, "end_ms": _INT_OR_NULL}),
     _spec("vanished", "Edges that vanished before firing, with stage counts and lived_ms spread.",
           {"lane": _LANE, "pair_id": _STR_OR_NULL}),
-    _spec("metrics", "The Metrics tab's numbers (P&L, fees, fee drag, ROI, reconciliation gap).", {"lane": _LANE}),
+    _spec("metrics", "The Metrics tab's numbers. book: the instant book card, every trade counted (trades, open, "
+          "locked and settled P&L). totals (fees, fee drag, ROI, reconciliation gap) and the breakdowns leave out "
+          "degraded-confirm trades, summarised under degraded.", {"lane": _LANE}),
     _spec("pair_detail", "Both markets of a pair with rulebooks and verdicts. run: nonsports run name "
           "(null = latest); ignored for sports.", {"lane": _LANE, "pair_id": {"type": "string"}, "run": _STR_OR_NULL}),
     _spec("pairs", "Candidate or flagged pairs. run: nonsports run name (null = latest); ignored for sports. "
@@ -71,7 +73,9 @@ def _vanished(args: dict, store: Store) -> dict:
 
 def _metrics(args: dict, store: Store) -> dict:
     # Per-trade chart series and trade list grow with the book; paper_trades serves rows under the cap.
-    return {k: v for k, v in metrics.compute(lane=args["lane"]).items() if k not in ("series", "trades_small")}
+    out = {k: v for k, v in metrics.compute(lane=args["lane"]).items() if k not in ("series", "trades_small")}
+    # book: the instant card on the Metrics tab, which counts degraded-confirm trades that `totals` leaves out.
+    return {**out, "book": metrics.compare(lane=args["lane"])[0]}
 
 
 def _run_name(run: str | None) -> str | None:

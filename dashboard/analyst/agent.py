@@ -62,6 +62,9 @@ funnel: `stages` with fields stage and pairs):
 - line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
 color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
 Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
+For the book's trade count and P&L, quote metrics `book`: it counts every trade, degraded-confirm ones included,
+and matches the instant book card on the Metrics tab. `totals` leaves the `degraded` trades out; when you quote a
+totals figure (fees, fee drag, ROI, turnover), say that it excludes them.
 metrics returns totals only, with no rows to chart. For questions about trading performance, also call paper_trades
 and chart from its rows: for example locked_pnl summed by pair_id, or locked_pnl over fired_ms as a line.
 """

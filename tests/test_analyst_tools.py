@@ -216,3 +216,18 @@ def test_sports_tools_survive_column_less_frames(monkeypatch):
     assert [s["pairs"] for s in f["stages"]][:2] == [0, 0]
     assert run_tool("pairs", {"lane": "sports", "run": None, "status": None}, store)["rows"] == []
     assert set(run_tool("pair_detail", {"lane": "sports", "pair_id": "x", "run": None}, store)) == {"error"}
+
+
+def test_metrics_tool_book_counts_degraded_trades_like_the_book_card(tmp_path, monkeypatch):
+    """The headline `book` is the Metrics tab's instant card (every trade); `totals` still leaves degraded trades out."""
+    from dashboard import metrics
+    from dashboard.analyst.tools import run_tool
+    trades = _read("trades.jsonl")
+    slow = {**trades[0], "trade_id": "slow", "locked_pnl": 7.0, "confirm_latency_ms": metrics.DEGRADED_CONFIRM_MS + 1}
+    (tmp_path / "trades.jsonl").write_text("".join(json.dumps(t) + "\n" for t in trades + [slow]))
+    monkeypatch.setitem(arb.lane.LANES["sports"], "paper", tmp_path)
+    m = run_tool("metrics", {"lane": "sports"}, _empty_store())
+    card = metrics.compare(lane="sports")[0]
+    assert m["book"]["trades"] == card["trades"] == len(trades) + 1
+    assert m["book"]["locked_pnl"] == card["locked_pnl"]
+    assert m["totals"]["trades"] == len(trades) and m["degraded"]["trades"] == 1
