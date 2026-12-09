@@ -276,5 +276,63 @@ def test_trade_tool_specs_offer_every_execution_book():
     from arb.lane import MODELS
     from dashboard.analyst.tools import TOOL_SPECS
     specs = {s["name"]: s["parameters"]["properties"] for s in TOOL_SPECS}
-    for name in ("paper_trades", "trade_breakdown", "metrics"):
+    for name in ("paper_trades", "metrics"):
         assert specs[name]["model"]["enum"] == list(MODELS), name
+    assert specs["trade_breakdown"]["model"]["enum"] == [*MODELS, None]  # null searches every book
+    assert specs["trade_breakdown"]["model"]["type"] == ["string", "null"]
+
+
+@pytest.fixture
+def hedged_fire(tmp_path, monkeypatch):
+    """One fire in all three books: filled in instant and measured, hedged in hold3s (with its order record)."""
+    base = {**_read("trades.jsonl")[0], "combo": "c|K.yes+P.yes", "fired_ms": 5000}
+    leg = base["legs"][0]
+    instant = {**base, "trade_id": "5000-1", "kind": "filled", "locked_pnl": 13.12}
+    measured = {**base, "trade_id": "5000-2", "kind": "filled", "locked_pnl": 13.12}
+    hold3s = {**base, "trade_id": "5000-44-hedged", "kind": "hedged", "locked_pnl": -393.62,
+              "legs": [{**leg, "fill": "filled", "filled_ms": 5010},
+                       {**leg, "side": "no", "fill": "hedge", "avg_price_c": 81.3, "top_price_c": 65.0,
+                        "levels": 18, "filled_ms": 8032}]}
+    order = {"trade_id": "5000-44", "legs": {
+        "KALSHI": {"status": "filled", "reason": None, "arrive_ms": 5003, "filled_ms": 5010, "limit_c": 50.0,
+                   "fire_price_c": 50.0, "avg_price_c": 50.0, "available": None},
+        "POLYUS": {"status": "missed", "reason": "fok", "arrive_ms": 8022, "filled_ms": 8032, "limit_c": 46.0,
+                   "fire_price_c": 45.4, "avg_price_c": None, "available": 0.0}}}
+    for sub in ("measured", "hold3s"):
+        (tmp_path / sub).mkdir()
+    (tmp_path / "trades.jsonl").write_text(json.dumps(instant) + "\n")
+    (tmp_path / "measured" / "trades.jsonl").write_text(json.dumps(measured) + "\n")
+    (tmp_path / "hold3s" / "trades.jsonl").write_text(json.dumps(hold3s) + "\n")
+    (tmp_path / "hold3s" / "orders.jsonl").write_text(json.dumps(order) + "\n")
+    monkeypatch.setitem(arb.lane.LANES["sports"], "paper", tmp_path)
+    return instant, measured, hold3s
+
+
+def test_trade_breakdown_without_a_model_finds_the_book_and_explains_the_hedge(hedged_fire):
+    from dashboard.analyst.tools import run_tool
+    b = run_tool("trade_breakdown", {"lane": "sports", "model": None, "trade_id": "5000-44-hedged"}, _empty_store())
+    assert b["model"] == "hold3s" and b["kind"] == "hedged" and b["expected_pnl"] == -393.62
+    assert b["missed_legs"] == [{"platform": "POLYUS", "reason": "fok", "available": 0.0, "limit_c": 46.0,
+                                 "fire_price_c": 45.4, "arrive_ms": 8022}]
+    assert b["hedge_after_ms"] == 3022 and b["legs"][1]["slippage_c"] == pytest.approx(16.3)
+    assert [(s["model"], s["trade_id"], s["locked_pnl"]) for s in b["same_fire"]] == [
+        ("instant", "5000-1", 13.12), ("measured", "5000-2", 13.12)]
+
+
+def test_trade_breakdown_with_a_model_still_reads_only_that_book(hedged_fire):
+    from dashboard.analyst.tools import run_tool
+    b = run_tool("trade_breakdown", {"lane": "sports", "model": "measured", "trade_id": "5000-2"}, _empty_store())
+    assert b["model"] == "measured" and b["missed_legs"] is None  # measured has no orders.jsonl here
+    miss = run_tool("trade_breakdown", {"lane": "sports", "model": "instant", "trade_id": "5000-2"}, _empty_store())
+    assert set(miss) == {"error"} and "instant" in miss["error"]
+
+
+def test_trade_breakdown_without_a_model_reports_missing_and_ambiguous_ids(hedged_fire, tmp_path):
+    from dashboard.analyst.tools import run_tool
+    missing = run_tool("trade_breakdown", {"lane": "sports", "model": None, "trade_id": "nope"}, _empty_store())
+    assert set(missing) == {"error"} and all(m in missing["error"] for m in ("instant", "measured", "hold3s"))
+    instant, measured, _ = hedged_fire
+    (tmp_path / "measured" / "trades.jsonl").write_text(json.dumps({**measured, "trade_id": "5000-1"}) + "\n")
+    both = run_tool("trade_breakdown", {"lane": "sports", "model": None, "trade_id": "5000-1"}, _empty_store())
+    assert set(both) == {"error"} and "instant" in both["error"] and "measured" in both["error"]
+    assert "hold3s" not in both["error"]  # names the books that hold it, so the model can pick one

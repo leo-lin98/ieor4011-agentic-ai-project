@@ -89,6 +89,32 @@ def _args(a):
     return json.loads(a) if isinstance(a, str) else a
 
 
+def _as_written(finding):
+    """The finding as the model wrote it: each claim without the server's citation-check fields."""
+    return {**finding, "findings": [{k: c[k] for k in ("claim", "tool_call_ids")} for c in finding["findings"]]}
+
+
+def test_investigate_flags_claim_numbers_missing_from_the_cited_result(monkeypatch, traced):
+    from dashboard.analyst.agent import investigate
+    from dashboard.analyst.view import AnalystAnswer, Claim, Finding, ViewSpec
+    lf, spans = traced
+    _fake_run_tool(monkeypatch, [{"trade_id": "T1", "expected_pnl": -393.6161, "fees": 32.44}])
+    answer = AnalystAnswer(plan=["break it down"], charts=[], view_spec=ViewSpec(lane="sports", tab=2, sel="T1", run=None),
+                           finding=Finding(summary="s", open_questions=[], findings=[
+                               Claim(claim="It lost $393.62 with $32.44 in fees.", tool_call_ids=["t1"]),
+                               Claim(claim="19 of 20 trades were hedged.", tool_call_ids=["t1", "t2"])]))
+    model = ScriptedModel([_calls_turn(_call("c1", "trade_breakdown", {"lane": "sports", "model": None,
+                                                                       "trade_id": "T1"})),
+                           _answer_turn(answer)])
+
+    out = investigate("why did T1 lose?", {"lane": "sports", "tab": 2}, model, STORE, 8, lf)
+
+    assert [(c["unverified_numbers"], c["unknown_citations"]) for c in out["finding"]["findings"]] == [
+        ([], []), (["19", "20"], ["t2"])]
+    root = spans()["analyst-investigate"]
+    assert json.loads(root.attributes["langfuse.observation.metadata.unverified_claims"]) == 1
+
+
 def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatch):
     from dashboard.analyst.agent import investigate
     from dashboard.analyst.tools import TOOL_SPECS
@@ -121,7 +147,7 @@ def test_scripted_sequence_executes_tools_in_order_and_returns_answer(monkeypatc
             assert _args(by_id[c.call_id])["result"] == r
     assert out["stop_reason"] == "answer"
     assert out["plan"] == answer.plan
-    assert _plain(out["finding"]) == answer.finding.model_dump()
+    assert _as_written(out["finding"]) == answer.finding.model_dump()
     assert _plain(out["view_spec"]) == answer.view_spec.model_dump()
     assert "view_error" not in out
     all_calls = calls1 + calls2
@@ -145,7 +171,7 @@ def test_budget_stops_tool_execution_and_forces_final_answer(monkeypatch):
     new_items = [i for i in final_input if i not in prev_input]
     assert "budget" in str(new_items).lower()
     assert out["stop_reason"] == "budget"
-    assert _plain(out["finding"]) == answer.finding.model_dump()
+    assert _as_written(out["finding"]) == answer.finding.model_dump()
     assert _plain(out["view_spec"]) == answer.view_spec.model_dump()
 
 
@@ -178,7 +204,7 @@ def test_view_spec_checked_against_tool_results(monkeypatch, lane, tab, sel, run
 
     out = investigate("q", {"lane": lane, "tab": tab}, model, STORE, 8, LF)
 
-    assert _plain(out["finding"]) == answer.finding.model_dump()
+    assert _as_written(out["finding"]) == answer.finding.model_dump()
     if ok:
         assert _plain(out["view_spec"]) == answer.view_spec.model_dump()
         assert "view_error" not in out
@@ -461,3 +487,13 @@ def test_charts_use_every_row_while_the_model_sees_capped_rows(monkeypatch):
     assert json.loads(output["output"])["result"] == {"rows": rows["rows"][:2], "total": 5}
     assert out["tool_calls"][0]["result"]["total"] == 5 and len(out["tool_calls"][0]["result"]["rows"]) == 2
     assert out["charts"][0]["categories"] == ["P1", "P2", "P3"] and out["charts"][0]["series"][0]["values"] == [3, 1, 1]
+
+
+def test_instructions_explain_book_search_trade_mechanics_and_the_citation_check():
+    from dashboard.analyst.agent import INSTRUCTIONS
+    text = INSTRUCTIONS.lower()
+    assert "model=null" in text                                   # trade_breakdown searches every book
+    for field in ("missed_legs", "hedge_after_ms", "slippage_c", "same_fire"):
+        assert field in INSTRUCTIONS, field
+    assert "unverified" in text                                   # numbers are checked against cited results
+    assert "then model=hold3s" not in text                        # no more guessing the book call by call

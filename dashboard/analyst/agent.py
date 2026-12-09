@@ -9,6 +9,7 @@ from openai.types.shared_params import Reasoning
 from pydantic import ValidationError
 
 from dashboard.analyst.charts import build_charts
+from dashboard.analyst.citations import checked_finding
 from dashboard.analyst.tools import TOOL_SPECS, capped, full_result, seen_ids
 from dashboard.analyst.view import TABS, AnalystAnswer, InvalidViewError, ViewSpec, validate_view
 from dashboard.data import Store
@@ -19,6 +20,9 @@ question about paper trades, edges, costs and the pair pipeline by calling the t
 
 Evidence:
 - Every number you state must come from a tool result. Each claim lists the tool_call_ids that support it.
+- The server checks every number in a claim against the results that claim cites (rounding and dollars/cents,
+  ratio/percent, ms/s are fine) and marks any it cannot find as unverified. Cite every call a claim's numbers come
+  from; a number you computed yourself (a sum, a difference, a count of rows) shows as unverified.
 - Each tool result arrives as {{"tool_call_id": "t1", "result": ...}}. Cite and chart with that id exactly (t1, t2,
   ...); never invent an id or use the API's call ids.
 - Row tools return rows newest first, capped, with `total` = the uncut row count. When `total` exceeds the rows
@@ -43,7 +47,12 @@ orders fill, never in which edges are found:
   Expect little or nothing to survive.
 In measured and hold3s a trade is filled (both legs), hedged (one leg missed, the filled leg bought back at a loss)
 or naked (unhedged depth carried at its worst case). Break-even is about an 80% Polymarket fill rate.
-paper_trades, trade_breakdown and metrics take `model`: the book to read. A trade id belongs to one book.
+paper_trades, trade_breakdown and metrics take `model`: the book to read. Each book numbers its own trades, so the
+same id can name a trade in two books. trade_breakdown with model=null searches all three and returns the book that
+holds the trade (or an error naming the books that share the id). It also explains the execution: legs (each leg's
+fill, top vs average price as slippage_c, levels walked), missed_legs (which leg did not fill and why: fok means the
+book was too thin at arrival), hedge_after_ms (how long after the fill the hedge executed) and same_fire (the same
+fire's trades in the other books: the edge was the same, only the execution differed).
 metrics also returns `books`: all three book cards of the lane, the same numbers as the card strip on the Metrics
 tab. When the question is about performance or P&L and names no book, report all three: instant as the upper bound,
 measured and hold3s as the realistic estimates.
@@ -94,10 +103,10 @@ fills against the roughly 80% break-even; <hedged> hedged trades losing <hedge_l
 locked_pnl by kind from the paper_trades call.
 
 Question: "Break down trade <trade_id>." (current_view tab paper, no book named)
-Tools: trade_breakdown(lane=<current lane>, model=instant, trade_id=<trade_id>); if it returns an error, the same
-call with model=measured, then model=hold3s.
-Finding: the breakdown from the book that holds the trade, naming that book: edge, fees, rebate, expected against
-settled P&L and the gap.
+Tools: trade_breakdown(lane=<current lane>, model=null, trade_id=<trade_id>).
+Finding: the book that holds the trade; edge, fees, rebate, expected against settled P&L and the gap. For a loss,
+the cause from the legs: the missed leg and its reason, the hedge's delay and slippage, and the same fire's result
+in the other books.
 """
 SKIPPED = {"error": "not executed: tool-call budget spent"}
 BUDGET_SPENT = ("The tool-call budget is spent; no more tools can be called. Answer now from the results above, "
@@ -180,13 +189,15 @@ class OpenAIAnalystModel:
 
 def investigate(question: str, view: dict, model: AnalystModel, store: Store, max_tool_calls: int,
                 langfuse: Langfuse) -> dict:
-    """Let the model call tools until it answers; return its plan, the tool calls made, the finding and the view.
-    Traced as one Langfuse agent observation with a tool observation per call (skipped calls are level WARNING)."""
+    """Let the model call tools until it answers; return its plan, the tool calls made, the finding (each claim
+    checked against its cited results) and the view. Traced as one Langfuse agent observation with a tool observation
+    per call (skipped calls are level WARNING); the root's metadata counts the unverified claims."""
     with langfuse.start_as_current_observation(as_type="agent", name="analyst-investigate",
                                                input={"question": question, "current_view": view}) as root, \
             propagate_attributes(trace_name="analyst-investigate", tags=["dashboard-analyst"]):
         out = _investigate(question, view, model, store, max_tool_calls, langfuse)
-        root.update(output=out, metadata={"stop_reason": out["stop_reason"]})
+        unverified = sum(bool(c["unverified_numbers"] or c["unknown_citations"]) for c in out["finding"]["findings"])
+        root.update(output=out, metadata={"stop_reason": out["stop_reason"], "unverified_claims": unverified})
         return out
 
 
@@ -228,7 +239,7 @@ def _investigate(question: str, view: dict, model: AnalystModel, store: Store, m
             break
         turn = model.respond(items, TOOL_SPECS)
     answer = turn.answer
-    return {"plan": answer.plan, "tool_calls": tool_calls, "finding": answer.finding.model_dump(),
+    return {"plan": answer.plan, "tool_calls": tool_calls, "finding": checked_finding(answer.finding, tool_calls),
             "stop_reason": stop_reason, **_checked_view(answer.view_spec, tool_calls),
             **build_charts(answer.charts, charted)}
 

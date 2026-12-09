@@ -11,6 +11,8 @@ NO_RULES = "rules no longer in catalog"
 _LANE = {"type": "string", "enum": ["sports", "nonsports"]}
 _MODEL = {"type": "string", "enum": list(MODELS), "description": "execution book: instant (upper bound), "
           "measured (order latency, FOK misses, hedges) or hold3s (measured + 3 s Polymarket US hold)"}
+_MODEL_OR_NULL = {**_MODEL, "type": ["string", "null"], "enum": [*MODELS, None],
+                  "description": _MODEL["description"] + "; null = search all three"}
 _STR_OR_NULL = {"type": ["string", "null"]}
 _INT_OR_NULL = {"type": ["integer", "null"]}
 
@@ -25,9 +27,10 @@ def _spec(name: str, description: str, properties: dict) -> dict:
 TOOL_SPECS = [
     _spec("paper_trades", "Paper trade rows of one execution book (fields as in trades.jsonl); null filter = all.",
           {"lane": _LANE, "model": _MODEL, "pair_id": _STR_OR_NULL, "status": _STR_OR_NULL}),
-    _spec("trade_breakdown", "One trade: expected edge, fees, rebate, settled P&L, skew, confirm latency, "
-          "gap between expected and settled. trade ids belong to one execution book.",
-          {"lane": _LANE, "model": _MODEL, "trade_id": {"type": "string"}}),
+    _spec("trade_breakdown", "One trade: expected edge, fees, rebate, settled P&L, skew, confirm latency, gap "
+          "between expected and settled; its booked legs (fill, top vs average price, slippage_c, levels, times), "
+          "missed_legs with the reason, hedge_after_ms, and same_fire: the same fire's trades in every book. "
+          "model null searches every book.", {"lane": _LANE, "model": _MODEL_OR_NULL, "trade_id": {"type": "string"}}),
     _spec("edges", "Logged positive-edge moments with counts per pair; ts_ms bounds inclusive, null = open.",
           {"lane": _LANE, "pair_id": _STR_OR_NULL, "start_ms": _INT_OR_NULL, "end_ms": _INT_OR_NULL}),
     _spec("vanished", "Edges that vanished before firing, with stage counts and lived_ms spread.",
@@ -147,11 +150,23 @@ def _funnel(args: dict, store: Store) -> dict:
 
 
 def _trade_breakdown(args: dict, store: Store) -> dict:
-    trade = next((t for t in _trades(args["lane"], args["model"]) if t["trade_id"] == args["trade_id"]), None)
-    if trade is None:
-        return {"error": f"no trade {args['trade_id']!r} in the {args['lane']} lane's {args['model']} book; "
-                         "list ids with paper_trades"}
-    return queries.trade_breakdown(trade)
+    """The trade in the named book, or in whichever book holds it when model is null (an id two books share is an
+    error naming them: ids are numbered per book). Adds its missed legs from orders.jsonl and the same fire's trades."""
+    lane, trade_id = args["lane"], args["trade_id"]
+    books = {model: _trades(lane, model) for model in MODELS}
+    searched = list(MODELS) if args["model"] is None else [args["model"]]
+    found = [(model, t) for model in searched for t in books[model] if t["trade_id"] == trade_id]
+    if not found:
+        return {"error": f"no trade {trade_id!r} in the {lane} lane's {', '.join(searched)} book"
+                         f"{'s' if len(searched) > 1 else ''}; list ids with paper_trades"}
+    if len(found) > 1:
+        return {"error": f"trade id {trade_id!r} is in the {', '.join(m for m, _ in found)} books, one trade in each; "
+                         "call again with model"}
+    model, trade = found[0]
+    order = next((o for o in _read_jsonl(model_dir(lane, model) / "orders.jsonl")
+                  if o["trade_id"] == queries.order_id(trade)), None)
+    return {**queries.trade_breakdown(trade), "model": model, "missed_legs": queries.missed_legs(order),
+            "same_fire": queries.same_fire(trade, model, books)}
 
 
 _TOOLS = {"paper_trades": _paper_trades, "trade_breakdown": _trade_breakdown, "edges": _edges, "vanished": _vanished,

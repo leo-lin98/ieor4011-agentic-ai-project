@@ -38,6 +38,7 @@
   .pill.st { color: var(--muted); border-color: var(--line); }
   .muted { color: var(--muted); } .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
   .sub { color: var(--muted); font-size: 12px; }
+  .unverified { color: var(--opp); font-size: 12px; }
   .pager { display: flex; gap: 8px; align-items: center; padding: 10px 16px; color: var(--muted); }
   .pager button { background: #0b0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
   /* tab 2 split row */
@@ -1160,7 +1161,10 @@ function renderAnalyst(r) {
   const f = r.finding;
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.join("")}</ul>` : "";
   return `<h4>Summary</h4><div class="reason">${esc(f.summary)}</div>` +
-    list("Findings", f.findings.map(c => `<li>${esc(c.claim)} <span class="sub mono">[${c.tool_call_ids.map(esc).join(", ")}]</span></li>`)) +
+    list("Findings", f.findings.map(c => `<li>${esc(c.claim)} <span class="sub mono">[${c.tool_call_ids.map(esc).join(", ")}]</span>` +
+      (c.unverified_numbers.length ? ` <span class="unverified">unverified: ${c.unverified_numbers.map(esc).join(", ")} not in the cited results</span>` : "") +
+      (c.unknown_citations.length ? ` <span class="unverified">cites calls never made: ${c.unknown_citations.map(esc).join(", ")}</span>` : "") +
+      `</li>`)) +
     (r.charts || []).map(anChart).join("") +
     list("Charts not drawn", (r.chart_errors || []).map(e => `<li>${esc(e)}</li>`)) +
     list("Open questions", f.open_questions.map(q => `<li>${esc(q)}</li>`)) +
