@@ -216,3 +216,9 @@ def test_render_analyst_shows_stop_reason():
     """Developer test (final fix F2): plan §3, the loop says which stop happened, so the panel shows it escaped."""
     block = re.search(r"function renderAnalyst\(.*?\n}", INDEX.read_text(), re.S).group(0)
     assert re.search(r"esc\([^)]*stop_reason", block)
+
+
+def test_render_analyst_marks_unverified_claims():
+    """A claim whose numbers are not in its cited results, or that cites a call never made, is badged, escaped."""
+    block = re.search(r"function renderAnalyst\(.*?\n}", INDEX.read_text(), re.S).group(0)
+    assert re.search(r"unverified_numbers\.map\(esc\)", block) and re.search(r"unknown_citations\.map\(esc\)", block)

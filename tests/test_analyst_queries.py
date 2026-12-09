@@ -11,10 +11,80 @@ def _read(name):
     return [json.loads(line) for line in (SAMPLE / name).read_text().splitlines() if line.strip()]
 
 
+def _leg(platform, side, fill, avg, top, levels, filled_ms):
+    return {"platform": platform, "market_uid": f"{platform}:m", "side": side, "label": None, "qty": 10.0,
+            "avg_price_c": avg, "top_price_c": top, "levels": levels, "cost": 10.0 * avg / 100, "fee": 0.1,
+            "limit_c": None, "fire_price_c": top, "arrive_ms": filled_ms - 10, "filled_ms": filled_ms, "fill": fill}
+
+
 def _trade(settled_pnl):
+    """A row written before the execution models (arb/execution.py): no `kind`, no `fill` on its legs."""
+    legs = [{k: v for k, v in _leg("KALSHI", "yes", None, 40.0, 40.0, 1, 1000).items() if k != "fill"},
+            {k: v for k, v in _leg("POLYUS", "no", None, 58.5, 58.0, 2, 1005).items() if k != "fill"}]
     return {"trade_id": "t1", "pair_id": "p1", "status": "settled", "result": "yes", "edge_c": 0.9,
             "locked_pnl": 2.5, "fee_k": 1.25, "fee_p": 0.5, "rebate_expected": 3.0, "settled_pnl": settled_pnl,
-            "skew_ms": 4, "confirm_latency_ms": 27}
+            "skew_ms": 4, "confirm_latency_ms": 27, "legs": legs}
+
+
+def _hedged():
+    """hold3s-style: Kalshi YES filled, Polymarket US missed, Kalshi NO bought back 3,022 ms later across 18 levels."""
+    return {**_trade(settled_pnl=-3.0), "trade_id": "1000-44-hedged", "kind": "hedged", "combo": "p1|K.yes+P.yes",
+            "fired_ms": 990, "locked_pnl": -3.0,
+            "legs": [_leg("KALSHI", "yes", "filled", 50.0, 50.0, 1, 1000),
+                     _leg("KALSHI", "no", "hedge", 81.3249, 65.0, 18, 4022)]}
+
+
+def test_trade_breakdown_lists_legs_with_slippage_and_hedge_delay():
+    from dashboard.analyst.queries import trade_breakdown
+    b = trade_breakdown(_hedged())
+    assert b["kind"] == "hedged"
+    assert [(leg["platform"], leg["side"], leg["fill"]) for leg in b["legs"]] == [("KALSHI", "yes", "filled"),
+                                                                                    ("KALSHI", "no", "hedge")]
+    assert [leg["slippage_c"] for leg in b["legs"]] == [0.0, pytest.approx(16.3249)]  # avg paid above the top level
+    assert b["legs"][1]["levels"] == 18 and b["legs"][1]["top_price_c"] == 65.0
+    assert b["hedge_after_ms"] == 3022  # hedge fill minus the filled leg's fill
+
+
+def test_trade_breakdown_reads_rows_older_than_the_execution_models():
+    from dashboard.analyst.queries import trade_breakdown
+    b = trade_breakdown(_trade(settled_pnl=1.0))
+    assert b["kind"] == "filled" and [leg["fill"] for leg in b["legs"]] == ["filled", "filled"]
+    assert b["hedge_after_ms"] is None
+
+
+def test_order_id_strips_the_kind_suffix():
+    from dashboard.analyst.queries import order_id
+    assert order_id(_hedged()) == "1000-44"
+    assert order_id({**_hedged(), "trade_id": "1000-44", "kind": "filled"}) == "1000-44"
+    assert order_id({"trade_id": "1000-44"}) == "1000-44"  # old rows have no kind
+
+
+def test_missed_legs_come_from_the_order_record():
+    from dashboard.analyst.queries import missed_legs
+    order = {"trade_id": "1000-44", "legs": {
+        "KALSHI": {"status": "filled", "reason": None, "arrive_ms": 993, "filled_ms": 1000, "limit_c": 50.0,
+                   "fire_price_c": 50.0, "avg_price_c": 50.0, "available": None},
+        "POLYUS": {"status": "missed", "reason": "fok", "arrive_ms": 4012, "filled_ms": 4022, "limit_c": 46.0,
+                   "fire_price_c": 45.3894, "avg_price_c": None, "available": 0.0}}}
+    assert missed_legs(order) == [{"platform": "POLYUS", "reason": "fok", "available": 0.0, "limit_c": 46.0,
+                                   "fire_price_c": 45.3894, "arrive_ms": 4012}]
+    assert missed_legs(None) is None  # no order record: unknown, not "nothing missed"
+
+
+def test_same_fire_finds_the_fire_in_every_book_but_not_the_trade_itself():
+    from dashboard.analyst.queries import same_fire
+    trade = {**_hedged(), "model": "hold3s"}
+    same = {"pair_id": "p1", "combo": "p1|K.yes+P.yes", "fired_ms": 990}
+    books = {"instant": [{**same, "trade_id": "1000-7", "kind": "filled", "locked_pnl": 13.12, "settled_pnl": 13.12},
+                         {**same, "fired_ms": 991, "trade_id": "1001-8", "kind": "filled", "locked_pnl": 1.0,
+                          "settled_pnl": 1.0}],
+             "measured": [{**same, "trade_id": "1000-9", "locked_pnl": 13.12, "settled_pnl": None}],
+             "hold3s": [trade, {**same, "trade_id": "1000-44-naked", "kind": "naked", "locked_pnl": -2.0,
+                                "settled_pnl": -2.0}]}
+    assert same_fire(trade, "hold3s", books) == [
+        {"model": "instant", "trade_id": "1000-7", "kind": "filled", "locked_pnl": 13.12, "settled_pnl": 13.12},
+        {"model": "measured", "trade_id": "1000-9", "kind": "filled", "locked_pnl": 13.12, "settled_pnl": None},
+        {"model": "hold3s", "trade_id": "1000-44-naked", "kind": "naked", "locked_pnl": -2.0, "settled_pnl": -2.0}]
 
 
 def test_trade_breakdown_known_numbers():
