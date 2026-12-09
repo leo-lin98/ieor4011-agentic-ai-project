@@ -163,11 +163,32 @@ def review(run_name, pair_id):
            "template_key": tkey, "n_template": sum(1 for v in keys.values() if v == tkey) if tkey else 1,
            "human": _human(HUMAN.decision_for(pair_id, tkey, HUMAN.latest(), HUMAN.by_template()), row, tkey),
            "review": {k: v for k, v in rev.items() if k not in ("markets",)},
-           "kalshi_rules": _rules_text(markets.get("kalshi")), "polyus_rules": _rules_text(markets.get("polymarket"))}
+           "kalshi_rules": _rules_text(markets.get("kalshi")), "polyus_rules": _rules_text(markets.get("polymarket")),
+           "fact_checks": _fact_checks(run, pair_id)}
     if not out["kalshi_rules"] or not out["polyus_rules"]:
         from .data import rules_for
         out["kalshi_rules"] = out["kalshi_rules"] or rules_for(row["kalshi_market_uid"])
         out["polyus_rules"] = out["polyus_rules"] or rules_for(row["polyus_market_uid"])
+    return out
+
+
+def _fact_checks(run, pair_id):
+    """The fact-check web searches for one pair (question, verdict, period, source URLs). match_review keeps them in
+    the run's audit.jsonl, not in the review record."""
+    path = run / "audit.jsonl"
+    if not path.exists():
+        return []
+    out = []
+    with path.open() as f:
+        for line in f:
+            if pair_id not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            out += [fc for look in entry.get("looks") or [] if look.get("look") == "fact_check"
+                    for fc in look.get("facts") or [] if fc.get("pair_id") == pair_id]
     return out
 
 

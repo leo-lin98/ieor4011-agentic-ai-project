@@ -282,7 +282,7 @@
     <span class="n" id="n_n"></span>
   </div>
   <table class="pairs">
-    <thead><tr><th class="p">Polymarket US</th><th style="text-align:center">proposer → verifier → judge</th><th class="k">Kalshi</th></tr></thead>
+    <thead><tr><th class="p">Polymarket US</th><th style="text-align:center">reviewer decision</th><th class="k">Kalshi</th></tr></thead>
     <tbody id="n_rows"></tbody>
   </table>
 </section>
@@ -910,69 +910,83 @@ function renderNsPairs() {
   window._nsrows = rows;
   for (const tr of $("n_rows").querySelectorAll("tr.pair")) tr.onclick = () => toggleNsReview(tr);
 }
+// One pair of a non-sports run, top to bottom: the verdict in plain words, the two markets, the reviewer's
+// rule-by-rule comparison, where the two could pay differently (with what the web search found), fact checks,
+// both rulebooks, and the raw record folded away. People decide held pairs on the Review tab, not here.
+const NS_TOPIC = { source: "Settlement source", timing: "Timing / dates", threshold: "Threshold", yes_side: "What YES means",
+                   postponement: "Postponement", cancellation: "Cancellation", revisions: "Data revisions", tie_or_boundary: "Tie / exact boundary" };
+const NS_ANSWER = { same: ["same", "same-yes"], different: ["different", "same-no"], not_stated: ["not stated", "same-unsure"], not_applicable: ["n/a", ""] };
+const NS_VERDICT = {
+  eligible: ["eligible", "Trades: the same bet", "Both markets pay YES in the same outcomes."],
+  eligible_capped: ["eligible_capped", "Trades, with a size cap", "Same bet except in a rare case (below), so the size per pair is capped."],
+  hold: ["hold", "On hold: a person decides", "The reviewer was not sure. Decide it on the Review tab."],
+  excluded: ["excluded", "Not traded: they can pay differently", "In a normal course of events one market can pay and the other not."],
+};
+const nsPct = x => x == null || x === "" ? "—" : `${(Number(x) * 100).toFixed(Number(x) < 0.01 ? 2 : 1)}%`;
+const link = u => /^https?:\/\//.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:inherit">${esc(u)}</a>` : esc(u || "");
+function nsSearch(e) {
+  if (!e) return '<div class="sub muted">No web search for this risk (search off, or the risk was accepted by policy).</div>';
+  const src = (e.sources || []).map(s => `<li>${s.title ? esc(s.title) + " · " : ""}${link(s.url)}</li>`).join("");
+  const found = e.estimate === "cannot_estimate" ? "<b>Could not estimate</b> from the history found."
+    : `Found <b>${esc(e.occurrences || "?")}</b> out of <b>${esc(e.out_of || "?")}</b>${e.period ? ` (${esc(e.period)})` : ""} → upper-bound chance <b>${nsPct(e.probability_upper)}</b>`;
+  return `<div class="div"><b>Web search</b>${e.cache_hit ? ' <span class="sub muted">(saved answer, reused)</span>' : ""}
+    <div class="sub">Question: ${esc(e.question || "")}</div><div>${found}</div>
+    ${e.settled_outcome ? `<div class="sub">Already settled: ${esc(e.settled_outcome)}</div>` : ""}
+    ${e.reasoning ? `<details><summary class="sub">How it got there</summary><div class="reason">${esc(e.reasoning)}</div></details>` : ""}
+    <div class="sub"><b>Sources</b> ${src ? `<ul style="margin:2px 0 0 18px">${src}</ul>` : '<span class="muted">none</span>'}</div></div>`;
+}
 async function toggleNsReview(tr) {
   const next = tr.nextElementSibling;
   if (next && next.classList.contains("jdetail")) { next.remove(); return; }
   const d = await api("/api/nonsports/review", { run: nsPairsCache.run, id: tr.dataset.id });
-  const ex = d.explanation || {}, rv = d.review || {};
-  const list = xs => (xs || []).length ? `<ul style="margin:2px 0 0 18px">${xs.map(x => `<li>${esc(typeof x === "string" ? x : JSON.stringify(x))}</li>`).join("")}</ul>` : '<span class="muted">none</span>';
-  const findings = (rv.findings || []).map(f => `<tr><td class="dim">${esc(f.check)}</td><td>${tpill(f.tier)}</td><td>${esc(f.reason)}</td></tr>`).join("");
-  const runs = (rv.judge_runs || []).map((jr, i) => `<div class="div"><b>Judge call ${i + 1}</b> proposed ${tpill(jr.proposed_tier)}<div>${esc(jr.rationale)}</div>${
-    (jr.divergences || []).map(dv => `<div class="div"><b>${esc(dv.class)}</b> · likelihood ${esc(dv.likelihood)} · worst loss/$ ${esc(dv.worst_case_loss_per_dollar ?? "—")} ${dv.tier ? tpill(dv.tier) : ""}<div>${esc(dv.description || dv.reason || dv.situation || JSON.stringify(dv))}</div></div>`).join("") || '<div class="muted">no divergences listed</div>'}</div>`).join("");
+  const rv = d.review || {}, ex = d.explanation || {}, h = d.human;
+  const row = (nsPairsCache.rows || []).find(r => r.pair_id === d.pair_id) || {};
+  const [cls, head, sub] = NS_VERDICT[rv.eligibility] || ["none", rv.error ? "Review failed" : "Not reviewed", rv.error || ""];
+  const why = rv.decision_reason || rv.summary || ex.summary || "";
+  const trading = row.flag_active ? '<span class="pill eligible"><span class="dot on"></span>trading now</span>'
+    : `<span class="pill none">not trading</span>${row.flag_note ? ` <span class="sub muted">${esc(row.flag_note)}</span>` : ""}`;
+  const person = h ? `<div class="sub" style="margin-top:4px">Person: <b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.current ? "" : " (rules changed since)"}${h.note ? ` · “${esc(h.note)}”` : ""} — change it on the <a href="#" onclick="tab(11);return false" style="color:inherit">Review tab</a></div>`
+    : rv.eligibility === "hold" ? `<div class="sub" style="margin-top:4px">Waiting for a person on the <a href="#" onclick="tab(11);return false" style="color:inherit">Review tab</a>.</div>` : "";
+  const market = (name, c, title, mkt, yes, extra) => `<div class="${c}"><b class="${c.toLowerCase()}">${name}</b>
+    <div style="margin-top:4px">${esc(title || "")}</div><div class="sub">${esc(mkt || "")}</div>
+    <div class="sub">YES = <b>${esc(yes || "?")}</b>${extra || ""}</div></div>`;
+  const checklist = (rv.checklist || []).map(a => { const [txt, c] = NS_ANSWER[a.answer] || [a.answer, ""];
+    return `<tr><td class="dim">${esc(NS_TOPIC[a.topic] || dimName(a.topic))}</td><td class="${c}">${esc(txt)}</td><td>${esc(a.kalshi || "")}</td><td>${esc(a.polyus || "")}</td></tr>`; }).join("");
+  const risks = (rv.exceptional_risks || []).map(e => `<div class="div"><b>${esc(e.situation)}</b>
+    <div class="sub">Why it is rare: ${esc(e.why_rare || "—")}</div>
+    <div class="sub">If it happens: Kalshi YES pays <b>${esc(e.kalshi_yes_pays)}</b>, Polymarket US YES pays <b>${esc(e.polyus_yes_pays)}</b>${e.accepted ? ` · accepted: ${esc(e.accepted)}` : ""}</div>
+    ${nsSearch(e.estimate)}</div>`).join("");
+  const group = (tier, label) => { const fs = (rv.findings || []).filter(f => f.tier === tier && f.check !== "exceptional");
+    return fs.length ? `<div class="sub" style="margin-top:4px"><b>${label}</b><ul style="margin:2px 0 0 18px">${fs.map(f => `<li><b>${esc(dimName(f.check))}</b>: ${esc(f.reason)}</li>`).join("")}</ul></div>` : ""; };
+  const found = group("Blocking", "Pays differently (rejects the pair)") + group("Material", "Needs a person") + group("Equivalent", "Notes");
+  const facts = (d.fact_checks || []).map(f => `<div class="div"><b>${esc(f.verdict === "did_not_happen" ? "Did not happen" : String(f.verdict || "").replace(/_/g, " "))}</b>${f.period_checked ? ` · period checked ${esc(f.period_checked)}` : ""}${f.cache_hit ? ' <span class="sub muted">(saved answer)</span>' : ""}
+    <div class="sub">Question: ${esc(f.question || "")}</div>
+    <div class="sub"><b>Sources</b> ${(f.sources || []).length ? `<ul style="margin:2px 0 0 18px">${f.sources.map(u => `<li>${link(u)}</li>`).join("")}</ul>` : '<span class="muted">none</span>'}</div></div>`).join("");
   const ov = rv.outcome_verification || {};
   const checks = (ov.checks || []).map(c => `<tr><td class="dim">${esc(c.check)}</td><td class="${c.status === "pass" ? "same-yes" : c.status === "fail" ? "same-no" : "same-unsure"}">${esc(c.status)}</td><td>${esc(c.reason)}</td></tr>`).join("");
+  const tiers = (rv.findings || []).map(f => `<tr><td class="dim">${esc(f.check)}</td><td>${tpill(f.tier)}</td><td>${esc(f.reason)}</td></tr>`).join("");
+  const judge = (rv.judge_runs || []).map((jr, i) => `<div class="div"><b>Judge call ${i + 1}</b> proposed ${tpill(jr.proposed_tier)}<div>${esc(jr.rationale)}</div></div>`).join("");
   const det = document.createElement("tr"); det.className = "jdetail";
   det.innerHTML = `<td colspan="3"><div class="jd">
-    <h4>Decision</h4><div>${tpill(rv.tier)} → ${tpill(rv.eligibility)} &nbsp; <span class="muted">status ${esc(rv.status || "—")} · decided by ${esc(rv.decided_by || "—")}${rv.size_cap ? " · cap $" + rv.size_cap : ""}${rv.policy_version ? " · policy " + esc(rv.policy_version) : ""}</span>${rv.decision_reason ? `<div class="reason">${esc(rv.decision_reason)}</div>` : ""}</div>
-    ${humanBox(d)}
-    <h4>1 · Proposer (gpt-6-luna): same event?</h4><div class="reason">${esc(ex.summary || "(no explanation)")}</div>
-    <div class="sub" style="margin-top:4px"><b>YES conditions</b> ${list((ex.yes_conditions || []).map(c => `${c.market_uid}: ${c.yes_condition}`))}</div>
-    <div class="sub"><b>Assumptions</b> ${list(ex.assumptions)}</div><div class="sub"><b>Rule differences noticed</b> ${list(ex.rule_differences)}</div>
-    <h4>2 · Outcome verifier (code): same payout in the ordinary case?</h4>
-    ${checks ? `<div>passed: <b>${esc(String(ov.passed))}</b></div><table class="chk"><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>${checks}</tbody></table>` : '<div class="muted">no verification on file</div>'}
-    <h4>3 · Rules tier judge: could they settle differently in unusual cases?</h4>
-    ${runs || '<div class="muted">no judge call (code-only or not reviewed)</div>'}
-    ${findings ? `<h4>Findings (worst one sets the tier)</h4><table class="chk"><thead><tr><th>Check</th><th>Tier</th><th>Reason</th></tr></thead><tbody>${findings}</tbody></table>` : ""}
+    <h4>Verdict</h4>
+    <div><span class="pill ${cls}">${esc(head)}</span> ${trading}${rv.size_cap ? ` <span class="sub">cap $${fmt(rv.size_cap)} per pair</span>` : ""}${rv.max_risk != null ? ` <span class="sub">· trades only when the edge beats ${nsPct(rv.max_risk)}</span>` : ""}</div>
+    <div class="sub">${esc(sub)}</div>${why ? `<div class="reason" style="margin-top:4px">${esc(why)}</div>` : ""}${person}
+    <h4>The two markets</h4>
+    <div class="rb" style="white-space:normal">${market("Polymarket US", "P", row.polyus_title, row.polyus_market, row.polyus_yes)}${market("Kalshi", "K", row.kalshi_title, row.kalshi_market, row.kalshi_yes, row.close_ms ? ` · closes ${ts(row.close_ms)}` : "")}</div>
+    <div class="sub" style="margin-top:4px">${esc(rv.relationship || row.relationship || "")}: ${rv.relationship === "complementary" ? "Kalshi YES pays exactly when Polymarket US YES does not, so you buy YES on both." : "both YES sides pay in the same outcomes, so you buy YES on one venue and NO on the other."}</div>
+    ${checklist ? `<h4>Rule by rule</h4><table class="chk"><thead><tr><th>Rule</th><th>Same?</th><th class="k">Kalshi says</th><th class="p">Polymarket US says</th></tr></thead><tbody>${checklist}</tbody></table>` : ""}
+    ${risks || found ? `<h4>Where they could pay differently</h4>${risks}${found}` : ""}
+    ${rv.second_look ? `<div class="sub" style="margin-top:6px"><b>Second, independent review:</b> ${esc(rv.second_look)}${rv.second_look === "rejected" ? " (holds the pair)" : " (only a rejection changes the decision)"}</div>` : ""}
+    ${facts ? `<h4>Fact check (web search: did it already happen?)</h4>${facts}` : ""}
     ${rv.error ? `<h4>Error</h4><div class="reason">${esc(rv.error)}</div>` : ""}
-    <h4>Rulebooks the judge saw</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_rules || "(none)")}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_rules || "(none)")}</div></div>
+    <h4>Rulebooks</h4><div class="rb"><div class="P"><b class="p">Polymarket US</b>\n\n${esc(d.polyus_rules || "(none)")}</div><div class="K"><b class="k">Kalshi</b>\n\n${esc(d.kalshi_rules || "(none)")}</div></div>
+    <details style="margin-top:10px"><summary class="sub">Technical details</summary>
+      <div class="sub">decided by ${esc(rv.decided_by || "—")} · tier ${tpill(rv.tier)} · ${esc(rv.eligibility || "")} · policy ${esc(rv.policy_version || "—")} · run ${esc(d.run)} · <span class="mono">${esc(d.pair_id)}</span></div>
+      ${tiers ? `<table class="chk"><thead><tr><th>Check</th><th>Tier</th><th>Reason</th></tr></thead><tbody>${tiers}</tbody></table>` : ""}
+      ${checks ? `<div class="sub" style="margin-top:6px">code checks passed: <b>${esc(String(ov.passed))}</b></div><table class="chk"><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>${checks}</tbody></table>` : ""}
+      ${judge}</details>
   </div></td>`;
   tr.after(det);
-  const form = det.querySelector("form.human");
-  if (form) form.addEventListener("submit", e => saveHuman(e, form, d.run, d.pair_id));
-}
-// A person's decision (nonsports/human.py). Applies while both venues' rules are the ones read; the hourly flag
-// step picks it up. Only people decide here.
-function humanBox(d) {
-  const h = d.human;
-  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
-  const now = h ? `<div>${h.current ? "" : '<b>Rules changed since:</b> '}<b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.scope === "template" ? " · on the template (every pair with these two rule wordings)" : " · on this pair only"}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}</div>`
-                : '<div class="muted">No person has decided this pair yet.</div>';
-  const n = d.n_template || 1;
-  return `<h4>Human review</h4>${now}
-    <form class="human bar" style="flex-wrap:wrap;gap:8px;margin-top:6px">
-      <select name="decision" required><option value="">Your decision…</option>
-        <option value="approve">Approve (same payout, no cap)</option><option value="approve_capped">Approve with cap ($1,000)</option>
-        <option value="reject">Reject (pays differently)</option>${h ? '<option value="defer">Hand back to the reviewer</option>' : ""}</select>
-      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required>
-      <input name="note" type="text" maxlength="500" placeholder="What you checked (required to approve or reject)" style="flex:1 1 20em">
-      <button type="submit">Save decision</button><span class="sub human-msg" role="status"></span>
-    </form>
-    <div class="sub">Read both rulebooks below first. ${d.template_key ? `Covers the ${n === 1 ? "one pair" : fmt(n) + " pairs"} in this run with these two rule wordings, and later pairs with the same wordings, until either venue rewords its rules;` : "Applies to this pair until either venue changes its rules;"} trading picks it up within the hour.</div>`;
-}
-async function saveHuman(e, form, run, pairId) {
-  e.preventDefault();
-  const msg = form.querySelector(".human-msg"), body = Object.fromEntries(new FormData(form));
-  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
-  msg.textContent = "Saving…";
-  try {
-    const r = await fetch("/api/nonsports/human", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ ...body, run, pair_id: pairId }) });
-    const out = await r.json();
-    if (!r.ok) throw new Error(out.error || "Could not save.");
-    msg.textContent = `Saved: ${out.decision.decision} by ${out.decision.reviewer}.`;
-    const row = (nsPairsCache.rows || []).find(x => x.pair_id === pairId);
-    if (row) row.human = { ...out.decision, current: true };
-  } catch (err) { msg.textContent = err.message; }
 }
 function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).value = ""; $("n_q").value = ""; renderNsPairs(); }
 for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).addEventListener("change", renderNsPairs);
