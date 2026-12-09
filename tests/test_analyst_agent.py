@@ -70,14 +70,14 @@ class LoopingModel:
 
 
 def _fake_run_tool(monkeypatch, results):
-    """Patch the agent's run_tool with a recorder returning results[i] for the i-th call."""
+    """Patch the agent's full_result with a recorder returning results[i] for the i-th call."""
     log = []
 
     def fake(name, args, store):
         log.append((name, args, store))
         return results[len(log) - 1]
 
-    monkeypatch.setattr("dashboard.analyst.agent.run_tool", fake)
+    monkeypatch.setattr("dashboard.analyst.agent.full_result", fake)
     return log
 
 
@@ -325,9 +325,9 @@ def test_investigate_builds_charts_from_tool_results(monkeypatch):
     from dashboard.analyst.view import ChartSpec
     rows = {"rows": [{"stage": "before_confirm", "lived_ms": 12}, {"stage": "at_confirm", "lived_ms": 40}], "total": 2}
     _fake_run_tool(monkeypatch, [rows])
-    good = ChartSpec(mark="bar", tool_call_id="t1", x="stage", y=None, aggregate="count", color=None,
+    good = ChartSpec(intent="comparison", tool_call_id="t1", by="stage", measure=None, color=None,
                      title="By stage", caption="c")
-    bad = good.model_copy(update={"x": "nope", "title": "Bad"})
+    bad = good.model_copy(update={"by": "nope", "title": "Bad"})
     answer = _answer("sports", 5, None, None).model_copy(update={"charts": [good, bad]})
     model = ScriptedModel([_calls_turn(_call("c1", "vanished", {"lane": "sports", "pair_id": None})),
                            _answer_turn(answer)])
@@ -415,7 +415,7 @@ def test_tool_calls_get_short_server_ids_the_model_can_cite(monkeypatch):
     from dashboard.analyst.view import ChartSpec
     rows = {"rows": [{"edge_c": 0.4}, {"edge_c": 1.2}], "total": 2}
     _fake_run_tool(monkeypatch, [rows, {"totals": {}}])
-    chart = ChartSpec(mark="histogram", tool_call_id="t1", x="edge_c", y=None, aggregate=None, color=None,
+    chart = ChartSpec(intent="distribution", tool_call_id="t1", by="edge_c", measure=None, color=None,
                       title="Edges", caption="c")
     answer = _answer("sports", 5, None, None).model_copy(update={"charts": [chart]})
     model = ScriptedModel([_calls_turn(_call("call_01fc1455f24d", "edges", {"lane": "sports"}),
@@ -443,3 +443,21 @@ def test_instructions_cover_three_books_both_lanes_and_worked_examples():
     assert "current_view" in text and "both lanes" in text  # the page is a hint; vague portfolio questions cover both
     examples = INSTRUCTIONS.split("Examples")[1]
     assert examples.count("Question:") >= 3 and "<" in examples  # placeholders, never numbers to copy
+
+
+def test_charts_use_every_row_while_the_model_sees_capped_rows(monkeypatch):
+    from dashboard.analyst import tools
+    from dashboard.analyst.agent import investigate
+    from dashboard.analyst.view import ChartSpec
+    monkeypatch.setattr(tools, "MAX_TOOL_ROWS", 2)
+    rows = {"rows": [{"pair_id": "P1"}, {"pair_id": "P1"}, {"pair_id": "P2"}, {"pair_id": "P3"}, {"pair_id": "P1"}]}
+    _fake_run_tool(monkeypatch, [rows])
+    chart = ChartSpec(intent="comparison", tool_call_id="t1", by="pair_id", measure=None, color=None,
+                      title="Trades per pair", caption="c")
+    answer = _answer("sports", 5, None, None).model_copy(update={"charts": [chart]})
+    model = ScriptedModel([_calls_turn(_call("c1", "paper_trades", {"lane": "sports"})), _answer_turn(answer)])
+    out = investigate("trades per pair?", {}, model, STORE, 8, LF)
+    output = next(i for i in model.received[-1][0] if isinstance(i, dict) and i.get("type") == "function_call_output")
+    assert json.loads(output["output"])["result"] == {"rows": rows["rows"][:2], "total": 5}
+    assert out["tool_calls"][0]["result"]["total"] == 5 and len(out["tool_calls"][0]["result"]["rows"]) == 2
+    assert out["charts"][0]["categories"] == ["P1", "P2", "P3"] and out["charts"][0]["series"][0]["values"] == [3, 1, 1]

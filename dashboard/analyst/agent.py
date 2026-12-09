@@ -9,7 +9,7 @@ from openai.types.shared_params import Reasoning
 from pydantic import ValidationError
 
 from dashboard.analyst.charts import build_charts
-from dashboard.analyst.tools import TOOL_SPECS, run_tool, seen_ids
+from dashboard.analyst.tools import TOOL_SPECS, capped, full_result, seen_ids
 from dashboard.analyst.view import TABS, AnalystAnswer, InvalidViewError, ViewSpec, validate_view
 from dashboard.data import Store
 from proposer.llm import InvalidResponseError, ReasoningEffortName
@@ -58,21 +58,26 @@ view_spec points the dashboard at what supports your answer:
 - sel is a pair_id or trade_id and run a non-sports run name, each exactly as it appeared in a tool result
   of this investigation; otherwise null.
 
-charts (0 to 3) are drawn in the drawer from your tool results; you never supply numbers. Add one only when the
-shape of the data matters to the answer (a distribution, a comparison across groups, a relationship, a sequence);
-otherwise leave charts empty. Each chart names a tool_call_id and fields of that call's rows (row tools: `rows`;
-funnel: `stages` with fields stage and pairs):
-- bar: x is a category field. aggregate "count" with y null counts rows; "sum" or "mean" needs a numeric y.
-- histogram: x is a numeric field binned into ranges; y and aggregate null.
-- scatter: numeric x and y, one dot per row; aggregate null.
-- line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
-color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
-Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
+charts (0 to 3) are drawn in the drawer from your tool results; you never supply numbers and never pick the chart
+type. Add one only when the shape of the data matters to the answer; otherwise leave charts empty. Each chart names a
+tool_call_id, an intent and fields of that call's rows (row tools: `rows`; funnel: `stages` with fields stage and
+pairs). The server picks the chart from the intent and the kind of each field:
+- trend: how something moves over time. by is a timestamp field (fired_ms, ts_ms, settled_ms). A money measure
+  (P&L, fees, cost) is drawn as its running total; measure null counts rows per time bucket (a histogram over
+  time); any other measure (edge_c, lived_ms) is averaged per time bucket.
+- comparison: a measure across the values of a category field by (pair_id, kind, phase, stage). Money is summed,
+  anything else averaged; measure null counts rows. Largest first; the smallest merge into one "other" bar.
+- distribution: how one numeric field by spreads, as a histogram; measure null.
+- relationship: numeric by (x) against numeric measure (y), one dot per row.
+color splits a chart by a field with few values (at most 3 for trend and relationship lines and dots, 8 for bars
+and histograms), or null.
+Charts are drawn from every row of the tool call, not only the capped rows you were shown.
 For a book's trade count and P&L, quote metrics `books`: they count every trade, degraded-confirm ones included,
 and match the book cards on the Metrics tab. `totals` is the named model's book with the `degraded` trades left
 out; when you quote a totals figure (fees, fee drag, ROI, turnover), say that it excludes them.
 metrics returns totals only, with no rows to chart. For questions about trading performance, also call paper_trades
-and chart from its rows: for example locked_pnl summed by pair_id, or locked_pnl over fired_ms as a line.
+and chart from its rows: for example a trend of locked_pnl by fired_ms (the book's running P&L), or a
+comparison of locked_pnl by pair_id.
 
 Examples of good investigations. <angle brackets> stand for values from your own tool results; never reuse them.
 
@@ -85,8 +90,8 @@ measured figure, labelled as the sum of the sports and nonsports measured books.
 Question: "Why is the hold3s book losing money?" (current_view lane sports)
 Tools: metrics(lane=sports, model=hold3s); paper_trades(lane=sports, model=hold3s, pair_id=null, status=null).
 Finding: hold3s <locked_pnl> against instant <locked_pnl> from `books`; the Polymarket fill rate <fill_rate_p> from
-fills against the roughly 80% break-even; <hedged> hedged trades losing <hedge_loss>. Chart: bar of locked_pnl
-summed by kind from the paper_trades call.
+fills against the roughly 80% break-even; <hedged> hedged trades losing <hedge_loss>. Chart: comparison of
+locked_pnl by kind from the paper_trades call.
 
 Question: "Break down trade <trade_id>." (current_view tab paper, no book named)
 Tools: trade_breakdown(lane=<current lane>, model=instant, trade_id=<trade_id>); if it returns an error, the same
@@ -190,6 +195,7 @@ def _investigate(question: str, view: dict, model: AnalystModel, store: Store, m
     items: list = [{"role": "developer", "content": INSTRUCTIONS},
                    {"role": "user", "content": json.dumps({"question": question, "current_view": view})}]
     tool_calls: list[dict] = []
+    charted: list[dict] = []  # the same calls with every row: charts are drawn from these, never shown to the model
     stop_reason = "answer"
     turn = model.respond(items, TOOL_SPECS)
     while turn.answer is None:
@@ -205,7 +211,9 @@ def _investigate(question: str, view: dict, model: AnalystModel, store: Store, m
                                                        metadata={"call_id": call.call_id}) as tool:
                 output = SKIPPED
                 if len(tool_calls) < max_tool_calls:
-                    result = run_tool(call.name, arguments, store)
+                    full = full_result(call.name, arguments, store)
+                    result = capped(full)
+                    charted.append({"id": tool_id, "result": full})
                     tool_calls.append({"id": tool_id, "name": call.name, "arguments": arguments, "result": result})
                     output = {"tool_call_id": tool_id, "result": result}
                 tool.update(output=output, **({"level": "WARNING", "status_message": SKIPPED["error"]}
@@ -222,7 +230,7 @@ def _investigate(question: str, view: dict, model: AnalystModel, store: Store, m
     answer = turn.answer
     return {"plan": answer.plan, "tool_calls": tool_calls, "finding": answer.finding.model_dump(),
             "stop_reason": stop_reason, **_checked_view(answer.view_spec, tool_calls),
-            **build_charts(answer.charts, tool_calls)}
+            **build_charts(answer.charts, charted)}
 
 
 def _checked_view(spec: ViewSpec, tool_calls: list[dict]) -> dict:

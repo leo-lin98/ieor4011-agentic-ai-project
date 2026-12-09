@@ -53,7 +53,7 @@
   #drawer .hd, #analyst .hd { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
   #drawer .hd button, #analyst .hd button { margin-left: auto; }
   #analyst { left: 0; right: auto; width: min(640px, 95vw); border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
-  .anchart svg { width: 100%; height: auto; display: block; } .anchart text { fill: var(--muted); font-size: 11px; } .anchart .grid { stroke: var(--line); } .anchart .key { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; } .anchart .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .anchart svg { width: 100%; height: auto; display: block; } .anchart text { fill: var(--muted); font-size: 11px; } .anchart .grid { stroke: var(--line); } .anchart .zero, .anchart .tick { stroke: #4a5560; } .anchart text.val { fill: var(--text); } .anchart .key { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; } .anchart .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
   #an_q { flex: 1; min-height: 4em; background: #0b0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
   #an_out { padding: 0 16px 16px; } #an_out pre { white-space: pre-wrap; margin: 4px 0; }
   #an_banner { position: fixed; right: 16px; bottom: 16px; z-index: 11; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }  /* above both drawers */
@@ -1053,47 +1053,109 @@ $("nv_decided").addEventListener("change", loadNsReview);
 let analystPrev = null;  // the user's own view while an analyst view is shown
 function openAnalyst() { $("analyst").classList.add("open"); $("an_q").focus(); }
 function closeAnalyst() { $("analyst").classList.remove("open"); }
+// analyst-chart:start (evaluation/analyst_charts inlines this block into its gallery; it needs esc() and the CSS vars)
 const AN_COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];  // validated on #161b22
-function anChart(c) {
-  const W = 600, H = 230, L = 52, R = 12, T = 10, B = 44, pw = W - L - R, ph = H - T - B;
-  const num = v => String(+(+v).toPrecision(3));
-  const ticks = (lo, hi) => [0, 1, 2, 3, 4].map(i => lo + (hi - lo) * i / 4);
-  let marks = "", xAxis = "", lo, hi;
-  if (c.categories) {
-    const vals = c.series.flatMap(s => s.values);
-    lo = Math.min(0, ...vals); hi = Math.max(0, ...vals); if (hi === lo) hi = lo + 1;
-    const sy = v => T + ph * (hi - v) / (hi - lo), n = c.categories.length, band = pw / n;
-    const bw = Math.min(40, Math.max(1, (band - 4) / c.series.length - 2)), pad = (band - c.series.length * (bw + 2)) / 2;
-    c.series.forEach((s, j) => s.values.forEach((v, i) => {
-      const x = L + i * band + pad + j * (bw + 2), y = sy(v), y0 = sy(0);
-      marks += `<rect x="${x}" y="${Math.min(y, y0)}" width="${bw}" height="${Math.max(Math.abs(y0 - y), 0.5)}" rx="2" fill="${AN_COLORS[j]}"><title>${esc(c.categories[i])} · ${esc(s.name)}: ${num(v)}</title></rect>`;
-    }));
-    const every = Math.ceil(n / 8);
-    c.categories.forEach((cat, i) => { if (i % every === 0) xAxis += `<text x="${L + i * band + band / 2}" y="${H - B + 14}" text-anchor="middle">${esc(String(cat).slice(0, 16))}</text>`; });
-  } else {
-    const pts = c.series.flatMap(s => s.points);
-    let xlo = Math.min(...pts.map(p => p[0])), xhi = Math.max(...pts.map(p => p[0])); if (xhi === xlo) xhi = xlo + 1;
-    lo = Math.min(...pts.map(p => p[1])); hi = Math.max(...pts.map(p => p[1])); if (hi === lo) hi = lo + 1;
-    const sx = v => L + pw * (v - xlo) / (xhi - xlo), sy = v => T + ph * (hi - v) / (hi - lo);
-    c.series.forEach((s, j) => {
-      if (c.mark === "line") marks += `<polyline fill="none" stroke="${AN_COLORS[j]}" stroke-width="2" points="${s.points.map(p => `${sx(p[0])},${sy(p[1])}`).join(" ")}"/>`;
-      marks += s.points.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="${c.mark === "line" ? 3 : 4}" fill="${AN_COLORS[j]}" stroke="var(--panel)" stroke-width="2"><title>${esc(s.name)}: ${esc(c.x)} ${num(p[0])}, ${esc(c.y)} ${num(p[1])}</title></circle>`).join("");
-    });
-    xAxis = ticks(xlo, xhi).map(v => `<text x="${sx(v)}" y="${H - B + 14}" text-anchor="middle">${num(v)}</text>`).join("");
+const AN_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const anPad = n => String(n).padStart(2, "0");
+function anFmt(v, kind) {  // one value, formatted by the axis kind the server read from the field (charts.field_kind)
+  const n = Number(v), a = Math.abs(n), sig = x => (+x.toPrecision(3)).toLocaleString("en-US");
+  if (kind === "time") { const d = new Date(n); return `${AN_MON[d.getUTCMonth()]} ${d.getUTCDate()} ${anPad(d.getUTCHours())}:${anPad(d.getUTCMinutes())}`; }
+  if (kind === "money") return (n < 0 ? "−$" : "$") + (a >= 1000 ? sig(a / 1000) + "k" : a >= 1 ? a.toFixed(a >= 100 ? 0 : 2) : a === 0 ? "0" : sig(a));
+  if (kind === "cents") return sig(n) + "¢";
+  if (kind === "duration") return a >= 1000 ? sig(n / 1000) + " s" : sig(n) + " ms";
+  if (kind === "count") return Math.round(n).toLocaleString("en-US");
+  return a >= 1e6 ? sig(n / 1e6) + "M" : a >= 1e4 ? sig(n / 1e3) + "k" : sig(n);
+}
+function anNice(lo, hi, n) {  // round ticks covering [lo, hi]: steps of 1, 2, 2.5 or 5 x 10^k
+  if (hi === lo) hi = lo + (Math.abs(lo) || 1);
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw * (1 - 1e-9));
+  const a = Math.floor(lo / step + 1e-9) * step, b = Math.ceil(hi / step - 1e-9) * step, ticks = [];
+  for (let v = a; v <= b + step / 2; v += step) ticks.push(+v.toPrecision(12));
+  return { lo: a, hi: b, ticks };
+}
+function anTimeTicks(t0, t1) {  // UTC ticks on whole seconds, minutes, hours or days; the first tick and midnights carry the date
+  const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
+  const step = [S, 5 * S, 15 * S, 30 * S, M, 5 * M, 15 * M, 30 * M, H, 2 * H, 3 * H, 6 * H, 12 * H, D, 2 * D, 7 * D, 14 * D, 28 * D]
+    .find(s => (t1 - t0) / s <= 6) || 28 * D;
+  const out = [];
+  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) {
+    const d = new Date(t), day = `${AN_MON[d.getUTCMonth()]} ${d.getUTCDate()}`, hm = `${anPad(d.getUTCHours())}:${anPad(d.getUTCMinutes())}`;
+    const clock = step < M ? `${hm}:${anPad(d.getUTCSeconds())}` : hm;
+    out.push({ t, label: step >= D || t % D === 0 ? day : out.length ? clock : `${day} ${clock}` });
   }
-  const sy = v => T + ph * (hi - v) / (hi - lo);
-  const yAxis = ticks(lo, hi).map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${num(v)}</text>`).join("");
-  const yName = c.mark === "histogram" ? "count" : c.aggregate && c.aggregate !== "count" ? `${c.aggregate} of ${c.y}` : c.y || "count";
+  return out;
+}
+function anBars(c, W) {  // horizontal bars, largest on top: long labels (pairs, ids) stay readable
+  const labels = (c.labels || c.categories).map(String), ns = c.series.length;
+  const L = Math.min(230, Math.max(60, 14 + 7 * Math.max(...labels.map(l => l.length)))), R = 60, T = 6, B = 36;
+  const fit = Math.floor((L - 14) / 7), bh = ns > 1 ? 9 : 15, band = ns * (bh + 2) + 7, H = T + labels.length * band + B, pw = W - L - R;
+  const vals = c.series.flatMap(s => s.values), sc = anNice(Math.min(0, ...vals), Math.max(0, ...vals), 4);
+  const sx = v => L + pw * (v - sc.lo) / (sc.hi - sc.lo);
+  let g = sc.ticks.map(v => `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${T}" y2="${H - B}"/><text x="${sx(v)}" y="${H - B + 14}" text-anchor="middle">${anFmt(v, c.y_kind)}</text>`).join("");
+  labels.forEach((lab, i) => {
+    const y0 = T + i * band + 3;
+    g += `<text x="${L - 8}" y="${y0 + (band - 7) / 2 + 4}" text-anchor="end"><title>${esc(c.categories[i])}</title>${esc(lab.length > fit ? lab.slice(0, fit - 1) + "…" : lab)}</text>`;
+    c.series.forEach((s, j) => {
+      const v = s.values[i], y = y0 + j * (bh + 2), x0 = sx(0), x1 = sx(v);
+      g += `<rect x="${Math.min(x0, x1)}" y="${y}" width="${Math.max(Math.abs(x1 - x0), 1)}" height="${bh}" rx="2" fill="${AN_COLORS[j]}"><title>${esc(c.categories[i])} · ${esc(s.name)}: ${anFmt(v, c.y_kind)}</title></rect>`;
+      if (ns === 1) g += `<text class="val" x="${v < 0 ? x1 - 4 : x1 + 4}" y="${y + bh / 2 + 4}" text-anchor="${v < 0 ? "end" : "start"}">${anFmt(v, c.y_kind)}</text>`;
+    });
+  });
+  g += `<line class="zero" x1="${sx(0)}" x2="${sx(0)}" y1="${T}" y2="${H - B}"/><text x="${L + pw / 2}" y="${H - 4}" text-anchor="middle">${esc(c.y_label)}</text>`;
+  return { H, g };
+}
+function anXY(c, W) {  // histogram, line and scatter: x by kind (time axis or round ticks), y from zero with round ticks
+  const H = 240, L = 66, R = 18, T = 10, B = 44, pw = W - L - R, ph = H - T - B, hist = c.mark === "histogram";
+  const xs = hist ? c.edges : c.series.flatMap(s => s.points.map(p => p[0]));
+  let xlo = Math.min(...xs), xhi = Math.max(...xs), xt;
+  if (xhi === xlo) { xlo -= c.x_kind === "time" ? 1800000 : 1; xhi += c.x_kind === "time" ? 1800000 : 1; }
+  if (c.x_kind === "time") xt = anTimeTicks(xlo, xhi);
+  else {
+    const n = anNice(xlo, xhi, 5);
+    if (!hist) { xlo = n.lo; xhi = n.hi; }
+    xt = n.ticks.filter(v => v >= xlo - 1e-9 && v <= xhi + 1e-9).map(t => ({ t, label: anFmt(t, c.x_kind) }));
+  }
+  const ys = hist ? c.series.flatMap(s => s.values) : c.series.flatMap(s => s.points.map(p => p[1]));
+  const sc = anNice(Math.min(0, ...ys), Math.max(0, ...ys), 4);
+  const sx = v => L + pw * (v - xlo) / (xhi - xlo), sy = v => T + ph * (sc.hi - v) / (sc.hi - sc.lo);
+  let g = sc.ticks.map(v => `<line class="${Math.abs(v) < 1e-12 ? "zero" : "grid"}" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${anFmt(v, c.y_kind)}</text>`).join("");
+  g += xt.map(({ t, label }) => `<line class="tick" x1="${sx(t)}" x2="${sx(t)}" y1="${H - B}" y2="${H - B + 4}"/><text x="${sx(t)}" y="${H - B + 16}" text-anchor="middle">${esc(label)}</text>`).join("");
+  if (hist) {
+    const ns = c.series.length;
+    c.series.forEach((s, j) => s.values.forEach((v, i) => {
+      const x0 = sx(c.edges[i]), w = (sx(c.edges[i + 1]) - x0 - 1) / ns;
+      g += `<rect x="${x0 + 0.5 + j * w}" y="${sy(v)}" width="${Math.max(w, 0.5)}" height="${sy(0) - sy(v)}" fill="${AN_COLORS[j]}"><title>${esc(anFmt(c.edges[i], c.x_kind))} – ${esc(anFmt(c.edges[i + 1], c.x_kind))} · ${esc(s.name)}: ${v}</title></rect>`;
+    }));
+  } else {
+    const dots = c.mark === "scatter" || (c.mark === "line" && c.series.every(s => s.points.length <= 40));
+    c.series.forEach((s, j) => {
+      if (c.mark === "step") {  // running total: starts at 0, steps at each row, ends with its value labelled
+        const last = s.points[s.points.length - 1], ex = sx(last[0]), ey = sy(last[1]), left = ex > W - R - 80;
+        g += `<path fill="none" stroke="${AN_COLORS[j]}" stroke-width="2" stroke-linejoin="round" d="M${sx(s.points[0][0])},${sy(0)}${s.points.map(p => ` H${sx(p[0])} V${sy(p[1])}`).join("")}"/>` +
+          `<circle cx="${ex}" cy="${ey}" r="3.5" fill="${AN_COLORS[j]}"><title>${esc(s.name)}: ${esc(anFmt(last[1], c.y_kind))} at ${esc(anFmt(last[0], c.x_kind))}</title></circle>` +
+          (c.series.length === 1 ? `<text class="val" x="${left ? ex - 7 : ex + 7}" y="${ey - 7}" text-anchor="${left ? "end" : "start"}">${esc(anFmt(last[1], c.y_kind))}</text>` : "");  // several lines' labels collide
+      }
+      if (c.mark === "line") g += `<polyline fill="none" stroke="${AN_COLORS[j]}" stroke-width="1.75" stroke-linejoin="round" points="${s.points.map(p => `${sx(p[0])},${sy(p[1])}`).join(" ")}"/>`;
+      if (dots) g += s.points.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="${c.mark === "line" ? 2.5 : 3}" fill="${AN_COLORS[j]}" fill-opacity="${c.mark === "line" ? 1 : 0.75}"><title>${esc(s.name)}: ${esc(c.x_label)} ${esc(anFmt(p[0], c.x_kind))}, ${esc(c.y_label)} ${esc(anFmt(p[1], c.y_kind))}</title></circle>`).join("");
+    });
+  }
+  g += `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.x_label)}</text><text transform="translate(12 ${T + ph / 2}) rotate(-90)" text-anchor="middle">${esc(c.y_label)}</text>`;
+  return { H, g };
+}
+function anChart(c) {
+  const W = 600, { H, g } = c.mark === "bar" ? anBars(c, W) : anXY(c, W);
   const legend = c.series.length > 1 ? `<div class="sub">${c.series.map((s, j) => `<span class="key"><span class="sw" style="background:${AN_COLORS[j]}"></span>${esc(s.name)}</span>`).join("")}</div>` : "";
-  const rows = c.categories ? c.categories.map((cat, i) => `<tr><td>${esc(cat)}</td>${c.series.map(s => `<td>${num(s.values[i])}</td>`).join("")}</tr>`)
-    : c.series.flatMap(s => s.points.map(p => `<tr><td>${esc(s.name)}</td><td>${num(p[0])}</td><td>${num(p[1])}</td></tr>`));
-  const head = c.categories ? `<th>${esc(c.x)}</th>${c.series.map(s => `<th>${esc(s.name)}</th>`).join("")}` : `<th>series</th><th>${esc(c.x)}</th><th>${esc(c.y)}</th>`;
+  const bin = i => `${anFmt(c.edges[i], c.x_kind)} – ${anFmt(c.edges[i + 1], c.x_kind)}`;
+  const rows = c.categories ? c.categories.map((cat, i) => `<tr><td>${esc(c.edges ? bin(i) : cat)}</td>${c.series.map(s => `<td>${esc(anFmt(s.values[i], c.y_kind))}</td>`).join("")}</tr>`)
+    : c.series.flatMap(s => s.points.map(p => `<tr><td>${esc(s.name)}</td><td>${esc(anFmt(p[0], c.x_kind))}</td><td>${esc(anFmt(p[1], c.y_kind))}</td></tr>`));
+  const head = c.categories ? `<th>${esc(c.x_label)}</th>${c.series.map(s => `<th>${esc(s.name)}</th>`).join("")}` : `<th>series</th><th>${esc(c.x_label)}</th><th>${esc(c.y_label)}</th>`;
   return `<div class="anchart"><h4>${esc(c.title)} <span class="sub mono">[${esc(c.tool_call_id)}]</span></h4>${legend}` +
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${yAxis}${marks}${xAxis}` +
-    `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.x)}</text><text transform="translate(12 ${T + ph / 2}) rotate(-90)" text-anchor="middle">${esc(yName)}</text></svg>` +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${g}</svg>` +
     `<p class="sub">${esc(c.caption)}${c.note ? ` (${esc(c.note)})` : ""}</p>` +
     `<details><summary class="sub">table</summary><table class="mono"><tr>${head}</tr>${rows.join("")}</table></details></div>`;
 }
+// analyst-chart:end
 function renderAnalyst(r) {
   const f = r.finding;
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.join("")}</ul>` : "";

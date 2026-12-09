@@ -56,7 +56,7 @@ def test_analyst_answer_from_json():
                         "findings": [{"claim": "Fees ate 3c", "tool_call_ids": ["call_1", "call_2"]}],
                         "open_questions": ["Was the rebate paid?"]},
             "view_spec": {"lane": "sports", "tab": 5, "sel": "trade-7", "run": None},
-            "charts": [{"mark": "histogram", "tool_call_id": "call_1", "x": "lived_ms", "y": None, "aggregate": None,
+            "charts": [{"intent": "distribution", "tool_call_id": "call_1", "by": "lived_ms", "measure": None,
                         "color": "stage", "title": "Edge lifetimes", "caption": "Most edges die within 30 ms."}]}
     answer = AnalystAnswer.model_validate(data)
     assert answer.finding.findings[0].tool_call_ids == ["call_1", "call_2"]
