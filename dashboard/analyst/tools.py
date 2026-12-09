@@ -59,25 +59,27 @@ def _trades(lane: str, model: str) -> list[dict]:
     return _read_jsonl(model_dir(lane, model) / "trades.jsonl")[::-1]
 
 
-def _capped(summary: dict) -> dict:
-    """The summary with its rows cut to MAX_TOOL_ROWS and the uncut row count under `total`."""
-    return {**summary, "rows": summary["rows"][:MAX_TOOL_ROWS], "total": len(summary["rows"])}
+def capped(result: dict) -> dict:
+    """What the model sees: a row tool's rows cut to MAX_TOOL_ROWS, the uncut row count under `total`."""
+    if "rows" not in result:
+        return result
+    return {**result, "rows": result["rows"][:MAX_TOOL_ROWS], "total": len(result["rows"])}
 
 
 def _paper_trades(args: dict, store: Store) -> dict:
     rows = [t for t in _trades(args["lane"], args["model"])
             if (args["pair_id"] is None or t["pair_id"] == args["pair_id"])
             and (args["status"] is None or t["status"] == args["status"])]
-    return _capped({"rows": rows})
+    return {"rows": rows}
 
 
 def _edges(args: dict, store: Store) -> dict:
     rows = _paper(args["lane"], "edges.jsonl")
-    return _capped(queries.edges_summary(rows, args["pair_id"], args["start_ms"], args["end_ms"]))
+    return queries.edges_summary(rows, args["pair_id"], args["start_ms"], args["end_ms"])
 
 
 def _vanished(args: dict, store: Store) -> dict:
-    return _capped(queries.vanished_summary(_paper(args["lane"], "vanished.jsonl"), args["pair_id"]))
+    return queries.vanished_summary(_paper(args["lane"], "vanished.jsonl"), args["pair_id"])
 
 
 def _metrics(args: dict, store: Store) -> dict:
@@ -106,9 +108,9 @@ def _pairs(args: dict, store: Store) -> dict:
         if found["run"] is None:
             return _run_error(args["run"])
         rows = [r for r in found["rows"] if args["status"] is None or r["status"] == args["status"]]
-        return {"run": found["run"], **_capped({"rows": rows})}
+        return {"run": found["run"], "rows": rows}
     df = store.filter_pairs(status=args["status"])
-    return _capped({"rows": records(df, list(df.columns))})
+    return {"rows": records(df, list(df.columns))}
 
 
 def _pair_detail(args: dict, store: Store) -> dict:
@@ -156,11 +158,17 @@ _TOOLS = {"paper_trades": _paper_trades, "trade_breakdown": _trade_breakdown, "e
           "metrics": _metrics, "pair_detail": _pair_detail, "pairs": _pairs, "funnel": _funnel}
 
 
-def run_tool(name: str, args: dict, store: Store) -> dict:
-    """Run one tool with the model's (schema-checked) arguments. Bad ids come back as {"error": ...}."""
+def full_result(name: str, args: dict, store: Store) -> dict:
+    """Run one tool with the model's (schema-checked) arguments, every row kept: charts draw from this.
+    Bad ids come back as {"error": ...}."""
     if name not in _TOOLS:
         raise UnknownToolError(f"unknown tool {name!r}; expected one of {sorted(_TOOLS)}")
     return _TOOLS[name](args, store)
+
+
+def run_tool(name: str, args: dict, store: Store) -> dict:
+    """The tool's result as the model sees it (rows capped)."""
+    return capped(full_result(name, args, store))
 
 
 def _strings_under(obj: object, keys: frozenset[str]) -> frozenset[str]:

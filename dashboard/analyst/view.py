@@ -26,13 +26,13 @@ class Finding(BaseModel):
 
 
 class ChartSpec(BaseModel):
-    """What to plot from one tool result. The server reads the numbers from that result; the model supplies none."""
+    """What a chart should show from one tool result. The server picks the chart type from the intent and the kind of
+    each field, and reads every number from that result; the model supplies neither."""
 
-    mark: Literal["bar", "line", "scatter", "histogram"]
+    intent: Literal["trend", "comparison", "distribution", "relationship"]
     tool_call_id: str
-    x: str
-    y: str | None
-    aggregate: Literal["count", "sum", "mean"] | None
+    by: str  # trend: a timestamp; comparison: a category; distribution: the numeric field; relationship: x
+    measure: str | None  # the numeric field shown; null counts rows (trend, comparison, distribution)
     color: str | None
     title: str
     caption: str
