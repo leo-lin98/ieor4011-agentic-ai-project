@@ -1,5 +1,5 @@
 """Read-only analyst tools: Responses-API specs and their dispatch over existing dashboard readers."""
-from arb.lane import active_flags, paper_dir
+from arb.lane import MODELS, active_flags, model_dir, paper_dir
 from dashboard import metrics, nonsports
 from dashboard.analyst import queries
 from dashboard.analyst.config import MAX_TOOL_ROWS
@@ -9,6 +9,8 @@ from nonsports.flag import latest_run
 
 NO_RULES = "rules no longer in catalog"
 _LANE = {"type": "string", "enum": ["sports", "nonsports"]}
+_MODEL = {"type": "string", "enum": list(MODELS), "description": "execution book: instant (upper bound), "
+          "measured (order latency, FOK misses, hedges) or hold3s (measured + 3 s Polymarket US hold)"}
 _STR_OR_NULL = {"type": ["string", "null"]}
 _INT_OR_NULL = {"type": ["integer", "null"]}
 
@@ -21,17 +23,19 @@ def _spec(name: str, description: str, properties: dict) -> dict:
 
 
 TOOL_SPECS = [
-    _spec("paper_trades", "Paper trade rows (fields as in trades.jsonl); null filter = all.",
-          {"lane": _LANE, "pair_id": _STR_OR_NULL, "status": _STR_OR_NULL}),
+    _spec("paper_trades", "Paper trade rows of one execution book (fields as in trades.jsonl); null filter = all.",
+          {"lane": _LANE, "model": _MODEL, "pair_id": _STR_OR_NULL, "status": _STR_OR_NULL}),
     _spec("trade_breakdown", "One trade: expected edge, fees, rebate, settled P&L, skew, confirm latency, "
-          "gap between expected and settled.", {"lane": _LANE, "trade_id": {"type": "string"}}),
+          "gap between expected and settled. trade ids belong to one execution book.",
+          {"lane": _LANE, "model": _MODEL, "trade_id": {"type": "string"}}),
     _spec("edges", "Logged positive-edge moments with counts per pair; ts_ms bounds inclusive, null = open.",
           {"lane": _LANE, "pair_id": _STR_OR_NULL, "start_ms": _INT_OR_NULL, "end_ms": _INT_OR_NULL}),
     _spec("vanished", "Edges that vanished before firing, with stage counts and lived_ms spread.",
           {"lane": _LANE, "pair_id": _STR_OR_NULL}),
-    _spec("metrics", "The Metrics tab's numbers. book: the instant book card, every trade counted (trades, open, "
-          "locked and settled P&L). totals (fees, fee drag, ROI, reconciliation gap) and the breakdowns leave out "
-          "degraded-confirm trades, summarised under degraded.", {"lane": _LANE}),
+    _spec("metrics", "The Metrics tab's numbers. books: the three book cards (instant, measured, hold3s), every "
+          "trade counted (trades, open, locked and settled P&L, fills, hedged, naked). totals (fees, fee drag, ROI, "
+          "reconciliation gap), fills and the breakdowns are for the named model's book and leave out "
+          "degraded-confirm trades, summarised under degraded.", {"lane": _LANE, "model": _MODEL}),
     _spec("pair_detail", "Both markets of a pair with rulebooks and verdicts. run: nonsports run name "
           "(null = latest); ignored for sports.", {"lane": _LANE, "pair_id": {"type": "string"}, "run": _STR_OR_NULL}),
     _spec("pairs", "Candidate or flagged pairs. run: nonsports run name (null = latest); ignored for sports. "
@@ -50,13 +54,18 @@ def _paper(lane: str, name: str) -> list[dict]:
     return _read_jsonl(paper_dir(lane) / name)[::-1]
 
 
+def _trades(lane: str, model: str) -> list[dict]:
+    """One execution book's trade rows, newest first."""
+    return _read_jsonl(model_dir(lane, model) / "trades.jsonl")[::-1]
+
+
 def _capped(summary: dict) -> dict:
     """The summary with its rows cut to MAX_TOOL_ROWS and the uncut row count under `total`."""
     return {**summary, "rows": summary["rows"][:MAX_TOOL_ROWS], "total": len(summary["rows"])}
 
 
 def _paper_trades(args: dict, store: Store) -> dict:
-    rows = [t for t in _paper(args["lane"], "trades.jsonl")
+    rows = [t for t in _trades(args["lane"], args["model"])
             if (args["pair_id"] is None or t["pair_id"] == args["pair_id"])
             and (args["status"] is None or t["status"] == args["status"])]
     return _capped({"rows": rows})
@@ -73,9 +82,10 @@ def _vanished(args: dict, store: Store) -> dict:
 
 def _metrics(args: dict, store: Store) -> dict:
     # Per-trade chart series and trade list grow with the book; paper_trades serves rows under the cap.
-    out = {k: v for k, v in metrics.compute(lane=args["lane"]).items() if k not in ("series", "trades_small")}
-    # book: the instant card on the Metrics tab, which counts degraded-confirm trades that `totals` leaves out.
-    return {**out, "book": metrics.compare(lane=args["lane"])[0]}
+    out = {k: v for k, v in metrics.compute(lane=args["lane"], model=args["model"]).items()
+           if k not in ("series", "trades_small")}
+    # books: the Metrics tab's card strip, which counts degraded-confirm trades that `totals` leaves out.
+    return {**out, "books": metrics.compare(lane=args["lane"])}
 
 
 def _run_name(run: str | None) -> str | None:
@@ -135,9 +145,10 @@ def _funnel(args: dict, store: Store) -> dict:
 
 
 def _trade_breakdown(args: dict, store: Store) -> dict:
-    trade = next((t for t in _paper(args["lane"], "trades.jsonl") if t["trade_id"] == args["trade_id"]), None)
+    trade = next((t for t in _trades(args["lane"], args["model"]) if t["trade_id"] == args["trade_id"]), None)
     if trade is None:
-        return {"error": f"no trade {args['trade_id']!r} in the {args['lane']} lane; list ids with paper_trades"}
+        return {"error": f"no trade {args['trade_id']!r} in the {args['lane']} lane's {args['model']} book; "
+                         "list ids with paper_trades"}
     return queries.trade_breakdown(trade)
 
 

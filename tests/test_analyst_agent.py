@@ -310,14 +310,14 @@ def test_dev_over_budget_call_gets_skipped_output_and_is_not_listed(monkeypatch)
 
 
 def test_instructions_cover_the_three_paper_books():
-    """D13 (arb/REALISTIC_ARBITRAGE_SCENERIOS.md): instant / measured / hold3s, and the tools read only instant."""
+    """D13 (arb/REALISTIC_ARBITRAGE_SCENERIOS.md): instant / measured / hold3s, and the tools read all three."""
     from dashboard.analyst.agent import INSTRUCTIONS
     text = INSTRUCTIONS.lower()
     for book in ("instant", "measured", "hold3s"):
         assert book in text, book
     assert "upper bound" in text          # instant is not an estimate of real P&L
     assert "hedged" in text and "naked" in text
-    assert "only the instant book" in text  # tools cannot read measured/hold3s on this branch
+    assert "realistic estimates" in text    # measured and hold3s, read through the tools' model argument
 
 
 def test_investigate_builds_charts_from_tool_results(monkeypatch):
@@ -433,3 +433,13 @@ def test_instructions_name_short_ids_and_chart_performance_from_trades():
     from dashboard.analyst.agent import INSTRUCTIONS
     assert '"tool_call_id": "t1"' in INSTRUCTIONS
     assert "paper_trades" in INSTRUCTIONS.split("charts (0 to 3)")[1]  # metrics has no rows; chart from trades
+
+
+def test_instructions_cover_three_books_both_lanes_and_worked_examples():
+    from dashboard.analyst.agent import INSTRUCTIONS
+    text = INSTRUCTIONS.lower()
+    assert "cannot see the other two" not in text and "read only the instant book" not in text
+    assert "`books`" in text and "model" in text           # metrics returns every card; trade tools take a book
+    assert "current_view" in text and "both lanes" in text  # the page is a hint; vague portfolio questions cover both
+    examples = INSTRUCTIONS.split("Examples")[1]
+    assert examples.count("Question:") >= 3 and "<" in examples  # placeholders, never numbers to copy

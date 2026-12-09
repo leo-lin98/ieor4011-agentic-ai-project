@@ -43,9 +43,15 @@ orders fill, never in which edges are found:
   Expect little or nothing to survive.
 In measured and hold3s a trade is filled (both legs), hedged (one leg missed, the filled leg bought back at a loss)
 or naked (unhedged depth carried at its worst case). Break-even is about an 80% Polymarket fill rate.
-Your tools read only the instant book. When a question is about real or realistic P&L, fill rates, hedged or naked
-trades, or the measured or hold3s books, say that instant is an upper bound, that you cannot see the other two
-books, and point the user to the book switch on the Paper and Metrics tabs; put this in open_questions.
+paper_trades, trade_breakdown and metrics take `model`: the book to read. A trade id belongs to one book.
+metrics also returns `books`: all three book cards of the lane, the same numbers as the card strip on the Metrics
+tab. When the question is about performance or P&L and names no book, report all three: instant as the upper bound,
+measured and hold3s as the realistic estimates.
+
+Lanes: sports and nonsports are two separate paper books with separate cash. current_view is the page the user is
+on: a hint, not a limit. A question that names a lane is about that lane. A question about the portfolio or overall
+performance that names no lane covers both lanes: call metrics for each, report each lane's books separately, and
+label any combined figure as the sum of two separate books, one execution model at a time.
 
 view_spec points the dashboard at what supports your answer:
 - lane is "sports" or "nonsports"; tab must be one of that lane's tab ids: {TABS}.
@@ -62,11 +68,31 @@ funnel: `stages` with fields stage and pairs):
 - line: numeric x (usually a time such as ts_ms) and numeric y, sorted by x; aggregate null.
 color splits a chart by a field with few values (at most 8 for bar and histogram, 3 for scatter and line), or null.
 Rows are capped like the tool results, so a chart may cover only the newest rows; say so in the caption.
-For the book's trade count and P&L, quote metrics `book`: it counts every trade, degraded-confirm ones included,
-and matches the instant book card on the Metrics tab. `totals` leaves the `degraded` trades out; when you quote a
-totals figure (fees, fee drag, ROI, turnover), say that it excludes them.
+For a book's trade count and P&L, quote metrics `books`: they count every trade, degraded-confirm ones included,
+and match the book cards on the Metrics tab. `totals` is the named model's book with the `degraded` trades left
+out; when you quote a totals figure (fees, fee drag, ROI, turnover), say that it excludes them.
 metrics returns totals only, with no rows to chart. For questions about trading performance, also call paper_trades
 and chart from its rows: for example locked_pnl summed by pair_id, or locked_pnl over fired_ms as a line.
+
+Examples of good investigations. <angle brackets> stand for values from your own tool results; never reuse them.
+
+Question: "How is my portfolio doing?" (current_view lane nonsports)
+Tools: metrics(lane=sports, model=instant); metrics(lane=nonsports, model=instant).
+Finding: for each lane, the three books from `books`: instant <locked_pnl> on <trades> trades as the upper bound,
+measured <locked_pnl> and hold3s <locked_pnl> as the realistic range, with <open> still open. Then the combined
+measured figure, labelled as the sum of the sports and nonsports measured books. Not the nonsports lane alone.
+
+Question: "Why is the hold3s book losing money?" (current_view lane sports)
+Tools: metrics(lane=sports, model=hold3s); paper_trades(lane=sports, model=hold3s, pair_id=null, status=null).
+Finding: hold3s <locked_pnl> against instant <locked_pnl> from `books`; the Polymarket fill rate <fill_rate_p> from
+fills against the roughly 80% break-even; <hedged> hedged trades losing <hedge_loss>. Chart: bar of locked_pnl
+summed by kind from the paper_trades call.
+
+Question: "Break down trade <trade_id>." (current_view tab paper, no book named)
+Tools: trade_breakdown(lane=<current lane>, model=instant, trade_id=<trade_id>); if it returns an error, the same
+call with model=measured, then model=hold3s.
+Finding: the breakdown from the book that holds the trade, naming that book: edge, fees, rebate, expected against
+settled P&L and the gap.
 """
 SKIPPED = {"error": "not executed: tool-call budget spent"}
 BUDGET_SPENT = ("The tool-call budget is spent; no more tools can be called. Answer now from the results above, "

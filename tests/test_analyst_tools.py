@@ -67,13 +67,13 @@ def test_tool_specs_are_the_eight_strict_tools():
 def test_trade_breakdown_returns_the_sample_trades_numbers():
     from dashboard.analyst.tools import run_tool
     t = _read("trades.jsonl")[0]
-    b = run_tool("trade_breakdown", {"lane": "sports", "trade_id": t["trade_id"]}, _empty_store())
+    b = run_tool("trade_breakdown", {"lane": "sports", "model": "instant", "trade_id": t["trade_id"]}, _empty_store())
     assert b["trade_id"] == t["trade_id"] and b["pair_id"] == t["pair_id"]
     assert b["edge_c"] == t["edge_c"] and b["expected_pnl"] == t["locked_pnl"]
     assert b["fees"] == pytest.approx(t["fee_k"] + t["fee_p"]) and b["rebate_expected"] == t["rebate_expected"]
     assert b["settled_pnl"] == t["settled_pnl"] and b["gap"] == pytest.approx(t["settled_pnl"] - t["locked_pnl"])
     assert b["skew_ms"] == t["skew_ms"] and b["confirm_latency_ms"] == t["confirm_latency_ms"]
-    missing = run_tool("trade_breakdown", {"lane": "sports", "trade_id": "no-such-trade"}, _empty_store())
+    missing = run_tool("trade_breakdown", {"lane": "sports", "model": "instant", "trade_id": "no-such-trade"}, _empty_store())
     assert set(missing) == {"error"} and missing["error"]
 
 
@@ -82,7 +82,7 @@ def test_row_tools_cap_rows_and_report_total(monkeypatch):
     import dashboard.analyst.tools as tools
     monkeypatch.setattr(config, "MAX_TOOL_ROWS", 3)
     monkeypatch.setattr(tools, "MAX_TOOL_ROWS", 3, raising=False)
-    trades = tools.run_tool("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, _empty_store())
+    trades = tools.run_tool("paper_trades", {"lane": "sports", "model": "instant", "pair_id": None, "status": None}, _empty_store())
     edges = tools.run_tool("edges", {"lane": "sports", "pair_id": None, "start_ms": None, "end_ms": None},
                            _empty_store())
     assert len(trades["rows"]) == 3 and trades["total"] == len(_read("trades.jsonl"))
@@ -98,7 +98,7 @@ def test_vanished_by_stage_matches_manual_count():
 def test_metrics_tool_matches_metrics_compute():
     from dashboard import metrics
     from dashboard.analyst.tools import run_tool
-    m = run_tool("metrics", {"lane": "sports"}, _empty_store())
+    m = run_tool("metrics", {"lane": "sports", "model": "instant"}, _empty_store())
     want = metrics.compute(lane="sports")["totals"]
     for k in ("trades", "locked_pnl", "settled_pnl", "fees", "fee_drag", "roi_turnover", "reconciliation_gap"):
         assert m["totals"][k] == want[k], k
@@ -180,7 +180,7 @@ def test_nonsports_lane_and_pairs_tools(monkeypatch):
 def test_row_tools_are_newest_first():
     """Developer test (T3a correction B1): row tools match the Paper tab (Store.paper), newest line first."""
     from dashboard.analyst.tools import run_tool
-    t = run_tool("paper_trades", {"lane": "sports", "pair_id": None, "status": None}, _empty_store())
+    t = run_tool("paper_trades", {"lane": "sports", "model": "instant", "pair_id": None, "status": None}, _empty_store())
     e = run_tool("edges", {"lane": "sports", "pair_id": None, "start_ms": None, "end_ms": None}, _empty_store())
     v = run_tool("vanished", {"lane": "sports", "pair_id": None}, _empty_store())
     assert t["rows"][0] == _read("trades.jsonl")[-1]
@@ -195,12 +195,12 @@ def test_paper_trades_filters_and_metrics_drops_growing_lists():
     pid = sample[0]["pair_id"]
 
     def call(pair_id, status):
-        return run_tool("paper_trades", {"lane": "sports", "pair_id": pair_id, "status": status}, _empty_store())
+        return run_tool("paper_trades", {"lane": "sports", "model": "instant", "pair_id": pair_id, "status": status}, _empty_store())
 
     want = [t for t in sample if t["pair_id"] == pid and t["status"] == "settled"]
     assert 0 < len(want) < len(sample) and call(pid, "settled")["rows"] == want
     assert call(None, "open")["total"] == len([t for t in sample if t["status"] == "open"])
-    assert not {"series", "trades_small"} & set(run_tool("metrics", {"lane": "sports"}, _empty_store()))
+    assert not {"series", "trades_small"} & set(run_tool("metrics", {"lane": "sports", "model": "instant"}, _empty_store()))
 
 
 def test_sports_tools_survive_column_less_frames(monkeypatch):
@@ -218,16 +218,63 @@ def test_sports_tools_survive_column_less_frames(monkeypatch):
     assert set(run_tool("pair_detail", {"lane": "sports", "pair_id": "x", "run": None}, store)) == {"error"}
 
 
-def test_metrics_tool_book_counts_degraded_trades_like_the_book_card(tmp_path, monkeypatch):
-    """The headline `book` is the Metrics tab's instant card (every trade); `totals` still leaves degraded trades out."""
+def test_metrics_tool_books_count_degraded_trades_like_the_book_card(tmp_path, monkeypatch):
+    """`books` holds the Metrics tab's cards (every trade counted); `totals` still leaves degraded trades out."""
     from dashboard import metrics
     from dashboard.analyst.tools import run_tool
     trades = _read("trades.jsonl")
     slow = {**trades[0], "trade_id": "slow", "locked_pnl": 7.0, "confirm_latency_ms": metrics.DEGRADED_CONFIRM_MS + 1}
     (tmp_path / "trades.jsonl").write_text("".join(json.dumps(t) + "\n" for t in trades + [slow]))
     monkeypatch.setitem(arb.lane.LANES["sports"], "paper", tmp_path)
-    m = run_tool("metrics", {"lane": "sports"}, _empty_store())
+    m = run_tool("metrics", {"lane": "sports", "model": "instant"}, _empty_store())
     card = metrics.compare(lane="sports")[0]
-    assert m["book"]["trades"] == card["trades"] == len(trades) + 1
-    assert m["book"]["locked_pnl"] == card["locked_pnl"]
+    assert m["books"][0]["trades"] == card["trades"] == len(trades) + 1
+    assert m["books"][0]["locked_pnl"] == card["locked_pnl"]
     assert m["totals"]["trades"] == len(trades) and m["degraded"]["trades"] == 1
+
+
+@pytest.fixture
+def three_books(tmp_path, monkeypatch):
+    """The sample as the instant book plus a measured book holding one trade with a different P&L; hold3s empty."""
+    trades = _read("trades.jsonl")
+    measured = [{**trades[0], "trade_id": "m-1", "locked_pnl": -1.25}]
+    (tmp_path / "measured").mkdir()
+    (tmp_path / "trades.jsonl").write_text("".join(json.dumps(t) + "\n" for t in trades))
+    (tmp_path / "measured" / "trades.jsonl").write_text(json.dumps(measured[0]) + "\n")
+    monkeypatch.setitem(arb.lane.LANES["sports"], "paper", tmp_path)
+    return trades, measured
+
+
+def test_trade_tools_read_the_named_execution_book(three_books):
+    from dashboard.analyst.tools import run_tool
+    trades, measured = three_books
+
+    def rows(model):
+        return run_tool("paper_trades", {"lane": "sports", "model": model, "pair_id": None, "status": None},
+                        _empty_store())["rows"]
+
+    assert rows("instant") == trades[::-1] and rows("measured") == measured and rows("hold3s") == []
+    b = run_tool("trade_breakdown", {"lane": "sports", "model": "measured", "trade_id": "m-1"}, _empty_store())
+    assert b["trade_id"] == "m-1" and b["expected_pnl"] == -1.25
+    other = run_tool("trade_breakdown", {"lane": "sports", "model": "measured", "trade_id": trades[0]["trade_id"]},
+                     _empty_store())
+    assert "measured" in other["error"]
+
+
+def test_metrics_tool_reads_the_named_book_and_returns_all_three_cards(three_books):
+    from dashboard import metrics
+    from dashboard.analyst.tools import run_tool
+    m = run_tool("metrics", {"lane": "sports", "model": "measured"}, _empty_store())
+    assert m["model"] == "measured" and m["totals"] == metrics.compute(lane="sports", model="measured")["totals"]
+    cards = metrics.compare(lane="sports")
+    assert [b["model"] for b in m["books"]] == ["instant", "measured", "hold3s"]
+    assert [(b["trades"], b["locked_pnl"]) for b in m["books"]] == [(c["trades"], c["locked_pnl"]) for c in cards]
+    assert m["books"][1]["locked_pnl"] == -1.25 and m["books"][2]["trades"] == 0
+
+
+def test_trade_tool_specs_offer_every_execution_book():
+    from arb.lane import MODELS
+    from dashboard.analyst.tools import TOOL_SPECS
+    specs = {s["name"]: s["parameters"]["properties"] for s in TOOL_SPECS}
+    for name in ("paper_trades", "trade_breakdown", "metrics"):
+        assert specs[name]["model"]["enum"] == list(MODELS), name
