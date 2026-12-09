@@ -83,6 +83,11 @@ def _rows(trades, now):
     return rows
 
 
+def _headline(rows):
+    """Rows counted in the headline: degraded-confirm trades left out, unless every trade is degraded."""
+    return [r for r in rows if (r.get("confirm_latency_ms") or 0) <= DEGRADED_CONFIRM_MS] or rows
+
+
 def _fills(orders, rows):
     """Fill statistics from orders.jsonl (every order, filled or not) plus the cost of the misses from the trades."""
     n = len(orders)
@@ -145,7 +150,7 @@ def compute(start_cash_total=200_000.0, lane="sports", model="instant"):
 
     all_rows = _rows(trades, now)
     slow = [r for r in all_rows if (r.get("confirm_latency_ms") or 0) > DEGRADED_CONFIRM_MS]
-    rows = [r for r in all_rows if (r.get("confirm_latency_ms") or 0) <= DEGRADED_CONFIRM_MS] or all_rows
+    rows = _headline(all_rows)
     out["degraded"] = {"trades": len(slow), "locked_pnl": round(sum(r["locked_pnl"] for r in slow), 2),
                        "settled_pnl": round(sum(r["settled_pnl"] or 0 for r in slow if r["status"] == "settled"), 2),
                        "threshold_ms": DEGRADED_CONFIRM_MS, "excluded": bool(slow) and rows is not all_rows}
@@ -266,7 +271,7 @@ def compare(lane="sports", start_cash_total=200_000.0):
     for m in MODELS:
         d = model_dir(lane, m)
         trades = _read_jsonl(d / "trades.jsonl")
-        rows = _rows(trades, now)
+        rows = _headline(_rows(trades, now))
         orders = _read_jsonl(d / "orders.jsonl")
         state = json.loads((d / "state.json").read_text()) if (d / "state.json").exists() else {}
         by_phase = defaultdict(lambda: {"trades": 0, "pnl": 0.0})

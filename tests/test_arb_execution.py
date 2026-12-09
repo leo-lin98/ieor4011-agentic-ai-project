@@ -235,3 +235,24 @@ def test_metrics_per_model_and_comparison(env, tmp_path, monkeypatch):
     cmp = metrics.compare(lane="sports")
     assert [c["model"] for c in cmp] == ["instant", "measured", "hold3s"]
     assert cmp[0]["locked_pnl"] > 0 > cmp[1]["locked_pnl"] and cmp[2]["fills"]["missed_p"] == 1
+
+
+def test_comparison_cards_exclude_degraded_trades_like_the_metrics_totals(env, tmp_path, monkeypatch):
+    from arb import lane
+    from dashboard import metrics
+    books, eng, clock = env
+    monkeypatch.setitem(lane.LANES, "sports", {"paper": tmp_path / "paper", "live": tmp_path / "live.json"})
+    K, P = "KALSHI:KXNBAGAME-26DEC05LALBOS-LAL", "POLYUS:1"
+    eng.set_pairs([_flag("p1", "identical", K, P)], labels={"p1": {"event_time_ms": clock.t - 1}})
+    _set(books, K, P, k_no_bids={55: 50}, p_yes_bids={50: 50})
+    eng.on_book(K); eng.tick()
+    eng.write_state()
+    trades = eng.paper / "trades.jsonl"
+    good = json.loads(trades.read_text().splitlines()[0])
+    slow = {**good, "trade_id": "slow", "locked_pnl": 7.0, "confirm_latency_ms": metrics.DEGRADED_CONFIRM_MS + 1}
+    with trades.open("a") as f:
+        f.write(json.dumps(slow) + "\n")
+    totals = metrics.compute(lane="sports", model="instant")["totals"]
+    card = metrics.compare(lane="sports")[0]
+    assert card["trades"] == totals["trades"] == 1
+    assert card["locked_pnl"] == totals["locked_pnl"] == round(good["locked_pnl"], 2)
