@@ -14,6 +14,8 @@ Modes (--mode):
                  exceptional divergences) are accepted risks, kept on the flag note and in the Pairs & reviews tab.
 
 Mirror of candidates/flag.py for the nonsports lane. Idempotent. Rows written here carry source = "nonsports:tier".
+A person's decision (nonsports/human.py) is applied per template (nonsports/templates.py): one decision covers every
+pair of the run with the same two rule wordings, and the flag note carries template=<key>.
 On each run:
   - every pair the tier judge left `eligible` or `eligible_capped` (judge/policy.py scale: Equivalent / Minor) in the
     chosen run is upserted as an ACTIVE flag, provided both markets are still open in the current catalog, neither
@@ -38,6 +40,7 @@ from collector.config import DATA
 from collector.store import read_catalog
 from collector.util import now_ms
 from nonsports import human as HUMAN
+from nonsports import templates as T
 
 SRC = NONSPORTS_SRC + "tier"
 RUNS = DATA / "non_sports_runs"
@@ -52,7 +55,9 @@ MAX_DAYS = 30
 DAY_MS = 86_400_000
 SLIM_KEYS = ("pair_id", "category", "relationship", "status", "tier", "code_tier", "eligibility", "size_cap", "max_risk", "decided_by",
              "decision_reason", "needs_human", "findings", "judge_runs", "judge_run_tiers", "policy_version", "error",
-             "review_source", "template_key", "human_decision")
+             "review_source", "template_key", "human_decision",
+             "decision", "summary", "exceptional_risks", "clause_keys", "second_look", "checklist")   # kept for the Review tab and the labelled set (D16)
+SLIM_FILE = "reviews_slim2.json"      # renamed when SLIM_KEYS grew, so a cached slim file from before is rebuilt
 
 
 def completed_runs(root=None):
@@ -84,7 +89,7 @@ def slim_reviews(run):
     """reviews.json holds every frozen rulebook (hundreds of MB for a full run). Keep a slim copy per run with only the
     decision fields, rebuilt when reviews.json changes, so the hourly adapter and the dashboard stay cheap."""
     run = Path(run)
-    full, slim = run / "reviews.json", run / "reviews_slim.json"
+    full, slim = run / "reviews.json", run / SLIM_FILE
     if not full.exists():
         return {}
     if not slim.exists() or slim.stat().st_mtime < full.stat().st_mtime:
@@ -148,19 +153,24 @@ def qualify(row, review, k, p, now, max_days, mode="strict"):
     return None
 
 
-def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict", human=None):
+def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict", human=None, templates=None, by_template=None):
     """{pair_id: flag row} to activate, and Counter of reasons for the pairs left out.
 
-    human: {pair_id: decision} (nonsports.human); a person's decision overrides the reviewer's while both venues'
-    rules are the ones they read. Closed and far-off pairs stay out either way."""
+    human: {pair_id: decision} and by_template: {template_key: decision} (nonsports.human); a person's decision
+    overrides the reviewer's while the rules are the ones they read: for a template decision every pair of the run
+    with the same two wordings (templates: {pair_id: template_key}, nonsports/templates.py), for an older pair-bound
+    decision that pair while both rules hashes match. Closed and far-off pairs stay out either way."""
     human = HUMAN.latest() if human is None else human
+    by_template = HUMAN.by_template() if by_template is None else by_template
+    templates = T.run_templates(run, rows) if templates is None else templates
     k_info = catalog_info("KALSHI", {r["kalshi_market_uid"] for r in rows})
     p_info = catalog_info("POLYUS", {r["polyus_market_uid"] for r in rows})
     wanted, skipped = {}, Counter()
     for r in rows:
         k, p = k_info.get(r["kalshi_market_uid"]), p_info.get(r["polyus_market_uid"])
-        h = human.get(r["pair_id"])
-        if h and not HUMAN.applies(h, r.get("kalshi_rules_hash"), r.get("polyus_rules_hash")):
+        tkey = templates.get(r["pair_id"])
+        h = HUMAN.decision_for(r["pair_id"], tkey, human, by_template)
+        if h and not HUMAN.applies(h, r.get("kalshi_rules_hash"), r.get("polyus_rules_hash"), tkey):
             skipped["human_decision_stale"] += 1   # a venue changed its rules since: the reviewer decides again
             h = None
         if h and h["decision"] == "reject":
@@ -182,6 +192,7 @@ def wanted_rows(run, rows, reviews, now, max_days=MAX_DAYS, mode="strict", human
         note = (f"nonsports {str(category).lower().replace(' ', '_')} tier={r.get('judge_verdict')} elig={r['rules_review_status']}"
                 + (f" cap={cap}" if cap else "") + (f" risk={risk}" if risk else "") + f" max_edge={MAX_EDGE_C}"
                 + f" mode={mode} run={Path(run).name}"
+                + (f" template={tkey}" if tkey else "")
                 + (f" accepted_risk={','.join(accepted)}" if accepted else "")
                 + (f" human={h['decision']} by={'_'.join(h['reviewer'].split())}" if h else "")
                 + f" | {((k or {}).get('title') or '')[:80]} <> {((p or {}).get('title') or '')[:80]}")

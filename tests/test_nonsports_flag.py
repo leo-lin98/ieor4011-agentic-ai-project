@@ -131,7 +131,7 @@ def test_accepted_risk_mode_takes_verifier_passed_non_blocking_pairs(env):
     assert r["wanted"] == 1 and r["skipped"] == {"verifier_not_passed": 1, "blocking": 1}
     [f] = F.active_flags()
     assert f["pair_id"] == "KALSHI:A__POLYUS:1" and "mode=accepted-risk" in f["note"] and "accepted_risk=unread_clause" in f["note"]
-    slim = json.loads((run / "reviews_slim.json").read_text())
+    slim = json.loads((run / NF.SLIM_FILE).read_text())
     assert len(slim) == 3 and "markets" not in slim[0] and slim[0]["findings"]
     # switching back to strict deactivates it
     assert NF.run()["deactivated"] == 1

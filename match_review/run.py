@@ -38,6 +38,7 @@ from match_review.llm import ReviewClient
 from match_review.prompt import build_messages, retry_messages
 from match_review.schema import ReviewResponse, Scope
 from match_review.sentences import index, number
+from nonsports import templates as T
 from match_review.validate import find_failures
 from proposer.adapter import InvalidRecord
 from proposer.contract import Event, RetrievalResult
@@ -338,7 +339,7 @@ def _pairs(answer: ReviewResponse) -> list:
     return [m for m in answer.matches if m.relationship in TRADEABLE and len(m.kalshi_legs) == 1 and len(m.polyus_legs) == 1]
 
 
-def _review_row(pair_id: str, match, decision: Decision, category, policy, second) -> dict:
+def _review_row(pair_id: str, match, decision: Decision, category, policy, second, template_key=None) -> dict:
     return {
         'pair_id': pair_id, 'category': category, 'relationship': match.relationship.value, 'status': 'reviewed',
         'tier': decision.tier, 'eligibility': decision.eligibility, 'size_cap': decision.size_cap, 'max_risk': decision.max_risk,
@@ -347,7 +348,7 @@ def _review_row(pair_id: str, match, decision: Decision, category, policy, secon
         'findings': decision.reasons, 'exceptional_risks': decision.exceptional, 'clause_keys': decision.clause_keys,
         'caps': policy.get('caps'), 'second_look': second, 'summary': match.summary,
         'checklist': [a.model_dump(mode='json') for a in match.checklist],
-        'policy_version': policy['version'], 'review_source': config.REVIEW_VERSION, 'template_key': None, 'error': None,
+        'policy_version': policy['version'], 'review_source': config.REVIEW_VERSION, 'template_key': template_key, 'error': None,
         'outcome_verification': {'passed': decision.code_checks_passed, 'version': config.REVIEW_VERSION,
                                  'checks': [{'check': r['check'], 'status': 'fail' if r['tier'] in ('Blocking', 'Material') else 'pass',
                                              'reason': r['reason']} for r in decision.reasons]},
@@ -440,7 +441,15 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
 
     ts = now_ms()
     category = pair.polyus.category or pair.kalshi.category
+    markets = {m.market_uid: m for m in (*pair.kalshi.markets, *pair.polyus.markets)}
     for pair_id, (match, decision) in decided.items():
+        # the pair's template (nonsports/templates.py): both rulebooks up to the markets' own names, numbers and
+        # dates, so a person's decision on one strike, month or candidate covers the others (DECISIONS D16)
+        km, pm = markets.get(match.kalshi_legs[0]), markets.get(match.polyus_legs[0])
+        template_key = T.template_key(km.rules, pm.rules, match.relationship.value,
+                                      T.names({'yes_title': km.yes_means, 'market_title': km.market_title}),
+                                      T.names({'yes_title': pm.yes_means, 'market_title': pm.market_title})) \
+            if km and pm and km.rules and pm.rules else None
         second = None
         if second_decisions is not None and decision.decision.startswith('approved'):
             other = second_decisions.get(pair_id)
@@ -454,7 +463,7 @@ async def review_pair(pair: EventPair, client: ReviewClient, responses: cache_mo
             elif second != decision.decision:
                 decision.reasons.append({'check': 'second_look', 'reason': f'The second independent review returned {second}',
                                          'key': None, 'tier': 'Equivalent'})
-        outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second))
+        outcome.reviews.append(_review_row(pair_id, match, decision, category, policy, second, template_key))
         outcome.flags.append(_flag_row(pair_id, match, decision, pair.kalshi, pair.polyus, ts))
     return outcome
 

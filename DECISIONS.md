@@ -399,6 +399,43 @@ the judge already covered every bet type, so the other templates were judged but
    "max subscriptions per connection reached" past about 1,000 markets on one WebSocket. `arb/books.py` now
    spreads markets over one connection per 900 (`PolyusStreams`); a dropped connection stales only its own books.
 
+## D16. Non-sports human review per template, on the dashboard, with a labelled set (added 2026-12-08)
+
+The sports lane's D14 brought to the non-sports lane. Non-sports markets recur like sports templates do: a Bitcoin
+strike ladder, the weekly gas price, every monthly Treasury yield, both parties of one race carry the same two
+rulebooks with only numbers, dates and month names changed. On 2026-12-08 the latest run held 198 pairs for a
+person; they fall into about 100 such families.
+
+1. **Template key** (`nonsports/templates.py`): a hash of both rulebooks with numbers, dates, clock times, month
+   and weekday names replaced (`candidates.common.rules_template`, the matcher's grouping key) plus the
+   relationship. Computed from a run's frozen catalog and cached in `<run>/template_keys.json`, so runs reviewed
+   before today get keys too; `match_review` also writes it into each review row. A reworded rule, a new source or
+   the other direction is a new template.
+2. **One decision per template** (`nonsports/human.py`, `nonsports/flag.py`): a person's decision records the
+   template key and covers every pair of the run with the same two wordings, and every later pair with the same
+   wordings, so a renewed ladder or next month's market needs no second look. A reworded rule is a new template, so
+   a decision cannot outlive the text it was made on. Rows written before today (no key) still bind to one pair
+   through both rules hashes. New decision `defer` hands a template back to the reviewer. The flag note carries
+   `template=<key>`.
+3. **Review tab (non-sports lane)**: mirrors the sports one. One card per held template: Market 1 (Kalshi) and
+   Market 2 (Polymarket US) with the rules text from the run's frozen catalog, the sibling markets the decision
+   will cover, the reviewer's reason and findings. **Identical** approves with the lane's $1,000 per-pair cap (every
+   held pair carries at least a Material finding), **Not identical** rejects; a decided card has **Hand back**.
+   `GET /api/nonsports/queue` feeds it; `POST /api/nonsports/human` records (unchanged route, now template-scoped
+   unless the body says `scope = "pair"`). The per-pair form in Pairs & reviews stays, also template-scoped, and
+   says how many pairs it covers.
+4. **Labelled set.** Each decision row keeps the reviewer's record at decision time (decision, tier, findings,
+   reasoning, checklist) under `llm` and the person's label in the reviewer's vocabulary under `label`.
+   `python -m nonsports.human export [out.jsonl]` joins the decisions in force with the run's frozen rulebooks and
+   titles: one row per pair a decision covers ({input, model_response, target, human}, `via` pair or template),
+   default `data/match_review/labelled.jsonl`. The prompt is not stored per pair (responses are cached by prompt
+   hash), so `messages` is null; the rulebooks are the input.
+5. **What this does not do.** The reviewer still runs one model call per event pair per run (unchanged events hit
+   the response cache); a renewed ladder is re-reviewed by the model before a person's template decision applies to
+   it. Skipping the call for a known template would need a code matcher that pairs new markets by strike and date,
+   as the sports lane has. The daily run has failed since 2026-12-07 on the dead OpenAI key; until it is replaced
+   the lane trades the 2026-12-06 review set and the Review tab shows that run's held templates.
+
 ---
 
 ## Open items (to verify before or during build)

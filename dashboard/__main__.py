@@ -146,6 +146,8 @@ def make_handler(store: Store, runs: PipelineRuns, analyst: Callable[[str, dict]
                 return self._json(d if d else {"error": "unknown run or pair"}, 200 if d else 404)
             if u.path == "/api/nonsports/flags":
                 return self._json(NS.flags())
+            if u.path == "/api/nonsports/queue":       # the Review tab: held templates, one card each (nonsports/human.py)
+                return self._json(NS.queue(qs.get("run") or None))
             if u.path == "/api/reload":
                 store.reload()
                 return self._json({"ok": True, "as_of": store.as_of})

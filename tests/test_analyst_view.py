@@ -15,14 +15,14 @@ def test_unknown_lane_rejected_by_model():
         ViewSpec(lane="crypto", tab=1, sel=None, run=None)
 
 
-@pytest.mark.parametrize("lane,tab", [("sports", 9), ("sports", 8), ("sports", 1), ("nonsports", 1), ("nonsports", 3), ("nonsports", 7)])
+@pytest.mark.parametrize("lane,tab", [("sports", 9), ("sports", 8), ("sports", 1), ("sports", 11), ("nonsports", 1), ("nonsports", 3), ("nonsports", 7)])
 def test_tab_not_in_lane_rejected(lane, tab):
     from dashboard.analyst.view import InvalidViewError, ViewSpec, validate_view
     with pytest.raises(InvalidViewError, match=rf"tab.*{tab}"):
         validate_view(ViewSpec(lane=lane, tab=tab, sel=None, run=None), SEEN_IDS, SEEN_RUNS)
 
 
-@pytest.mark.parametrize("lane,tab", [("sports", 2), ("sports", 6), ("nonsports", 8), ("nonsports", 10),
+@pytest.mark.parametrize("lane,tab", [("sports", 2), ("sports", 6), ("nonsports", 8), ("nonsports", 10), ("nonsports", 11),
                                       ("nonsports", 4), ("nonsports", 5), ("nonsports", 6)])
 def test_valid_spec_returned_unchanged(lane, tab):
     from dashboard.analyst.view import ViewSpec, validate_view
@@ -45,7 +45,7 @@ def test_tabs_match_index_html():
     block = re.search(r"const TABS = \{(.*?)\};", html, re.S).group(1)
     lanes = {m.group(1): tuple(int(n) for n in re.findall(r"\[(\d+),", m.group(2)))
              for m in re.finditer(r"(\w+): \[(.*?\])\]", block, re.S)}
-    assert lanes == {"sports": (2, 3, 7, 4, 5, 6), "nonsports": (8, 9, 10, 4, 5, 6)}  # guards the parser itself
+    assert lanes == {"sports": (2, 3, 7, 4, 5, 6), "nonsports": (8, 9, 11, 10, 4, 5, 6)}  # guards the parser itself
     assert view.TABS == lanes
 
 

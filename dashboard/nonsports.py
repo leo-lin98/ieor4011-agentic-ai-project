@@ -9,9 +9,11 @@ import pyarrow.parquet as pq
 from arb.lane import NONSPORTS_SRC
 from collector import flags as F
 from nonsports import human as HUMAN
+from nonsports import templates as T
 from nonsports.flag import completed_runs, read_run
 
 TIERS = ("Equivalent", "Minor", "Material", "Blocking")
+FINDING_TIERS = ("Blocking", "Material")   # the findings that hold or exclude a pair: what a reviewer must answer
 
 
 def _mtime_ms(path):
@@ -76,9 +78,13 @@ def _titles(run, uids):
         cols = [c for c in cols if c in have]
         t = pq.read_table(p, columns=cols, filters=[("market_uid", "in", sorted(u for u in uids if u.startswith(plat)))])
         for r in t.to_pylist():
+            question, title, yes = r.get("market_question"), r.get("market_title"), r.get("yes_title") or r.get("yes_side_label")
+            # Polymarket US keeps the outcome's name (the candidate, the strike) in market_title and repeats the event's
+            # question in market_question and yes_title; show the outcome as the market and as what YES pays on
+            if plat == "POLYUS" and title and title != question and title.lower() not in ("yes", "no"):
+                question, yes = f"{question} · {title}" if question else title, title if yes in (question, r.get("event_title")) else yes
             out[r["market_uid"]] = {
-                "event_title": r.get("event_title"), "market": r.get("market_question") or r.get("market_title"),
-                "yes": r.get("yes_title") or r.get("yes_side_label"), "close_ms": r.get("close_time_ms"),
+                "event_title": r.get("event_title"), "market": question or title, "yes": yes, "close_ms": r.get("close_time_ms"),
                 "category": r.get("category"), "url": r.get("market_url"),
             }
     return out
@@ -103,10 +109,12 @@ def pairs(run_name=None):
     uids = {r["kalshi_market_uid"] for r in rows} | {r["polyus_market_uid"] for r in rows}
     titles = _titles(run, uids)
     active = {f["pair_id"]: f for f in F.load_flags() if str(f.get("source") or "").startswith(NONSPORTS_SRC)}
-    decisions = HUMAN.latest()
+    decisions, by_template, keys = HUMAN.latest(), HUMAN.by_template(), T.run_templates(run, rows)
+    siblings = Counter(keys.values())
     out = []
     for r in rows:
-        h = decisions.get(r["pair_id"])
+        tkey = keys.get(r["pair_id"])
+        h = HUMAN.decision_for(r["pair_id"], tkey, decisions, by_template)
         rev = reviews.get(r["pair_id"], {})
         k, p = titles.get(r["kalshi_market_uid"], {}), titles.get(r["polyus_market_uid"], {})
         findings = rev.get("findings") or []
@@ -114,6 +122,7 @@ def pairs(run_name=None):
         ex = _explanation(r.get("proposer_explanation")) or {}
         out.append({
             "pair_id": r["pair_id"], "relationship": r.get("relationship"),
+            "template_key": tkey, "n_template": siblings.get(tkey, 1) if tkey else 1,
             "direction": "same" if r.get("relationship") == "identical" else "opposite",
             "kalshi_market_uid": r["kalshi_market_uid"], "polyus_market_uid": r["polyus_market_uid"],
             "kalshi_title": k.get("event_title"), "kalshi_market": k.get("market"), "kalshi_yes": k.get("yes"),
@@ -128,7 +137,7 @@ def pairs(run_name=None):
             if findings else None,
             "proposer_summary": ex.get("summary"),
             "flag_active": bool(flag and flag.get("is_active")), "flag_note": (flag or {}).get("note"),
-            "human": _human(h, r),
+            "human": _human(h, r, tkey),
         })
     order = {"eligible": 0, "eligible_capped": 1, "hold": 2, "excluded": 3, None: 4}
     out.sort(key=lambda r: (order.get(r["eligibility"], 4), r["pair_id"]))
@@ -148,8 +157,11 @@ def review(run_name, pair_id):
         return None
     rev = reviews.get(pair_id, {})
     markets = rev.get("markets") or {}
+    keys = T.run_templates(run, rows)
+    tkey = keys.get(pair_id)
     out = {"pair_id": pair_id, "run": run.name, "flag": row, "explanation": _explanation(row.get("proposer_explanation")),
-           "human": _human(HUMAN.latest().get(pair_id), row),
+           "template_key": tkey, "n_template": sum(1 for v in keys.values() if v == tkey) if tkey else 1,
+           "human": _human(HUMAN.decision_for(pair_id, tkey, HUMAN.latest(), HUMAN.by_template()), row, tkey),
            "review": {k: v for k, v in rev.items() if k not in ("markets",)},
            "kalshi_rules": _rules_text(markets.get("kalshi")), "polyus_rules": _rules_text(markets.get("polymarket"))}
     if not out["kalshi_rules"] or not out["polyus_rules"]:
@@ -159,24 +171,80 @@ def review(run_name, pair_id):
     return out
 
 
-def _human(decision, row):
-    """A pair's latest human decision for display, with whether it still applies to these rules."""
+def _human(decision, row, template_key=None):
+    """The human decision that applies to a pair, for display, with whether it still applies to these rules and
+    whether it was made on the pair's template or on this pair alone."""
     if not decision:
         return None
-    return {**decision, "current": HUMAN.applies(decision, row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"))}
+    return {**decision, "current": HUMAN.applies(decision, row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"), template_key),
+            "scope": "template" if decision.get("template_key") else "pair"}
 
 
 def record_human(run_name, pair_id, body):
-    """Record a person's decision on a pair of a run. The rules hashes come from the run, not from the browser."""
+    """Record a person's decision on a pair of a run. The rules hashes, the template key and the reviewer's answer
+    come from the run, not from the browser. The decision covers every pair with the same template unless the
+    body says scope = "pair"."""
     run = _run_dir(str(run_name or ""))
     if run is None:
         raise ValueError("unknown run")
-    rows, _ = read_run(run)
+    rows, reviews = read_run(run)
     row = next((r for r in rows if r["pair_id"] == pair_id), None)
     if row is None:
         raise ValueError("unknown pair")
+    keys = T.run_templates(run, rows)
+    tkey = keys.get(pair_id) if body.get("scope") != "pair" else None
     return HUMAN.record(pair_id, body.get("decision"), body.get("reviewer"), body.get("note"),
-                        row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"))
+                        row.get("kalshi_rules_hash"), row.get("polyus_rules_hash"), template_key=tkey,
+                        n_pairs=sum(1 for v in keys.values() if v == tkey) if tkey else 1, run=run.name,
+                        review=reviews.get(pair_id))
+
+
+def queue(run_name=None):
+    """The Review tab's cards: one per template the reviewer held (eligibility `hold`) in one run (default: latest),
+    with the example pair a person reads, every sibling market, the findings that held it and both rulebooks from
+    the run's frozen catalog. Decided cards carry the decision; sorted by how many pairs a decision covers."""
+    run = _run_dir(run_name) if run_name else (completed_runs() or [None])[-1]
+    if run is None:
+        return {"run": None, "total": 0, "open": 0, "rows": []}
+    rows, reviews = read_run(run)
+    held = [r for r in rows if (r.get("rules_review_status") or reviews.get(r["pair_id"], {}).get("eligibility")) == "hold"]
+    keys = T.run_templates(run, rows)
+    groups = {}
+    for r in held:
+        groups.setdefault(keys.get(r["pair_id"]) or r["pair_id"], []).append(r)
+    uids = {r["kalshi_market_uid"] for r in held} | {r["polyus_market_uid"] for r in held}
+    titles = _titles(run, uids)
+    for members in groups.values():
+        members.sort(key=lambda r: r["pair_id"])
+    rules = T.run_rules(run, {m[0]["kalshi_market_uid"] for m in groups.values()} | {m[0]["polyus_market_uid"] for m in groups.values()})
+    decisions, by_template = HUMAN.latest(), HUMAN.by_template()
+    out = []
+    for gkey, members in groups.items():
+        first = members[0]
+        tkey = keys.get(first["pair_id"])
+        rev = reviews.get(first["pair_id"], {})
+        k, p = titles.get(first["kalshi_market_uid"], {}), titles.get(first["polyus_market_uid"], {})
+        findings = [f for f in rev.get("findings") or [] if f.get("tier") in FINDING_TIERS] or rev.get("findings") or []
+        h = HUMAN.decision_for(first["pair_id"], tkey, decisions, by_template)
+        if h is None:                                   # a sibling may carry a pair-bound decision from before D16
+            h = next((d for d in (HUMAN.decision_for(m["pair_id"], tkey, decisions, by_template) for m in members[1:]) if d), None)
+        out.append({
+            "template_key": tkey, "run": run.name, "pair_id": first["pair_id"], "n_pairs": len(members),
+            "relationship": first.get("relationship"), "direction": "same" if first.get("relationship") == "identical" else "opposite",
+            "category": k.get("category") or p.get("category") or rev.get("category"), "close_ms": k.get("close_ms"),
+            "kalshi": {"market_uid": first["kalshi_market_uid"], "event_title": k.get("event_title"), "market": k.get("market"),
+                       "yes": k.get("yes"), "url": k.get("url"), "rules": rules.get(first["kalshi_market_uid"], "")},
+            "polyus": {"market_uid": first["polyus_market_uid"], "event_title": p.get("event_title"), "market": p.get("market"),
+                       "yes": p.get("yes"), "url": p.get("url"), "rules": rules.get(first["polyus_market_uid"], "")},
+            "others": [{"pair_id": m["pair_id"], "kalshi": (titles.get(m["kalshi_market_uid"]) or {}).get("market"),
+                        "polyus": (titles.get(m["polyus_market_uid"]) or {}).get("market")} for m in members[1:]],
+            "summary": rev.get("summary"), "decision_reason": rev.get("decision_reason"),
+            "findings": [{"check": f.get("check"), "tier": f.get("tier"), "reason": f.get("reason")} for f in findings],
+            "tier": rev.get("tier") or first.get("judge_verdict"), "policy_version": rev.get("policy_version"),
+            "human": _human(h, first, tkey),
+        })
+    out.sort(key=lambda c: (-c["n_pairs"], c["pair_id"]))
+    return {"run": run.name, "total": len(out), "open": sum(1 for c in out if not c["human"]), "rows": out}
 
 
 def _rules_text(market):

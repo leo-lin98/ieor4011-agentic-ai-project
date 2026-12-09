@@ -287,6 +287,12 @@
   </table>
 </section>
 
+<section id="v11" aria-label="Non-sports human review" hidden>
+  <div class="bar"><strong>Human review</strong><span class="muted">&nbsp; the reviewer held these pairs: read both markets and its doubt, then decide. One decision covers every pair with these two rule wordings, now and in later runs, and reaches trading at the next hourly refresh.</span>
+    <label class="chk" style="margin-left:auto"><input type="checkbox" id="nv_decided"> show decided</label><span class="n" id="nv_n"></span></div>
+  <div id="nv_cards"></div>
+</section>
+
 <section id="v10" aria-label="Non-sports flags" hidden>
   <div class="bar"><strong>Lane flags (T2, source nonsports:tier)</strong><span class="muted">&nbsp; what python -m arb --lane nonsports streams · active = eligible in the latest run, both markets open, rules unchanged, Kalshi closes within 30 days</span><span class="n" id="f_n"></span></div>
   <table>
@@ -317,7 +323,7 @@ const fmt = n => n == null ? "" : Number(n).toLocaleString();
 const ts = ms => ms == null ? "" : new Date(Number(ms)).toLocaleString(undefined, {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"});
 const plat = p => p === "KALSHI" ? "K" : "P";
 const platName = p => p === "KALSHI" ? "Kalshi" : "Polymarket US";
-let state = { tab: 2, lane: "sports", model: "instant", range: "all", run: "", ppage: 1, sel: null, review_open: null };
+let state = { tab: 2, lane: "sports", model: "instant", range: "all", run: "", ppage: 1, sel: null, review_open: null, ns_review_open: null };
 const MODELS = [["instant", "Instant"], ["measured", "Measured latency"], ["hold3s", "Measured + 3 s hold"]];
 const modelName = m => (MODELS.find(x => x[0] === m) || [m, m])[1];
 function modelBar(id) { $(id).innerHTML = MODELS.map(([m, n]) => `<button class="${state.model === m ? "on" : ""}" onclick="setModel('${m}')">${n}</button>`).join(""); }
@@ -333,9 +339,10 @@ function drawPnl(series) {
 }
 function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
 const TABS = { sports: [[2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
-               nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
-const ALL_TABS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-const tabLabel = (n, name) => n === 7 && state.review_open ? `${name} <span class="pill hold" style="margin-left:4px">${state.review_open}</span>` : name;
+               nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [11, "Review"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
+const ALL_TABS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const badge = n => n ? ` <span class="pill hold" style="margin-left:4px">${n}</span>` : "";
+const tabLabel = (n, name) => n === 7 ? name + badge(state.review_open) : n === 11 ? name + badge(state.ns_review_open) : name;
 const laneName = () => state.lane === "sports" ? "Sports" : "Non-sports";
 const debounce = (f, t) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => f(...a), t); }; };
 
@@ -354,19 +361,24 @@ let setLane = function (l) {
   state.lane = l;
   const keep = TABS[l].some(([n]) => n === state.tab) && [4, 5, 6].includes(state.tab);
   tab(keep ? state.tab : TABS[l][0][0]);
+  if (l === "nonsports") nsReviewCount();
 }
 function tab(n) {
   state.tab = n;
   for (const i of ALL_TABS) $("v" + i).hidden = n !== i;
   drawTabs();
   if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics(); if (n === 7) loadReview();
-  if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 10) loadNsFlags();
+  if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 10) loadNsFlags(); if (n === 11) loadNsReview();
 }
 
 async function summary() {
   const s = await api("/api/summary");
   $("counts").innerHTML = `<span title="open markets: Kalshi ${fmt(s.markets.KALSHI)} · Polymarket US ${fmt(s.markets.POLYUS)}; closing within 7 days: ${fmt(s.in_window.KALSHI)} · ${fmt(s.in_window.POLYUS)}">catalog ${ts(s.as_of.KALSHI)}</span>`;
   reviewCount();
+  if (state.lane === "nonsports") nsReviewCount();
+}
+async function nsReviewCount() {   // the non-sports Review tab shows how many held templates wait for a person
+  try { const d = await api("/api/nonsports/queue"); if (d.open !== state.ns_review_open) { state.ns_review_open = d.open; drawTabs(); } } catch (e) {}
 }
 async function reviewCount() {   // the Review tab shows how many templates wait for a person
   try { const d = await api("/api/templates", { needs_person: true }); const open = d.rows.filter(r => !r.human).length;
@@ -890,7 +902,7 @@ function renderNsPairs() {
       <div class="sub">${esc(r.category || "")}${r.close_ms ? " · closes " + ts(r.close_ms) : ""}</div>
       <div class="sub">${r.numeric_checks_passed === true ? "numbers ✓" : r.numeric_checks_passed === false ? "numbers ✗" : "numbers —"}${r.n_findings ? ` · ${r.n_findings} finding(s)` : ""}${r.decided_by ? " · by " + esc(r.decided_by) : ""}</div>
       ${r.flag_active ? '<span class="pill eligible"><span class="dot on"></span>streaming</span>' : ""}
-      ${r.human ? `<span class="pill ${r.human.current ? (r.human.decision === "reject" ? "excluded" : "eligible") : "none"}" title="${esc(r.human.note || "")}">person: ${esc(r.human.decision)} · ${esc(r.human.reviewer)}${r.human.current ? "" : " (rules changed)"}</span>`
+      ${r.human ? `<span class="pill ${r.human.current ? (r.human.decision === "reject" ? "excluded" : "eligible") : "none"}" title="${esc(r.human.note || "")}${r.human.scope === "template" ? " · decided on the template: every pair with these two rule wordings" : " · decided on this pair only"}">person: ${esc(r.human.decision)} · ${esc(r.human.reviewer)}${r.human.current ? "" : " (rules changed)"}</span>`
         : r.eligibility === "hold" ? '<span class="pill hold">needs a person</span>' : ""}
       ${r.worst_finding ? `<div class="sub" style="margin-top:4px">${esc(r.worst_finding)}</div>` : r.decision_reason ? `<div class="sub" style="margin-top:4px">${esc(r.decision_reason)}</div>` : ""}</td>
     <td class="side K"><div>${esc(r.kalshi_title)}</div><div class="sub">${esc(r.kalshi_market)}${r.kalshi_yes ? ` · YES = <b>${esc(r.kalshi_yes)}</b>` : ""}</div><div class="mono muted">${esc(r.kalshi_market_uid)}</div></td></tr>`).join("")
@@ -933,18 +945,19 @@ async function toggleNsReview(tr) {
 function humanBox(d) {
   const h = d.human;
   let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
-  const now = h ? `<div>${h.current ? "" : '<b>Rules changed since:</b> '}<b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}</div>`
+  const now = h ? `<div>${h.current ? "" : '<b>Rules changed since:</b> '}<b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.scope === "template" ? " · on the template (every pair with these two rule wordings)" : " · on this pair only"}${h.note ? `<div class="reason">${esc(h.note)}</div>` : ""}</div>`
                 : '<div class="muted">No person has decided this pair yet.</div>';
+  const n = d.n_template || 1;
   return `<h4>Human review</h4>${now}
     <form class="human bar" style="flex-wrap:wrap;gap:8px;margin-top:6px">
       <select name="decision" required><option value="">Your decision…</option>
         <option value="approve">Approve (same payout, no cap)</option><option value="approve_capped">Approve with cap ($1,000)</option>
-        <option value="reject">Reject (pays differently)</option></select>
+        <option value="reject">Reject (pays differently)</option>${h ? '<option value="defer">Hand back to the reviewer</option>' : ""}</select>
       <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required>
       <input name="note" type="text" maxlength="500" placeholder="What you checked (required to approve or reject)" style="flex:1 1 20em">
       <button type="submit">Save decision</button><span class="sub human-msg" role="status"></span>
     </form>
-    <div class="sub">Read both rulebooks below first. Applies until either venue changes its rules; trading picks it up within the hour.</div>`;
+    <div class="sub">Read both rulebooks below first. ${d.template_key ? `Covers the ${n === 1 ? "one pair" : fmt(n) + " pairs"} in this run with these two rule wordings, and later pairs with the same wordings, until either venue rewords its rules;` : "Applies to this pair until either venue changes its rules;"} trading picks it up within the hour.</div>`;
 }
 async function saveHuman(e, form, run, pairId) {
   e.preventDefault();
@@ -975,6 +988,66 @@ async function loadNsFlags() {
     <td class="sub">${ts(f.flagged_ts)}</td><td class="sub">${ts(f.updated_ts)}</td></tr>`).join("")
     || `<tr><td colspan="7" class="muted">no lane flags yet (python -m nonsports.flag after a completed run)</td></tr>`;
 }
+
+// ------------------------------------------------------------ tab 11: non-sports human review queue (nonsports/human.py)
+// A card per held template (nonsports/templates.py): the example pair a person reads, its siblings, the reviewer's
+// doubt and both rulebooks from the run's frozen catalog. Identical approves with the lane's $1,000 per-pair cap (every
+// held pair carries at least a Material finding); Not identical rejects; both cover every pair on the template.
+function nsReviewCard(d) {
+  const h = d.human, k = d.kalshi || {}, p = d.polyus || {};
+  const market = (m, name, cls) => `<div class="${cls}"><h3 class="${cls.toLowerCase()}">${name}</h3>
+    <div class="ex"><span class="pill ${esc(d.direction)}">${esc(d.direction)}</span> <span class="t">${esc(m.market || m.event_title || "")}</span>
+      <div class="sub">${m.event_title && m.market ? esc(m.event_title) + " · " : ""}YES = <b>${esc(m.yes || "?")}</b>${d.close_ms && cls === "K" ? " · closes " + ts(d.close_ms) : ""}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">open</a>` : ""}</div></div>
+    <details><summary>rules (click to read)</summary><div class="rules">${esc(m.rules || "(none)")}</div></details></div>`;
+  const others = (d.others || []).length ? `<details><summary>${fmt(d.others.length)} more pair${d.others.length === 1 ? "" : "s"} with the same wordings</summary><div class="sub">${d.others.map(o => `<div>${esc(o.kalshi || "")} <span class="muted">&lt;&gt;</span> ${esc(o.polyus || "")}</div>`).join("")}</div></details>` : "";
+  const decided = h ? `<span class="pill ${h.decision === "reject" ? "excluded" : "eligible"}">decided: ${h.decision === "reject" ? "not identical" : "identical"} · ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.scope === "pair" ? " · this pair only" : ""}</span>` : "";
+  let name = ""; try { name = localStorage.getItem("ns_reviewer") || ""; } catch (e) {}
+  return `<div class="card ${h ? "decided" : ""}" data-id="${esc(d.pair_id)}" data-run="${esc(d.run)}">
+    <div class="ch"><b>${esc(d.category || "?")}</b> · ${esc(k.event_title || d.pair_id)} ${tpill(d.tier)} <span class="sub">covers ${fmt(d.n_pairs)} market pair${d.n_pairs === 1 ? "" : "s"}${h ? "" : ` · <b>Identical sends ${d.n_pairs === 1 ? "it" : "all of them"} to paper trading within the hour (capped at $1,000 per pair)</b>`}</span> ${decided}
+      <span class="n"><span class="pill ${esc(d.direction)}">${esc(d.relationship)}</span></span></div>
+    <div class="mk">${market(k, "Market 1 · Kalshi", "K")}${market(p, "Market 2 · Polymarket US", "P")}</div>
+    <div class="why"><div class="lbl sub" style="text-transform:uppercase;letter-spacing:.04em">Why the reviewer is not sure</div>
+      ${d.decision_reason ? `<div class="q">${esc(d.decision_reason)}</div>` : ""}
+      ${d.summary ? `<div class="reason sub" style="color:var(--text)">${esc(d.summary)}</div>` : ""}
+      ${(d.findings || []).length ? `<div class="sub" style="margin-top:6px">${d.findings.map(f => `<div><b>${esc(dimName(f.check || ""))}</b> ${tpill(f.tier)} — ${esc(f.reason || "")}</div>`).join("")}</div>` : ""}
+      ${others}
+      ${h && h.note ? `<div class="sub" style="margin-top:6px"><b>${esc(h.reviewer)}:</b> ${esc(h.note)}</div>` : ""}</div>
+    <form class="act review">
+      <button type="button" class="big yes" data-d="approve_capped">Identical</button><button type="button" class="big no" data-d="reject">Not identical</button>
+      <input name="reviewer" type="text" maxlength="60" placeholder="Your name" value="${esc(name)}" required style="width:11em">
+      <input name="note" type="text" maxlength="500" placeholder="What you checked (required)" required style="flex:1 1 18em">
+      ${h ? '<button type="button" class="big" data-d="defer" title="Remove the decision; the reviewer\'s hold stands again">Hand back</button>' : ""}
+      <span class="sub review-msg" role="status"></span></form></div>`;
+}
+async function loadNsReview() {
+  if (state.tab !== 11) return;
+  const d = await api("/api/nonsports/queue");
+  const show = $("nv_decided").checked;
+  const rows = (d.rows || []).filter(r => show || !r.human);
+  state.ns_review_open = d.open; drawTabs();
+  $("nv_n").textContent = `${d.open} waiting · ${d.total - d.open} decided · run ${d.run || "—"}`;
+  $("nv_cards").innerHTML = rows.map(nsReviewCard).join("") || `<div class="bar muted">${d.total ? "Everything in the queue is decided. Tick “show decided” to revisit." : "Nothing waits for a person: the reviewer held no pair in this run."}</div>`;
+  for (const card of $("nv_cards").querySelectorAll(".card")) {
+    const form = card.querySelector("form.review");
+    for (const b of form.querySelectorAll("button[data-d]")) b.onclick = () => saveNsReview(card, form, b.dataset.d);
+  }
+}
+async function saveNsReview(card, form, decision) {
+  const msg = form.querySelector(".review-msg"), body = Object.fromEntries(new FormData(form));
+  if (decision !== "defer" && !form.reportValidity()) return;
+  try { localStorage.setItem("ns_reviewer", body.reviewer || ""); } catch (err) {}
+  for (const b of form.querySelectorAll("button")) b.disabled = true;
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/nonsports/human", { method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ decision, reviewer: body.reviewer, note: body.note, run: card.dataset.run, pair_id: card.dataset.id }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || "Could not save.");
+    nsPairsCache = null;
+    await loadNsReview();
+  } catch (err) { msg.textContent = err.message; for (const b of form.querySelectorAll("button")) b.disabled = false; }
+}
+$("nv_decided").addEventListener("change", loadNsReview);
 
 // ------------------------------------------------------------ analyst drawer
 let analystPrev = null;  // the user's own view while an analyst view is shown
