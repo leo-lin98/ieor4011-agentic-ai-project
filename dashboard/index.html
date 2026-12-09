@@ -293,13 +293,6 @@
   <div id="nv_cards"></div>
 </section>
 
-<section id="v10" aria-label="Non-sports flags" hidden>
-  <div class="bar"><strong>Lane flags (T2, source nonsports:tier)</strong><span class="muted">&nbsp; what python -m arb --lane nonsports streams · active = eligible in the latest run, both markets open, rules unchanged, Kalshi closes within 30 days</span><span class="n" id="f_n"></span></div>
-  <table>
-    <thead><tr><th></th><th>Pair</th><th>Relationship</th><th>Tier · eligibility</th><th>Note</th><th>Flagged</th><th>Updated</th></tr></thead>
-    <tbody id="f_rows"></tbody>
-  </table>
-</section>
 
 <div id="drawer">
   <div class="hd"><strong id="d_title"></strong><span id="d_meta" class="muted"></span><button onclick="closeDrawer()">close</button></div>
@@ -339,8 +332,8 @@ function drawPnl(series) {
 }
 function setModel(m) { state.model = m; modelBar("pp_models"); modelBar("mt_models"); if (state.tab === 5) loadPaper(); if (state.tab === 6) loadMetrics(); }
 const TABS = { sports: [[2, "Candidates"], [3, "Judge"], [7, "Review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]],
-               nonsports: [[8, "Runs"], [9, "Pairs & reviews"], [11, "Review"], [10, "Flags"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
-const ALL_TABS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+               nonsports: [[8, "Runs"], [9, "Review"], [11, "Human review"], [4, "Live"], [5, "Paper"], [6, "Metrics"]] };
+const ALL_TABS = [2, 3, 4, 5, 6, 7, 8, 9, 11];
 const badge = n => n ? ` <span class="pill hold" style="margin-left:4px">${n}</span>` : "";
 const tabLabel = (n, name) => n === 7 ? name + badge(state.review_open) : n === 11 ? name + badge(state.ns_review_open) : name;
 const laneName = () => state.lane === "sports" ? "Sports" : "Non-sports";
@@ -368,7 +361,7 @@ function tab(n) {
   for (const i of ALL_TABS) $("v" + i).hidden = n !== i;
   drawTabs();
   if (n === 2) loadPairs(); if (n === 3) loadJudge(); if (n === 4) loadLive(); if (n === 5) loadPaper(); if (n === 6) loadMetrics(); if (n === 7) loadReview();
-  if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 10) loadNsFlags(); if (n === 11) loadNsReview();
+  if (n === 8) { loadRuns(); loadNonSports(); } if (n === 9) loadNsPairs(); if (n === 11) loadNsReview();
 }
 
 async function summary() {
@@ -912,14 +905,14 @@ function renderNsPairs() {
 }
 // One pair of a non-sports run, top to bottom: the verdict in plain words, the two markets, the reviewer's
 // rule-by-rule comparison, where the two could pay differently (with what the web search found), fact checks,
-// both rulebooks, and the raw record folded away. People decide held pairs on the Review tab, not here.
+// both rulebooks, and the raw record folded away. People decide held pairs on the Human review tab, not here.
 const NS_TOPIC = { source: "Settlement source", timing: "Timing / dates", threshold: "Threshold", yes_side: "What YES means",
                    postponement: "Postponement", cancellation: "Cancellation", revisions: "Data revisions", tie_or_boundary: "Tie / exact boundary" };
 const NS_ANSWER = { same: ["same", "same-yes"], different: ["different", "same-no"], not_stated: ["not stated", "same-unsure"], not_applicable: ["n/a", ""] };
 const NS_VERDICT = {
   eligible: ["eligible", "Trades: the same bet", "Both markets pay YES in the same outcomes."],
   eligible_capped: ["eligible_capped", "Trades, with a size cap", "Same bet except in a rare case (below), so the size per pair is capped."],
-  hold: ["hold", "On hold: a person decides", "The reviewer was not sure. Decide it on the Review tab."],
+  hold: ["hold", "On hold: a person decides", "The reviewer was not sure. Decide it on the Human review tab."],
   excluded: ["excluded", "Not traded: they can pay differently", "In a normal course of events one market can pay and the other not."],
 };
 const nsPct = x => x == null || x === "" ? "—" : `${(Number(x) * 100).toFixed(Number(x) < 0.01 ? 2 : 1)}%`;
@@ -945,8 +938,8 @@ async function toggleNsReview(tr) {
   const why = rv.decision_reason || rv.summary || ex.summary || "";
   const trading = row.flag_active ? '<span class="pill eligible"><span class="dot on"></span>trading now</span>'
     : `<span class="pill none">not trading</span>${row.flag_note ? ` <span class="sub muted">${esc(row.flag_note)}</span>` : ""}`;
-  const person = h ? `<div class="sub" style="margin-top:4px">Person: <b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.current ? "" : " (rules changed since)"}${h.note ? ` · “${esc(h.note)}”` : ""} — change it on the <a href="#" onclick="tab(11);return false" style="color:inherit">Review tab</a></div>`
-    : rv.eligibility === "hold" ? `<div class="sub" style="margin-top:4px">Waiting for a person on the <a href="#" onclick="tab(11);return false" style="color:inherit">Review tab</a>.</div>` : "";
+  const person = h ? `<div class="sub" style="margin-top:4px">Person: <b>${esc(h.decision)}</b> by ${esc(h.reviewer)} · ${ts(h.ts_ms)}${h.current ? "" : " (rules changed since)"}${h.note ? ` · “${esc(h.note)}”` : ""} — change it on the <a href="#" onclick="tab(11);return false" style="color:inherit">Human review tab</a></div>`
+    : rv.eligibility === "hold" ? `<div class="sub" style="margin-top:4px">Waiting for a person on the <a href="#" onclick="tab(11);return false" style="color:inherit">Human review tab</a>.</div>` : "";
   const market = (name, c, title, mkt, yes, extra) => `<div class="${c}"><b class="${c.toLowerCase()}">${name}</b>
     <div style="margin-top:4px">${esc(title || "")}</div><div class="sub">${esc(mkt || "")}</div>
     <div class="sub">YES = <b>${esc(yes || "?")}</b>${extra || ""}</div></div>`;
@@ -992,16 +985,6 @@ function resetNsPairs() { for (const id of ["n_elig", "n_tier", "n_cat", "n_rel"
 for (const id of ["n_elig", "n_tier", "n_cat", "n_rel", "n_human"]) $(id).addEventListener("change", renderNsPairs);
 $("n_run").addEventListener("change", () => { state.run = $("n_run").value; loadNsPairs(); });
 $("n_q").addEventListener("input", debounce(renderNsPairs, 200));
-async function loadNsFlags() {
-  const d = await api("/api/nonsports/flags");
-  $("f_n").textContent = `${d.active} active of ${d.total} lane flags`;
-  $("f_rows").innerHTML = (d.rows || []).map(f => `<tr>
-    <td><span class="dot ${f.is_active ? "on" : ""}"></span></td>
-    <td class="mono">${esc(f.pair_id)}</td><td><span class="pill ${f.relationship === "identical" ? "same" : "opposite"}">${esc(f.relationship)}</span></td>
-    <td>${tpill(f.judge_verdict)} ${tpill(f.rules_review_status)}</td><td class="sub">${esc(f.note)}</td>
-    <td class="sub">${ts(f.flagged_ts)}</td><td class="sub">${ts(f.updated_ts)}</td></tr>`).join("")
-    || `<tr><td colspan="7" class="muted">no lane flags yet (python -m nonsports.flag after a completed run)</td></tr>`;
-}
 
 // ------------------------------------------------------------ tab 11: non-sports human review queue (nonsports/human.py)
 // A card per held template (nonsports/templates.py): the example pair a person reads, its siblings, the reviewer's
